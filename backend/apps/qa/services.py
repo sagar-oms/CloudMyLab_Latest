@@ -5,6 +5,8 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.audit.helpers import write_audit
+from apps.awx.models import AWXJobStatus, AWXJobType
+from apps.awx.services import AWXLaunchError, AWXService
 from apps.orders.models import OrderState, TriggeredBy
 from apps.products.models import QAChecklistTemplate
 from apps.qa.models import QAChecklistItem, QAItemStatus
@@ -197,3 +199,94 @@ def deliver_order(*, order, actor):
 
     transaction.on_commit(lambda: send_lab_ready_email.delay(str(order.id)))
     return order
+
+
+@transaction.atomic
+def cancel_order(*, order, actor, reason: str) -> tuple[object, int]:
+    if order.state in {OrderState.CANCELLED, OrderState.DESTROYED}:
+        raise ValidationError("Order is already terminal")
+
+    before_state = order.state
+    destroy_jobs_launched = 0
+    awx = AWXService()
+
+    for item in order.items.select_related("product").all():
+        if item.current_awx_job_id:
+            current_awx_job = item.awx_jobs.filter(id=item.current_awx_job_id).first()
+            if current_awx_job is not None:
+                awx.cancel_job(current_awx_job)
+
+        has_infra = bool(item.vm_id or item.network_id or item.router_id or item.lab_access_url)
+        if has_infra and item.state != OrderState.DESTROYED:
+            running_destroy_exists = item.awx_jobs.filter(
+                job_type=AWXJobType.DESTROY,
+                status__in=[AWXJobStatus.PENDING, AWXJobStatus.RUNNING],
+            ).exists()
+            if not running_destroy_exists:
+                try:
+                    awx.launch_destroy_job(item)
+                    destroy_jobs_launched += 1
+                except AWXLaunchError:
+                    # Keep cancellation path resilient; failed destroy launch is observable in admin views.
+                    pass
+
+    from apps.orders.services import OrderStateMachine
+
+    sm = OrderStateMachine(order, actor=actor)
+    sm.transition(
+        OrderState.CANCELLED,
+        triggered_by=TriggeredBy.STAFF,
+        notes=reason,
+    )
+    order.cancellation_reason = reason
+    order.save(update_fields=["cancellation_reason", "updated_at"])
+
+    write_audit(
+        order=order,
+        actor=actor,
+        event_type="order_cancelled",
+        triggered_by=TriggeredBy.STAFF,
+        before_state=before_state,
+        after_state=OrderState.CANCELLED,
+        metadata={"reason": reason, "destroy_jobs_launched": destroy_jobs_launched},
+    )
+    return order, destroy_jobs_launched
+
+
+@transaction.atomic
+def retry_provisioning(*, order, actor, notes: str = "") -> tuple[object, list[int]]:
+    if order.state != OrderState.FAILED:
+        raise ValidationError("Order must be in FAILED")
+
+    from apps.orders.services import OrderStateMachine
+
+    sm = OrderStateMachine(order, actor=actor)
+    sm.transition(
+        OrderState.PROVISIONING_SCHEDULED,
+        triggered_by=TriggeredBy.STAFF,
+        notes=notes or "Admin retry requested",
+    )
+    order.items.update(state=OrderState.PROVISIONING_SCHEDULED, updated_at=timezone.now())
+
+    awx = AWXService()
+    launched_job_ids: list[int] = []
+    for item in order.items.select_related("product").all():
+        awx_job = awx.launch_provision_job(item)
+        launched_job_ids.append(awx_job.awx_job_id)
+
+    sm.transition(
+        OrderState.PROVISIONING,
+        triggered_by=TriggeredBy.SYSTEM,
+        notes="Retry launched provisioning jobs",
+    )
+
+    write_audit(
+        order=order,
+        actor=actor,
+        event_type="provisioning_retry_triggered",
+        triggered_by=TriggeredBy.STAFF,
+        before_state=OrderState.FAILED,
+        after_state=OrderState.PROVISIONING,
+        metadata={"awx_job_ids": launched_job_ids, "notes": notes},
+    )
+    return order, launched_job_ids

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 
 import stripe
 from django.conf import settings
@@ -16,7 +17,7 @@ from apps.accounts.permissions import IsCustomer
 from apps.billing.models import StripeWebhookLog
 from apps.billing.serializers import ApplyCouponSerializer, CheckoutSessionSerializer
 from apps.billing.stripe_service import StripeService
-from apps.orders.models import Order, OrderState, TriggeredBy
+from apps.orders.models import Order, OrderExtension, OrderState, TriggeredBy
 from apps.orders.services import InvalidStateTransitionError, OrderStateMachine
 
 
@@ -115,17 +116,22 @@ class StripeWebhookView(APIView):
     def _handle_payment_intent_succeeded(event: dict):
         data_object = event.get("data", {}).get("object", {})
         metadata = data_object.get("metadata", {})
-
-        if metadata.get("payment_scope") != "order":
+        payment_scope = metadata.get("payment_scope")
+        if payment_scope == "order":
+            StripeWebhookView._handle_order_payment_succeeded(data_object, metadata)
+            return
+        if payment_scope == "extension":
+            StripeWebhookView._handle_extension_payment_succeeded(data_object, metadata)
             return
 
+    @staticmethod
+    def _handle_order_payment_succeeded(data_object: dict, metadata: dict) -> None:
         order_id = metadata.get("order_id")
         if not order_id:
             return
 
-        try:
-            order = Order.objects.get(id=order_id)
-        except Order.DoesNotExist:
+        order = Order.objects.filter(id=order_id).first()
+        if order is None:
             return
 
         order.stripe_payment_intent_id = data_object.get("id", "")
@@ -145,5 +151,43 @@ class StripeWebhookView(APIView):
                     notes="Auto-scheduled after payment confirmation",
                 )
                 order.items.update(state=OrderState.PROVISIONING_SCHEDULED, updated_at=timezone.now())
+        except InvalidStateTransitionError:
+            return
+
+    @staticmethod
+    def _handle_extension_payment_succeeded(data_object: dict, metadata: dict) -> None:
+        extension_id = metadata.get("extension_id")
+        if not extension_id:
+            return
+
+        extension = OrderExtension.objects.select_related("order").filter(id=extension_id).first()
+        if extension is None:
+            return
+        if extension.paid_at is not None:
+            return
+
+        order = extension.order
+        if order.state not in {OrderState.ACTIVE, OrderState.EXTENDED}:
+            return
+
+        extension.stripe_payment_intent_id = data_object.get("id", "")
+        extension.paid_at = timezone.now()
+        extension.save(update_fields=["stripe_payment_intent_id", "paid_at", "updated_at"])
+
+        order.total_amount_usd = order.total_amount_usd + extension.cost_usd
+        order.save(update_fields=["total_amount_usd", "updated_at"])
+
+        for item in order.items.all():
+            item.end_time = item.end_time + timedelta(days=extension.extension_days)
+            item.state = OrderState.EXTENDED
+            item.save(update_fields=["end_time", "state", "updated_at"])
+
+        sm = OrderStateMachine(order)
+        try:
+            sm.transition(
+                OrderState.EXTENDED,
+                triggered_by=TriggeredBy.STRIPE,
+                notes=f"Extension paid ({extension.id})",
+            )
         except InvalidStateTransitionError:
             return

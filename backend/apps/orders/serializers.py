@@ -16,6 +16,12 @@ class OrderCreateSerializer(serializers.Serializer):
     items = serializers.ListSerializer(child=OrderItemCreateSerializer(), allow_empty=False)
 
 
+class OrderExtendSerializer(serializers.Serializer):
+    extension_days = serializers.IntegerField(min_value=1, max_value=30)
+    success_url = serializers.URLField()
+    cancel_url = serializers.URLField()
+
+
 class OrderStateHistorySerializer(serializers.ModelSerializer):
     class Meta:
         model = OrderStateHistory

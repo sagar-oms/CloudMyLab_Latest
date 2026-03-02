@@ -56,6 +56,103 @@ docker compose exec backend pytest apps/accounts/ -v
 
 ---
 
+## Session 7 — 2026-03-02 — Agent: Codex
+
+### What I was asked to do
+Implement Week 7 and Week 8 sequentially, and stop only if user input was required.
+
+### What I implemented
+- Week 7:
+  - Implemented destroy lifecycle scheduler in `orders.trigger_due_destroy_jobs`.
+  - Completed AWX destroy callback flow to transition `OrderItem`/`Order` to `DESTROYED`.
+  - Added customer extension checkout endpoint `POST /api/v1/orders/{id}/extend`.
+  - Added Stripe extension webhook handling (`payment_scope=extension`) to mark extension paid, extend end times, and transition order to `EXTENDED`.
+  - Added `GET /api/v1/notifications/expiry` endpoint and expiry warning task/email logic.
+  - Added admin cancel endpoint `POST /api/v1/admin/orders/{id}/cancel`.
+- Week 8:
+  - Added admin observability endpoints:
+    - `GET /api/v1/admin/orders/{id}/awx-jobs`
+    - `GET /api/v1/admin/orders/{id}/audit`
+    - `GET /api/v1/admin/logs/audit`
+    - `GET /api/v1/admin/customers/{user_id}`
+    - `GET /api/v1/admin/integrations/awx-templates`
+  - Added admin recovery endpoint:
+    - `POST /api/v1/admin/orders/{id}/retry-provisioning`
+  - Added dev-only endpoints behind `ENABLE_ADMIN_DEV_ENDPOINTS`:
+    - `POST /api/v1/admin/dev/trigger-provisioning`
+    - `POST /api/v1/admin/dev/trigger-destroy`
+    - `POST /api/v1/admin/dev/mock-awx-callback`
+- Strengthened state-machine transitions:
+  - Allow safe cancel from `FAILED`
+  - Allow `CANCELLED -> DESTROYED` on destroy callback
+  - Propagate key order lifecycle states to order items (`ACTIVE`, `EXTENDED`, `CANCELLED`, `DESTROYED`)
+
+### Tests written
+- `backend/apps/orders/tests/test_extension_views.py`: extension checkout endpoint coverage. Status: pass.
+- `backend/apps/billing/tests/test_webhook_stripe_extension.py`: extension payment webhook behavior. Status: pass.
+- `backend/apps/orders/tests/test_tasks.py`: added destroy scheduler test. Status: pass.
+- `backend/apps/notifications/tests/test_views.py`: expiry endpoint filtering behavior. Status: pass.
+- `backend/apps/qa/tests/test_admin_lifecycle_observability.py`: cancel flow (multi-state), retry provisioning, AWX jobs endpoint, and audit filter tests. Status: pass.
+- `backend/apps/awx/tests/test_webhook_awx.py`: added destroy callback success transition test. Status: pass.
+
+### Commands to verify my work
+```bash
+docker compose exec -T backend ruff check .
+docker compose exec -T backend pytest apps/orders/tests/test_extension_views.py -v
+docker compose exec -T backend pytest apps/billing/tests/test_webhook_stripe_extension.py -v
+docker compose exec -T backend pytest apps/orders/tests/test_tasks.py -v
+docker compose exec -T backend pytest apps/notifications/tests/test_views.py -v
+docker compose exec -T backend pytest apps/awx/tests/test_webhook_awx.py -v
+docker compose exec -T backend pytest apps/qa/tests/test_admin_lifecycle_observability.py -v
+docker compose exec -T backend pytest apps/qa/tests/test_admin_views.py -v
+docker compose exec -T backend pytest
+docker compose exec -T backend python manage.py check
+docker compose exec -T backend python manage.py makemigrations --check --dry-run
+```
+
+### What I left incomplete
+- Week 9+ frontend and production hardening phases are not started.
+
+### What the next session should do first
+Start Week 9 customer frontend: auth pages, products/slot picker, order + extension flows, and dashboard/detail pages against the now-complete backend APIs.
+
+### Decisions I made (also add to docs/decisions/ if significant)
+- Kept extension/cancel/retry orchestration in service + admin views to preserve the existing “thin view, service/state-machine logic” pattern.
+- Used sequential pytest runs where needed because this environment has intermittent test DB collisions under concurrent test commands.
+- Implemented dev endpoints guarded by `ENABLE_ADMIN_DEV_ENDPOINTS` and admin permission to avoid accidental exposure.
+
+### Files I created or modified
+- `backend/apps/orders/views.py` — modified
+- `backend/apps/orders/urls.py` — modified
+- `backend/apps/orders/serializers.py` — modified
+- `backend/apps/orders/tasks.py` — modified
+- `backend/apps/orders/services/state_machine.py` — modified
+- `backend/apps/orders/tests/test_tasks.py` — modified
+- `backend/apps/orders/tests/test_extension_views.py` — created
+- `backend/apps/billing/stripe_service.py` — modified
+- `backend/apps/billing/views.py` — modified
+- `backend/apps/billing/tests/test_webhook_stripe_extension.py` — created
+- `backend/apps/awx/views.py` — modified
+- `backend/apps/awx/tests/test_webhook_awx.py` — modified
+- `backend/apps/notifications/services.py` — modified
+- `backend/apps/notifications/tasks.py` — modified
+- `backend/apps/notifications/views.py` — modified
+- `backend/apps/notifications/urls.py` — created
+- `backend/apps/notifications/tests/test_views.py` — created
+- `backend/apps/qa/serializers.py` — modified
+- `backend/apps/qa/services.py` — modified
+- `backend/apps/qa/views.py` — modified
+- `backend/apps/qa/urls.py` — modified
+- `backend/apps/qa/tests/test_admin_lifecycle_observability.py` — created
+- `backend/config/urls.py` — modified
+- `docs/PROGRESS.md` — modified
+- `docs/SESSION_LOG.md` — modified
+
+### Anything broken or surprising
+- Running test commands concurrently still intermittently caused `test_cloudmylab` database create/drop races; sequential execution was stable and all tests passed.
+
+---
+
 ## Session 6 — 2026-03-02 — Agent: Codex
 
 ### What I was asked to do

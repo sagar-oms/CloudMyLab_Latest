@@ -33,7 +33,8 @@ class OrderStateMachine:
         OrderState.READY_FOR_DELIVERY: {OrderState.ACTIVE, OrderState.CANCELLED},
         OrderState.ACTIVE: {OrderState.EXTENDED, OrderState.DESTROYED, OrderState.CANCELLED},
         OrderState.EXTENDED: {OrderState.EXTENDED, OrderState.DESTROYED, OrderState.CANCELLED},
-        OrderState.FAILED: {OrderState.PROVISIONING_SCHEDULED},
+        OrderState.FAILED: {OrderState.PROVISIONING_SCHEDULED, OrderState.CANCELLED},
+        OrderState.CANCELLED: {OrderState.DESTROYED},
     }
 
     def __init__(self, order: Order, actor=None):
@@ -59,7 +60,7 @@ class OrderStateMachine:
         return self.order
 
     def _validate_guard(self, new_state: str) -> None:
-        if self.order.state in {OrderState.DESTROYED, OrderState.CANCELLED}:
+        if self.order.state == OrderState.DESTROYED:
             raise InvalidStateTransitionError("Cannot transition from terminal state")
 
         allowed = self.ALLOWED_TRANSITIONS.get(self.order.state, set())
@@ -76,6 +77,23 @@ class OrderStateMachine:
     def _apply_side_effects(self, _old_state: str, new_state: str) -> None:
         if new_state == OrderState.PAYMENT_CONFIRMED:
             self.order.payment_confirmed_at = timezone.now()
+        if new_state == OrderState.ACTIVE:
+            self.order.items.exclude(state=OrderState.DESTROYED).update(
+                state=OrderState.ACTIVE,
+                updated_at=timezone.now(),
+            )
+        if new_state == OrderState.EXTENDED:
+            self.order.items.exclude(state=OrderState.DESTROYED).update(
+                state=OrderState.EXTENDED,
+                updated_at=timezone.now(),
+            )
+        if new_state == OrderState.CANCELLED:
+            self.order.items.exclude(state=OrderState.DESTROYED).update(
+                state=OrderState.CANCELLED,
+                updated_at=timezone.now(),
+            )
+        if new_state == OrderState.DESTROYED:
+            self.order.items.update(state=OrderState.DESTROYED, updated_at=timezone.now())
         if new_state == OrderState.SUPPORT_QA:
             initialize_checklist_for_order(self.order)
             from apps.notifications.tasks import notify_staff_qa_ready

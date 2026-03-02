@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
+from django.db.models import Max
+from django.utils import timezone
 
 from apps.accounts.models import UserRole
+from apps.orders.models import Order, OrderState
 
 
 def send_staff_qa_ready_email(order) -> int:
@@ -44,3 +49,36 @@ def send_lab_ready_email_to_customer(order) -> int:
         fail_silently=True,
     )
     return 1
+
+
+def get_expiring_orders(*, customer, within_hours: int):
+    window_end = timezone.now() + timedelta(hours=within_hours)
+    return (
+        Order.objects.filter(customer=customer, state__in=[OrderState.ACTIVE, OrderState.EXTENDED])
+        .annotate(expiry_time=Max("items__end_time"))
+        .filter(expiry_time__isnull=False, expiry_time__lte=window_end, expiry_time__gte=timezone.now())
+        .order_by("expiry_time")
+    )
+
+
+def send_expiry_warning_emails(*, within_hours: int) -> int:
+    window_end = timezone.now() + timedelta(hours=within_hours)
+    expiring_orders = (
+        Order.objects.filter(state__in=[OrderState.ACTIVE, OrderState.EXTENDED])
+        .annotate(expiry_time=Max("items__end_time"))
+        .filter(expiry_time__isnull=False, expiry_time__lte=window_end, expiry_time__gte=timezone.now())
+        .select_related("customer")
+        .order_by("expiry_time")
+    )
+
+    sent = 0
+    for order in expiring_orders:
+        send_mail(
+            subject=f"[CloudMyLab] Lab expiry warning - Order {order.id}",
+            message=f"Your lab will expire at {order.expiry_time.isoformat()} UTC.",
+            from_email=None,
+            recipient_list=[order.customer.email],
+            fail_silently=True,
+        )
+        sent += 1
+    return sent

@@ -120,6 +120,8 @@ class AWXWebhookView(APIView):
         if job_type == AWXJobType.DESTROY:
             order_item.state = OrderState.DESTROYED
             order_item.save(update_fields=["state", "updated_at"])
+            if order.items.exclude(state=OrderState.DESTROYED).exists():
+                return
             sm = OrderStateMachine(order)
             try:
                 sm.transition(
@@ -138,12 +140,12 @@ class AWXWebhookView(APIView):
         error_message = payload.get("error_message", "") or ""
         failure_step = payload.get("failure_step", "") or ""
 
-        order_item.provisioning_error = error_message
-        order_item.failure_step = failure_step
-        order_item.state = OrderState.FAILED
-        order_item.save(update_fields=["provisioning_error", "failure_step", "state", "updated_at"])
-
         if awx_job.job_type == AWXJobType.PROVISION:
+            order_item.provisioning_error = error_message
+            order_item.failure_step = failure_step
+            order_item.state = OrderState.FAILED
+            order_item.save(update_fields=["provisioning_error", "failure_step", "state", "updated_at"])
+
             sm = OrderStateMachine(order)
             try:
                 sm.transition(
@@ -153,3 +155,9 @@ class AWXWebhookView(APIView):
                 )
             except InvalidStateTransitionError:
                 return
+            return
+
+        if awx_job.job_type == AWXJobType.DESTROY:
+            order_item.provisioning_error = error_message or "Destroy job failed"
+            order_item.failure_step = failure_step
+            order_item.save(update_fields=["provisioning_error", "failure_step", "updated_at"])

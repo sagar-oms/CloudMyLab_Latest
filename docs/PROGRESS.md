@@ -1,8 +1,8 @@
 # CloudMyLab — Implementation Progress
 
 **Last updated by:** Codex — 2026-03-02
-**Current sprint:** Week 6
-**Overall status:** Week 6 complete
+**Current sprint:** Week 8
+**Overall status:** Week 8 complete
 
 > This file is the source of truth for implementation state.
 > Every AI agent session MUST read this at the start and update it at the end.
@@ -30,8 +30,8 @@
 | 4 | Orders + Stripe checkout | ✅ | 2026-03-02 |
 | 5 | Celery scheduling + AWX provisioning | ✅ | 2026-03-02 |
 | 6 | Support QA workflow | ✅ | 2026-03-02 |
-| 7 | Lab lifecycle (destroy + extend) | ❌ | — |
-| 8 | Admin observability + retry | ❌ | — |
+| 7 | Lab lifecycle (destroy + extend) | ✅ | 2026-03-02 |
+| 8 | Admin observability + retry | ✅ | 2026-03-02 |
 | 9 | Customer frontend | ❌ | — |
 | 10 | Staff admin frontend | ❌ | — |
 | 11 | Security + production infra | ❌ | — |
@@ -191,18 +191,22 @@
 **Goal:** Labs auto-destroy on schedule. Extensions work end-to-end.
 
 ### Tasks
-- [ ] `AWXService.launch_destroy_job()`
-- [ ] Celery Beat task: `trigger_due_destroy_jobs` (every 5 min)
-- [ ] AWX destroy callback → `DESTROYED`
-- [ ] `POST /api/v1/orders/{id}/extend`
-- [ ] Stripe extension webhook handler
-- [ ] `GET /api/v1/notifications/expiry`
-- [ ] `send_expiry_warnings` Celery task (hourly)
-- [ ] `POST /api/v1/admin/orders/{id}/cancel`
-- [ ] Tests: destroy scheduling, extension payment, cancel at each state
+- [x] `AWXService.launch_destroy_job()`
+- [x] Celery Beat task: `trigger_due_destroy_jobs` (every 5 min)
+- [x] AWX destroy callback → `DESTROYED`
+- [x] `POST /api/v1/orders/{id}/extend`
+- [x] Stripe extension webhook handler
+- [x] `GET /api/v1/notifications/expiry`
+- [x] `send_expiry_warnings` Celery task (hourly)
+- [x] `POST /api/v1/admin/orders/{id}/cancel`
+- [x] Tests: destroy scheduling, extension payment, cancel at each state
 
 ### Notes
-_No notes yet._
+- Implemented extension checkout endpoint (`POST /api/v1/orders/{id}/extend`) and Stripe extension payment handling (`payment_scope=extension`).
+- Implemented destroy scheduler (`orders.trigger_due_destroy_jobs`) and AWX destroy callback completion path to transition orders/items to `DESTROYED`.
+- Added notifications expiry endpoint (`GET /api/v1/notifications/expiry`) and expiry warning email task logic.
+- Added admin cancel endpoint (`POST /api/v1/admin/orders/{id}/cancel`) with safe AWX cancel/destroy orchestration behavior.
+- Added Week 7 tests across tasks/webhooks/admin lifecycle flows.
 
 ---
 
@@ -211,17 +215,25 @@ _No notes yet._
 **Goal:** Staff have full visibility and recovery tools.
 
 ### Tasks
-- [ ] `GET /api/v1/admin/orders/{id}/awx-jobs`
-- [ ] `GET /api/v1/admin/orders/{id}/audit`
-- [ ] `GET /api/v1/admin/logs/audit`
-- [ ] `GET /api/v1/admin/customers/{user_id}`
-- [ ] `POST /api/v1/admin/orders/{id}/retry-provisioning`
-- [ ] `GET /api/v1/admin/integrations/awx-templates`
-- [ ] Dev endpoints (behind `ENABLE_ADMIN_DEV_ENDPOINTS` flag)
-- [ ] Tests: retry from FAILED, audit log filters
+- [x] `GET /api/v1/admin/orders/{id}/awx-jobs`
+- [x] `GET /api/v1/admin/orders/{id}/audit`
+- [x] `GET /api/v1/admin/logs/audit`
+- [x] `GET /api/v1/admin/customers/{user_id}`
+- [x] `POST /api/v1/admin/orders/{id}/retry-provisioning`
+- [x] `GET /api/v1/admin/integrations/awx-templates`
+- [x] Dev endpoints (behind `ENABLE_ADMIN_DEV_ENDPOINTS` flag)
+- [x] Tests: retry from FAILED, audit log filters
 
 ### Notes
-_No notes yet._
+- Implemented observability endpoints for AWX jobs, order audit trail, and global audit logs with filters.
+- Implemented customer detail admin endpoint with order summary counts.
+- Implemented admin retry-provisioning endpoint for `FAILED` orders.
+- Implemented admin AWX template listing endpoint via `AWXService.get_job_templates()`.
+- Added admin dev endpoints behind `ENABLE_ADMIN_DEV_ENDPOINTS`:
+  - `POST /api/v1/admin/dev/trigger-provisioning`
+  - `POST /api/v1/admin/dev/trigger-destroy`
+  - `POST /api/v1/admin/dev/mock-awx-callback`
+- Added Week 8 tests for retry flow and audit log filtering.
 
 ---
 

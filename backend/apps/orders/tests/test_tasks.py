@@ -7,9 +7,9 @@ import pytest
 from django.utils import timezone
 
 from apps.accounts.models import User, UserRole
-from apps.awx.models import AWXJob
+from apps.awx.models import AWXJob, AWXJobType
 from apps.orders.models import Order, OrderItem, OrderState
-from apps.orders.tasks import trigger_due_provisioning_jobs
+from apps.orders.tasks import trigger_due_destroy_jobs, trigger_due_provisioning_jobs
 from apps.products.models import Product
 
 pytestmark = pytest.mark.django_db
@@ -71,3 +71,42 @@ def test_trigger_due_provisioning_jobs_launches_awx_and_transitions(scheduled_or
     order = scheduled_order_item.order
     order.refresh_from_db()
     assert order.state == OrderState.PROVISIONING
+
+
+def test_trigger_due_destroy_jobs_launches_destroy_for_expired_active_items(customer: User):
+    product = Product.objects.create(
+        name="Destroy Product",
+        description="",
+        product_type="network_lab",
+        lab_name="destroy-lab",
+        per_day_cost_usd=Decimal("100.00"),
+        default_duration_days=1,
+        max_duration_days=7,
+        is_active=True,
+        awx_provision_template_id=1,
+        awx_destroy_template_id=2,
+        resource_metadata={},
+    )
+    order = Order.objects.create(
+        customer=customer,
+        state=OrderState.ACTIVE,
+        total_amount_usd=Decimal("100.00"),
+    )
+    order_item = OrderItem.objects.create(
+        order=order,
+        product=product,
+        start_time=timezone.now() - timedelta(days=1),
+        end_time=timezone.now() - timedelta(minutes=5),
+        duration_days=1,
+        provision_trigger_time=timezone.now() - timedelta(days=2),
+        unit_price_usd=Decimal("100.00"),
+        state=OrderState.ACTIVE,
+        vm_id="vm-1",
+        network_id="net-1",
+        router_id="router-1",
+    )
+
+    launched = trigger_due_destroy_jobs()
+
+    assert launched == 1
+    assert AWXJob.objects.filter(order_item=order_item, job_type=AWXJobType.DESTROY).count() == 1

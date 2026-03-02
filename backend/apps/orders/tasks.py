@@ -4,6 +4,7 @@ from celery import shared_task
 from django.db import transaction
 from django.utils import timezone
 
+from apps.awx.models import AWXJobStatus, AWXJobType
 from apps.awx.services import AWXLaunchError, AWXService
 from apps.orders.models import OrderItem, OrderState, TriggeredBy
 from apps.orders.services import InvalidStateTransitionError, OrderStateMachine
@@ -58,4 +59,34 @@ def trigger_due_provisioning_jobs() -> int:
 
 @shared_task(name="orders.trigger_due_destroy_jobs")
 def trigger_due_destroy_jobs() -> int:
-    return 0
+    now = timezone.now()
+    due_items = (
+        OrderItem.objects.select_related("order", "product")
+        .filter(
+            order__state__in=[OrderState.ACTIVE, OrderState.EXTENDED, OrderState.CANCELLED],
+            end_time__lte=now,
+        )
+        .exclude(state=OrderState.DESTROYED)
+        .order_by("end_time")
+    )
+
+    launched = 0
+    awx = AWXService()
+
+    for item in due_items:
+        running_destroy_exists = item.awx_jobs.filter(
+            job_type=AWXJobType.DESTROY,
+            status__in=[AWXJobStatus.PENDING, AWXJobStatus.RUNNING],
+        ).exists()
+        if running_destroy_exists:
+            continue
+
+        try:
+            awx.launch_destroy_job(item)
+            launched += 1
+        except AWXLaunchError as exc:
+            item.provisioning_error = str(exc)
+            item.failure_step = "awx_destroy_launch"
+            item.save(update_fields=["provisioning_error", "failure_step", "updated_at"])
+
+    return launched

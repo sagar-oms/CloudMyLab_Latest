@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.awx.models import AWXJob
 from apps.orders.models import Order, OrderStateHistory
@@ -23,6 +24,24 @@ class QAFailItemSerializer(serializers.Serializer):
 class QAResolveItemSerializer(serializers.Serializer):
     checklist_key = serializers.CharField(max_length=100)
     notes = serializers.CharField(allow_blank=True, required=False, default="")
+
+
+class CancelOrderSerializer(serializers.Serializer):
+    reason = serializers.CharField()
+
+
+class RetryProvisioningSerializer(serializers.Serializer):
+    notes = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class DevTriggerSerializer(serializers.Serializer):
+    order_id = serializers.UUIDField(required=False)
+
+
+class DevMockAWXCallbackSerializer(serializers.Serializer):
+    order_item_id = serializers.UUIDField()
+    job_type = serializers.ChoiceField(choices=["provision", "destroy"])
+    status = serializers.ChoiceField(choices=["success", "failure"])
 
 
 class QAChecklistItemSerializer(serializers.ModelSerializer):
@@ -49,6 +68,26 @@ class CustomerSnapshotSerializer(serializers.Serializer):
     email = serializers.EmailField()
     first_name = serializers.CharField()
     last_name = serializers.CharField()
+
+
+class CustomerDetailSerializer(serializers.ModelSerializer):
+    orders_count = serializers.IntegerField(read_only=True)
+    active_orders = serializers.IntegerField(read_only=True)
+    failed_orders = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = User
+        fields = [
+            "id",
+            "email",
+            "first_name",
+            "last_name",
+            "role",
+            "created_at",
+            "orders_count",
+            "active_orders",
+            "failed_orders",
+        ]
 
 
 class OrderStateHistorySerializer(serializers.ModelSerializer):

@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from decimal import Decimal
+
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
@@ -8,10 +11,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsCustomer
-from apps.orders.models import Order
+from apps.billing.stripe_service import StripeService
+from apps.orders.models import Order, OrderExtension, OrderState
 from apps.orders.serializers import (
     OrderCreateSerializer,
     OrderDetailSerializer,
+    OrderExtendSerializer,
     OrderListSerializer,
 )
 from apps.orders.services import OrderService
@@ -47,3 +52,48 @@ class OrderDetailView(APIView):
     def get(self, request, order_id, *args, **kwargs):
         order = get_object_or_404(Order, id=order_id, customer=request.user)
         return Response(OrderDetailSerializer(order).data, status=status.HTTP_200_OK)
+
+
+class OrderExtendView(APIView):
+    permission_classes = [IsAuthenticated, IsCustomer]
+
+    def post(self, request, order_id, *args, **kwargs):
+        order = get_object_or_404(Order, id=order_id, customer=request.user)
+        if order.state not in {OrderState.ACTIVE, OrderState.EXTENDED}:
+            return Response({"detail": "Order must be ACTIVE or EXTENDED"}, status=status.HTTP_400_BAD_REQUEST)
+
+        serializer = OrderExtendSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        extension_days = serializer.validated_data["extension_days"]
+        items = order.items.select_related("product").all()
+        cost_usd = sum((item.product.per_day_cost_usd * extension_days for item in items), Decimal("0"))
+
+        extension = OrderExtension.objects.create(
+            order=order,
+            extension_days=extension_days,
+            cost_usd=cost_usd,
+            stripe_session_id="pending",
+        )
+
+        checkout_url, session_id = StripeService.create_extension_checkout_session(
+            order=order,
+            extension=extension,
+            success_url=serializer.validated_data["success_url"],
+            cancel_url=serializer.validated_data["cancel_url"],
+        )
+        extension.stripe_session_id = session_id
+        extension.save(update_fields=["stripe_session_id", "updated_at"])
+
+        # Keep latest order update timestamp in sync with extension creation.
+        order.updated_at = timezone.now()
+        order.save(update_fields=["updated_at"])
+
+        return Response(
+            {
+                "checkout_url": checkout_url,
+                "extension_id": str(extension.id),
+                "cost_usd": str(extension.cost_usd),
+            },
+            status=status.HTTP_201_CREATED,
+        )
