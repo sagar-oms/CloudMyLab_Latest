@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from apps.audit.helpers import write_audit
 from apps.orders.models import Order, OrderState, OrderStateHistory
+from apps.qa.services import initialize_checklist_for_order
 
 
 class InvalidStateTransitionError(Exception):
@@ -67,6 +68,11 @@ class OrderStateMachine:
     def _apply_side_effects(self, _old_state: str, new_state: str) -> None:
         if new_state == OrderState.PAYMENT_CONFIRMED:
             self.order.payment_confirmed_at = timezone.now()
+        if new_state == OrderState.SUPPORT_QA:
+            initialize_checklist_for_order(self.order)
+            from apps.notifications.tasks import notify_staff_qa_ready
+
+            transaction.on_commit(lambda: notify_staff_qa_ready.delay(str(self.order.id)))
 
     def _write_history(self, old_state: str, new_state: str, context: TransitionContext) -> None:
         OrderStateHistory.objects.create(

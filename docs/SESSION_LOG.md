@@ -56,6 +56,93 @@ docker compose exec backend pytest apps/accounts/ -v
 
 ---
 
+## Session 5 — 2026-03-02 — Agent: Codex
+
+### What I was asked to do
+Start the next phase (Week 5) after committing Week 4, with explicit user constraint that coupons are not needed yet.
+
+### What I implemented
+- Implemented AWX domain models in `apps/awx`:
+  - `AWXJob`
+  - `AWXWebhookLog`
+  - enums for job type/status
+- Implemented `AWXService` with:
+  - `launch_provision_job()`
+  - `launch_destroy_job()`
+  - `cancel_job()`
+  - `get_job_templates()`
+  - mock mode support (`AWX_MOCK_MODE=true`) with generated AWX job IDs
+- Implemented AWX webhook endpoint `POST /api/v1/webhooks/awx` with:
+  - `X-AWX-Token` validation against `AWX_CALLBACK_SECRET`
+  - callback idempotency via `AWXWebhookLog`
+  - success path: store lab/infrastructure fields and transition to `SUPPORT_QA`
+  - failure path: store `failure_step`/`error_message` and transition to `FAILED`
+- Implemented provisioning scheduler task:
+  - `orders.trigger_due_provisioning_jobs` (scans due `PROVISIONING_SCHEDULED` items and launches AWX jobs)
+- Implemented QA checklist foundation needed by Week 5:
+  - `QAChecklistItem` model
+  - checklist initialization service (`initialize_checklist_for_order`)
+  - state-machine hook on transition to `SUPPORT_QA`
+- Implemented staff notification task:
+  - `notifications.notify_staff_qa_ready`
+- Kept coupon behavior unchanged (`POST /api/v1/checkout/apply-coupon` still returns 400 disabled).
+
+### Tests written
+- `backend/apps/orders/tests/test_tasks.py`: 1 test for provisioning scheduler launch + transition behavior. Status: pass.
+- `backend/apps/awx/tests/test_webhook_awx.py`: 3 tests for AWX webhook success, failure, and duplicate callback idempotency. Status: pass.
+
+### Commands to verify my work
+```bash
+docker compose exec -T backend python manage.py makemigrations awx qa
+docker compose exec -T backend python manage.py migrate
+docker compose exec -T backend ruff check .
+docker compose exec -T backend pytest apps/orders/tests/test_tasks.py -v
+docker compose exec -T backend pytest apps/awx/tests/test_webhook_awx.py -v
+docker compose exec -T backend pytest apps/billing/tests -v
+docker compose exec -T backend pytest
+docker compose exec -T backend python manage.py check
+docker compose exec -T backend python manage.py makemigrations --check --dry-run
+```
+
+### What I left incomplete
+- Week 6 (Support QA workflow APIs + transitions) not started yet.
+
+### What the next session should do first
+Start Week 6 by implementing QA pass/fail/resolve services and staff admin endpoints (`queue`, `qa/*`, `deliver`) on top of the `QAChecklistItem` foundation added in this session.
+
+### Decisions I made (also add to docs/decisions/ if significant)
+- Implemented `QAChecklistItem` in Week 5 (earlier than Week 6) because checklist initialization is a Week 5 requirement.
+- Used idempotency-first AWX webhook handling (`AWXWebhookLog`) to keep callbacks safe for retries.
+- Preserved coupon-disabled behavior exactly as requested by user.
+
+### Files I created or modified
+- `backend/apps/awx/models.py` — modified
+- `backend/apps/awx/services.py` — modified
+- `backend/apps/awx/views.py` — modified
+- `backend/apps/awx/urls.py` — created
+- `backend/apps/awx/admin.py` — created
+- `backend/apps/awx/migrations/0001_initial.py` — created
+- `backend/apps/awx/tests/test_webhook_awx.py` — created
+- `backend/apps/orders/tasks.py` — created
+- `backend/apps/orders/services/state_machine.py` — modified
+- `backend/apps/orders/tests/test_tasks.py` — created
+- `backend/apps/billing/views.py` — modified
+- `backend/apps/qa/models.py` — modified
+- `backend/apps/qa/services.py` — modified
+- `backend/apps/qa/admin.py` — created
+- `backend/apps/qa/migrations/0001_initial.py` — created
+- `backend/apps/notifications/services.py` — modified
+- `backend/apps/notifications/tasks.py` — created
+- `backend/config/settings/base.py` — modified
+- `backend/config/urls.py` — modified
+- `docs/PROGRESS.md` — modified
+- `docs/SESSION_LOG.md` — modified
+
+### Anything broken or surprising
+- Running pytest commands in parallel caused transient Django test database setup collisions (`test_cloudmylab` drop/create race). Sequential runs were stable and all tests passed.
+
+---
+
 ## Session 4 — 2026-03-02 — Agent: Codex
 
 ### What I was asked to do

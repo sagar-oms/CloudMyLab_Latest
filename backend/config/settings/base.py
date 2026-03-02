@@ -122,6 +122,9 @@ STRIPE_SECRET_KEY = config("STRIPE_SECRET_KEY", default="")
 STRIPE_WEBHOOK_SECRET = config("STRIPE_WEBHOOK_SECRET", default="")
 AWX_MOCK_MODE = config("AWX_MOCK_MODE", default=True, cast=bool)
 AWX_BASE_URL = config("AWX_BASE_URL", default="")
+AWX_TOKEN = config("AWX_TOKEN", default="")
+AWX_CALLBACK_URL = config("AWX_CALLBACK_URL", default="")
+AWX_CALLBACK_SECRET = config("AWX_CALLBACK_SECRET", default="")
 AWX_DEFAULT_PROVISION_TEMPLATE_ID = config(
     "AWX_DEFAULT_PROVISION_TEMPLATE_ID", default=1, cast=int
 )

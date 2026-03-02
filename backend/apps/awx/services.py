@@ -1,1 +1,148 @@
-# Service layer will be implemented in later weeks.
+from __future__ import annotations
+
+import secrets
+from datetime import datetime
+from uuid import uuid4
+
+import requests
+from django.conf import settings
+from django.utils import timezone
+
+from apps.awx.models import AWXJob, AWXJobStatus, AWXJobType
+from apps.orders.models import OrderState
+
+
+class AWXLaunchError(Exception):
+    pass
+
+
+class AWXService:
+    timeout_seconds = 15
+
+    def launch_provision_job(self, order_item) -> AWXJob:
+        payload = self._build_provision_extra_vars(order_item)
+        awx_job_id = self._launch_template(order_item.product.awx_provision_template_id, payload)
+
+        awx_job = AWXJob.objects.create(
+            order_item=order_item,
+            awx_job_id=awx_job_id,
+            job_type=AWXJobType.PROVISION,
+            status=AWXJobStatus.RUNNING,
+            launch_payload=payload,
+        )
+        order_item.current_awx_job_id = awx_job.id
+        order_item.state = OrderState.PROVISIONING
+        order_item.save(update_fields=["current_awx_job_id", "state", "updated_at"])
+        return awx_job
+
+    def launch_destroy_job(self, order_item) -> AWXJob:
+        payload = self._build_destroy_extra_vars(order_item)
+        awx_job_id = self._launch_template(order_item.product.awx_destroy_template_id, payload)
+
+        awx_job = AWXJob.objects.create(
+            order_item=order_item,
+            awx_job_id=awx_job_id,
+            job_type=AWXJobType.DESTROY,
+            status=AWXJobStatus.RUNNING,
+            launch_payload=payload,
+        )
+        order_item.current_awx_job_id = awx_job.id
+        order_item.save(update_fields=["current_awx_job_id", "updated_at"])
+        return awx_job
+
+    def cancel_job(self, awx_job: AWXJob) -> bool:
+        if awx_job.status in {AWXJobStatus.SUCCESS, AWXJobStatus.FAILURE, AWXJobStatus.CANCELLED}:
+            return False
+
+        if settings.AWX_MOCK_MODE:
+            awx_job.status = AWXJobStatus.CANCELLED
+            awx_job.completed_at = timezone.now()
+            awx_job.save(update_fields=["status", "completed_at", "updated_at"])
+            return True
+
+        response = requests.post(
+            f"{settings.AWX_BASE_URL}/api/v2/jobs/{awx_job.awx_job_id}/cancel/",
+            headers=self._headers(),
+            timeout=self.timeout_seconds,
+        )
+        if response.status_code not in {202, 204}:
+            return False
+
+        awx_job.status = AWXJobStatus.CANCELLED
+        awx_job.completed_at = timezone.now()
+        awx_job.save(update_fields=["status", "completed_at", "updated_at"])
+        return True
+
+    def get_job_templates(self) -> list[dict]:
+        if settings.AWX_MOCK_MODE:
+            return [
+                {"id": settings.AWX_DEFAULT_PROVISION_TEMPLATE_ID, "name": "Mock Provision Template"},
+                {"id": settings.AWX_DEFAULT_DESTROY_TEMPLATE_ID, "name": "Mock Destroy Template"},
+            ]
+
+        response = requests.get(
+            f"{settings.AWX_BASE_URL}/api/v2/job_templates/",
+            headers=self._headers(),
+            timeout=self.timeout_seconds,
+        )
+        response.raise_for_status()
+        data = response.json()
+        return data.get("results", [])
+
+    def _launch_template(self, template_id: int, extra_vars: dict) -> int:
+        if settings.AWX_MOCK_MODE:
+            return int(datetime.now().timestamp()) + (uuid4().int % 1000)
+
+        response = requests.post(
+            f"{settings.AWX_BASE_URL}/api/v2/job_templates/{template_id}/launch/",
+            json={"extra_vars": extra_vars},
+            headers=self._headers(),
+            timeout=self.timeout_seconds,
+        )
+        if response.status_code not in {200, 201, 202}:
+            raise AWXLaunchError(f"AWX launch failed with status {response.status_code}")
+
+        data = response.json()
+        awx_job_id = data.get("job")
+        if not awx_job_id:
+            raise AWXLaunchError("AWX launch response missing job id")
+        return int(awx_job_id)
+
+    @staticmethod
+    def _headers() -> dict[str, str]:
+        return {
+            "Authorization": f"Bearer {settings.AWX_TOKEN}",
+            "Content-Type": "application/json",
+        }
+
+    @staticmethod
+    def _build_provision_extra_vars(order_item) -> dict:
+        customer = order_item.order.customer
+        payload = {
+            "order_item_id": str(order_item.id),
+            "username": customer.email.split("@")[0],
+            "email": customer.email,
+            "lab_name": order_item.product.lab_name,
+            "new_password": secrets.token_urlsafe(12),
+            "duration_days": order_item.duration_days,
+            "start_time": order_item.start_time.isoformat().replace("+00:00", "Z"),
+            "end_time": order_item.end_time.isoformat().replace("+00:00", "Z"),
+            "callback_url": settings.AWX_CALLBACK_URL,
+            "callback_secret": settings.AWX_CALLBACK_SECRET,
+        }
+        payload.update(order_item.product.resource_metadata or {})
+        return payload
+
+    @staticmethod
+    def _build_destroy_extra_vars(order_item) -> dict:
+        customer = order_item.order.customer
+        return {
+            "order_item_id": str(order_item.id),
+            "username": customer.email.split("@")[0],
+            "lab_name": order_item.product.lab_name,
+            "vm_id": order_item.vm_id,
+            "network_id": order_item.network_id,
+            "router_id": order_item.router_id,
+            "callback_url": settings.AWX_CALLBACK_URL,
+            "callback_secret": settings.AWX_CALLBACK_SECRET,
+        }

@@ -1,8 +1,8 @@
 # CloudMyLab — Implementation Progress
 
 **Last updated by:** Codex — 2026-03-02
-**Current sprint:** Week 4
-**Overall status:** Week 4 complete
+**Current sprint:** Week 5
+**Overall status:** Week 5 complete
 
 > This file is the source of truth for implementation state.
 > Every AI agent session MUST read this at the start and update it at the end.
@@ -28,7 +28,7 @@
 | 2 | Authentication | ✅ | 2026-03-02 |
 | 3 | Products + scheduling | ✅ | 2026-03-02 |
 | 4 | Orders + Stripe checkout | ✅ | 2026-03-02 |
-| 5 | Celery scheduling + AWX provisioning | ❌ | — |
+| 5 | Celery scheduling + AWX provisioning | ✅ | 2026-03-02 |
 | 6 | Support QA workflow | ❌ | — |
 | 7 | Lab lifecycle (destroy + extend) | ❌ | — |
 | 8 | Admin observability + retry | ❌ | — |
@@ -136,17 +136,28 @@
 **Goal:** Full pipeline PROVISIONING_SCHEDULED → AWX → SUPPORT_QA working.
 
 ### Tasks
-- [ ] `AWXJob`, `AWXWebhookLog` models
-- [ ] `AWXService` class: `launch_provision_job()`, `cancel_job()`
-- [ ] Celery Beat task: `trigger_due_provisioning_jobs` (every 2 min)
-- [ ] `POST /api/v1/webhooks/awx`
-- [ ] QA checklist initialisation on `SUPPORT_QA` entry
-- [ ] `notify_staff_qa_ready` email task
-- [ ] AWX mock mode (`AWX_MOCK_MODE=true`)
-- [ ] Tests: scheduling task, AWX webhook success + failure + duplicate
+- [x] `AWXJob`, `AWXWebhookLog` models
+- [x] `AWXService` class: `launch_provision_job()`, `cancel_job()`
+- [x] Celery Beat task: `trigger_due_provisioning_jobs` (every 2 min)
+- [x] `POST /api/v1/webhooks/awx`
+- [x] QA checklist initialisation on `SUPPORT_QA` entry
+- [x] `notify_staff_qa_ready` email task
+- [x] AWX mock mode (`AWX_MOCK_MODE=true`)
+- [x] Tests: scheduling task, AWX webhook success + failure + duplicate
 
 ### Notes
-_No notes yet._
+- Implemented `apps/awx` domain with `AWXJob` and `AWXWebhookLog`, including idempotent webhook processing.
+- Added `AWXService` with mock/real launch paths and cancel support; launch payload includes `callback_secret`.
+- Added scheduler task `orders.trigger_due_provisioning_jobs` to launch due provisioning jobs and transition order state to `PROVISIONING`.
+- Implemented AWX webhook endpoint:
+  - success: stores lab/infrastructure payload on `OrderItem`, transitions `PROVISIONING -> PROVISIONING_COMPLETE -> SUPPORT_QA`
+  - failure: stores `failure_step`/`error_message`, transitions to `FAILED`
+  - duplicate callbacks prevented by `AWXWebhookLog`
+- Added QA checklist model and initialization service; checklist is initialized when order enters `SUPPORT_QA`.
+- Added staff notification task `notifications.notify_staff_qa_ready`.
+- Added tests:
+  - `apps/orders/tests/test_tasks.py`
+  - `apps/awx/tests/test_webhook_awx.py`
 
 ---
 
