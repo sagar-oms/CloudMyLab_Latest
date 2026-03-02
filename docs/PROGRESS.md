@@ -1,8 +1,8 @@
 # CloudMyLab — Implementation Progress
 
 **Last updated by:** Codex — 2026-03-02
-**Current sprint:** Week 2
-**Overall status:** Week 2 complete
+**Current sprint:** Week 3
+**Overall status:** Week 3 complete
 
 > This file is the source of truth for implementation state.
 > Every AI agent session MUST read this at the start and update it at the end.
@@ -26,7 +26,7 @@
 |------|-------|--------|--------------|
 | 1 | Dev environment + skeleton | ✅ | 2026-03-02 |
 | 2 | Authentication | ✅ | 2026-03-02 |
-| 3 | Products + scheduling | ❌ | — |
+| 3 | Products + scheduling | ✅ | 2026-03-02 |
 | 4 | Orders + Stripe checkout | ❌ | — |
 | 5 | Celery scheduling + AWX provisioning | ❌ | — |
 | 6 | Support QA workflow | ❌ | — |
@@ -88,15 +88,21 @@
 **Goal:** Products browseable, schedule slots return correctly windowed results.
 
 ### Tasks
-- [ ] `Product` model (with `lab_name`, `awx_provision_template_id`, `awx_destroy_template_id`, `resource_metadata`)
-- [ ] `QAChecklistTemplate` model
-- [ ] `GET /api/v1/products`
-- [ ] `GET /api/v1/products/{id}/schedule-slots`
-- [ ] Seed: 2 demo products with QA templates
-- [ ] Tests: slot window calculation, lead time enforcement
+- [x] `Product` model (with `lab_name`, `awx_provision_template_id`, `awx_destroy_template_id`, `resource_metadata`)
+- [x] `QAChecklistTemplate` model
+- [x] `GET /api/v1/products`
+- [x] `GET /api/v1/products/{id}/schedule-slots`
+- [x] Seed: 2 demo products with QA templates
+- [x] Tests: slot window calculation, lead time enforcement
 
 ### Notes
-_No notes yet._
+- Implemented `products` app models, serializers, services, URLs, and admin registration.
+- Added schedule slots calculation constrained by lead time and booking horizon.
+- Seeded two demo products with user-provided lab names:
+  - `Cisco Firepower Lab`
+  - `Fortinet Firewall Labs`
+- AWX template IDs use shared defaults from `.env` (`AWX_DEFAULT_PROVISION_TEMPLATE_ID`, `AWX_DEFAULT_DESTROY_TEMPLATE_ID`).
+- Added `apps/products/tests/test_views.py` (4 tests passing).
 
 ---
 

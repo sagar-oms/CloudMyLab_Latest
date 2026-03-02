@@ -120,5 +120,11 @@ BOOKING_HORIZON_DAYS = config("BOOKING_HORIZON_DAYS", default=14, cast=int)
 STRIPE_MOCK_MODE = config("STRIPE_MOCK_MODE", default=True, cast=bool)
 AWX_MOCK_MODE = config("AWX_MOCK_MODE", default=True, cast=bool)
 AWX_BASE_URL = config("AWX_BASE_URL", default="")
+AWX_DEFAULT_PROVISION_TEMPLATE_ID = config(
+    "AWX_DEFAULT_PROVISION_TEMPLATE_ID", default=1, cast=int
+)
+AWX_DEFAULT_DESTROY_TEMPLATE_ID = config(
+    "AWX_DEFAULT_DESTROY_TEMPLATE_ID", default=2, cast=int
+)
 ENABLE_ADMIN_DEV_ENDPOINTS = config("ENABLE_ADMIN_DEV_ENDPOINTS", default=False, cast=bool)
 DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="noreply@cloudmylab.local")

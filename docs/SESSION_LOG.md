@@ -56,6 +56,63 @@ docker compose exec backend pytest apps/accounts/ -v
 
 ---
 
+## Session 3 — 2026-03-02 — Agent: Codex
+
+### What I was asked to do
+Start Week 3 (Products + Scheduling) and avoid assumptions by asking for required user inputs.
+
+### What I implemented
+- Implemented `Product` and `QAChecklistTemplate` models for `apps/products`.
+- Implemented product endpoints:
+  - `GET /api/v1/products` (active-only paginated list)
+  - `GET /api/v1/products/{id}/schedule-slots` (lead/horizon constrained hourly slots)
+- Added product serializers, service layer, URL routing, and Django admin registration.
+- Updated `seed_dev` to create exactly 2 demo products and QA templates using user-provided lab names and shared AWX default template IDs.
+- Added AWX default template settings in base settings and wired products URLs into global API routes.
+
+### Tests written
+- `backend/apps/products/tests/test_views.py`: 4 tests covering active product listing, slot window constraints, beyond-horizon empty response, and duration max guard. Status: pass.
+
+### Commands to verify my work
+```bash
+docker compose exec -T backend python manage.py migrate
+docker compose exec -T backend python manage.py seed_dev
+docker compose exec -T backend pytest apps/products/tests/test_views.py -v
+docker compose exec -T backend pytest
+docker compose exec -T backend ruff check .
+```
+
+### What I left incomplete
+- Week 4 work (orders + Stripe checkout) not started.
+- Third lab name provided by user (`Palo Alto Firewall Labs`) intentionally not seeded because user confirmed 2 products only for this phase.
+
+### What the next session should do first
+Start Week 4 by implementing `orders` + `billing` foundational models (`Order`, `OrderItem`, `OrderStateHistory`, `OrderExtension`, `StripeWebhookLog`) and state machine skeleton.
+
+### Decisions I made (also add to docs/decisions/ if significant)
+- Used shared AWX defaults from `.env` for both seeded products per user instruction.
+- Seed command now has explicit default demo lab names from user input to avoid hidden assumptions.
+
+### Files I created or modified
+- `backend/apps/products/models.py` — modified
+- `backend/apps/products/serializers.py` — created
+- `backend/apps/products/services.py` — modified
+- `backend/apps/products/views.py` — modified
+- `backend/apps/products/urls.py` — created
+- `backend/apps/products/admin.py` — created
+- `backend/apps/products/migrations/0001_initial.py` — created
+- `backend/apps/products/tests/test_views.py` — created
+- `backend/apps/products/management/commands/seed_dev.py` — modified
+- `backend/config/settings/base.py` — modified
+- `backend/config/urls.py` — modified
+- `docs/PROGRESS.md` — modified
+- `docs/SESSION_LOG.md` — modified
+
+### Anything broken or surprising
+- Running multiple `pytest` commands concurrently in the same environment caused transient test DB setup errors. Sequential runs were stable and all tests passed.
+
+---
+
 ## Session 2 — 2026-03-02 — Agent: Codex
 
 ### What I was asked to do
