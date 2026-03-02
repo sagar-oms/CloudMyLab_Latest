@@ -56,6 +56,74 @@ docker compose exec backend pytest apps/accounts/ -v
 
 ---
 
+## Session 6 — 2026-03-02 — Agent: Codex
+
+### What I was asked to do
+Proceed to the next phase after Week 5, which is Week 6 (Support QA workflow).
+
+### What I implemented
+- Implemented QA workflow service methods in `apps/qa/services.py`:
+  - `pass_item()`
+  - `fail_item()`
+  - `resolve_item()`
+  - `deliver_order()`
+  - `get_qa_progress()`
+- Implemented staff/admin QA endpoints:
+  - `GET /api/v1/admin/orders/queue`
+  - `GET /api/v1/admin/orders/{id}`
+  - `POST /api/v1/admin/orders/{id}/qa/complete-item`
+  - `POST /api/v1/admin/orders/{id}/qa/fail-item`
+  - `POST /api/v1/admin/orders/{id}/qa/resolve-item`
+  - `POST /api/v1/admin/orders/{id}/deliver`
+- Added QA serializers for request/response payloads, QA item detail, admin order queue/detail outputs, AWX job summary, and audit entries.
+- Added QA URLs and wired them into global API routing.
+- Added delivery notification task `notifications.send_lab_ready_email` and customer email service helper.
+- Updated order serializer QA summary to return live QA progress.
+- Tightened state-machine guard for `READY_FOR_DELIVERY` so required checklist items must be passed.
+
+### Tests written
+- `backend/apps/qa/tests/test_admin_views.py`: 8 tests covering queue/detail endpoints, complete/fail/resolve transitions, guard violations, and delivery gate behavior. Status: pass.
+
+### Commands to verify my work
+```bash
+docker compose exec -T backend ruff check .
+docker compose exec -T backend pytest apps/qa/tests/test_admin_views.py -v
+docker compose exec -T backend pytest apps/awx/tests/test_webhook_awx.py -v
+docker compose exec -T backend pytest
+docker compose exec -T backend python manage.py check
+docker compose exec -T backend python manage.py makemigrations --check --dry-run
+```
+
+### What I left incomplete
+- Week 7 (destroy scheduling + extension flow) not started.
+
+### What the next session should do first
+Start Week 7 by implementing destroy scheduling (`orders.trigger_due_destroy_jobs`) plus AWX destroy callback state handling validation and order extension checkout/webhook flow.
+
+### Decisions I made (also add to docs/decisions/ if significant)
+- Kept QA transition validation primarily in service methods and reinforced `READY_FOR_DELIVERY` rule in the state machine for central guard safety.
+- Used `transaction.on_commit` for delivery email dispatch and mocked it in tests where needed due test transaction behavior.
+- Continued running pytest commands sequentially to avoid known transient test DB collisions in this environment.
+
+### Files I created or modified
+- `backend/apps/qa/services.py` — modified
+- `backend/apps/qa/views.py` — modified
+- `backend/apps/qa/serializers.py` — created
+- `backend/apps/qa/urls.py` — created
+- `backend/apps/qa/tests/test_admin_views.py` — created
+- `backend/apps/orders/services/state_machine.py` — modified
+- `backend/apps/orders/serializers.py` — modified
+- `backend/apps/notifications/services.py` — modified
+- `backend/apps/notifications/tasks.py` — modified
+- `backend/config/urls.py` — modified
+- `docs/PROGRESS.md` — modified
+- `docs/SESSION_LOG.md` — modified
+
+### Anything broken or surprising
+- Parallel pytest execution again triggered transient `test_cloudmylab` database create/drop races; sequential test runs were stable and all checks passed.
+
+---
+
 ## Session 5 — 2026-03-02 — Agent: Codex
 
 ### What I was asked to do

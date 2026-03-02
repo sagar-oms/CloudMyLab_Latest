@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from celery import shared_task
 
-from apps.notifications.services import send_staff_qa_ready_email
+from apps.notifications.services import send_lab_ready_email_to_customer, send_staff_qa_ready_email
 from apps.orders.models import Order
 
 
@@ -17,3 +17,11 @@ def notify_staff_qa_ready(order_id: str) -> int:
 @shared_task(name="notifications.send_expiry_warnings")
 def send_expiry_warnings() -> int:
     return 0
+
+
+@shared_task(name="notifications.send_lab_ready_email")
+def send_lab_ready_email(order_id: str) -> int:
+    order = Order.objects.filter(id=order_id).select_related("customer").first()
+    if order is None:
+        return 0
+    return send_lab_ready_email_to_customer(order)

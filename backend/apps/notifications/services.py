@@ -23,3 +23,24 @@ def send_staff_qa_ready_email(order) -> int:
         fail_silently=True,
     )
     return len(recipients)
+
+
+def send_lab_ready_email_to_customer(order) -> int:
+    recipient = order.customer.email
+    if not recipient:
+        return 0
+
+    first_item = order.items.order_by("created_at").first()
+    lab_access_url = first_item.lab_access_url if first_item else ""
+    send_mail(
+        subject=f"[CloudMyLab] Your lab is ready - Order {order.id}",
+        message=(
+            f"Your lab is now active.\n\n"
+            f"Order ID: {order.id}\n"
+            f"Lab URL: {lab_access_url}\n"
+        ),
+        from_email=None,
+        recipient_list=[recipient],
+        fail_silently=True,
+    )
+    return 1

@@ -3,6 +3,7 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from apps.orders.models import Order, OrderItem, OrderStateHistory
+from apps.qa.services import get_qa_progress
 
 
 class OrderItemCreateSerializer(serializers.Serializer):
@@ -63,7 +64,5 @@ class OrderDetailSerializer(serializers.ModelSerializer):
         ]
 
     @staticmethod
-    def get_qa_summary(_obj):
-        return {
-            "status": "not_started",
-        }
+    def get_qa_summary(obj):
+        return get_qa_progress(obj)

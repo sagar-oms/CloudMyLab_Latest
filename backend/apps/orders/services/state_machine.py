@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from apps.audit.helpers import write_audit
 from apps.orders.models import Order, OrderState, OrderStateHistory
+from apps.qa.models import QAItemStatus
 from apps.qa.services import initialize_checklist_for_order
 
 
@@ -64,6 +65,13 @@ class OrderStateMachine:
         allowed = self.ALLOWED_TRANSITIONS.get(self.order.state, set())
         if new_state not in allowed:
             raise InvalidStateTransitionError(f"Invalid transition: {self.order.state} -> {new_state}")
+
+        if new_state == OrderState.READY_FOR_DELIVERY:
+            required_items = self.order.qa_items.filter(is_required=True)
+            if required_items.exclude(status=QAItemStatus.PASSED).exists():
+                raise InvalidStateTransitionError(
+                    "Cannot transition to READY_FOR_DELIVERY until all required QA items are PASSED"
+                )
 
     def _apply_side_effects(self, _old_state: str, new_state: str) -> None:
         if new_state == OrderState.PAYMENT_CONFIRMED:

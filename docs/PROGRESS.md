@@ -1,8 +1,8 @@
 # CloudMyLab — Implementation Progress
 
 **Last updated by:** Codex — 2026-03-02
-**Current sprint:** Week 5
-**Overall status:** Week 5 complete
+**Current sprint:** Week 6
+**Overall status:** Week 6 complete
 
 > This file is the source of truth for implementation state.
 > Every AI agent session MUST read this at the start and update it at the end.
@@ -29,7 +29,7 @@
 | 3 | Products + scheduling | ✅ | 2026-03-02 |
 | 4 | Orders + Stripe checkout | ✅ | 2026-03-02 |
 | 5 | Celery scheduling + AWX provisioning | ✅ | 2026-03-02 |
-| 6 | Support QA workflow | ❌ | — |
+| 6 | Support QA workflow | ✅ | 2026-03-02 |
 | 7 | Lab lifecycle (destroy + extend) | ❌ | — |
 | 8 | Admin observability + retry | ❌ | — |
 | 9 | Customer frontend | ❌ | — |
@@ -166,19 +166,23 @@
 **Goal:** Staff can QA-verify and deliver labs. Full QA loop tested.
 
 ### Tasks
-- [ ] `QAChecklistItem` service: `pass_item()`, `fail_item()`, `resolve_item()`
-- [ ] Auto-transition to `READY_FOR_DELIVERY` when all required items pass
-- [ ] `GET /api/v1/admin/orders/queue`
-- [ ] `POST /api/v1/admin/orders/{id}/qa/complete-item`
-- [ ] `POST /api/v1/admin/orders/{id}/qa/fail-item`
-- [ ] `POST /api/v1/admin/orders/{id}/qa/resolve-item`
-- [ ] `POST /api/v1/admin/orders/{id}/deliver`
-- [ ] `GET /api/v1/admin/orders/{id}` (full detail)
-- [ ] `send_lab_ready_email` task triggered on delivery
-- [ ] Tests: each QA transition, guard violations, delivery gate
+- [x] `QAChecklistItem` service: `pass_item()`, `fail_item()`, `resolve_item()`
+- [x] Auto-transition to `READY_FOR_DELIVERY` when all required items pass
+- [x] `GET /api/v1/admin/orders/queue`
+- [x] `POST /api/v1/admin/orders/{id}/qa/complete-item`
+- [x] `POST /api/v1/admin/orders/{id}/qa/fail-item`
+- [x] `POST /api/v1/admin/orders/{id}/qa/resolve-item`
+- [x] `POST /api/v1/admin/orders/{id}/deliver`
+- [x] `GET /api/v1/admin/orders/{id}` (full detail)
+- [x] `send_lab_ready_email` task triggered on delivery
+- [x] Tests: each QA transition, guard violations, delivery gate
 
 ### Notes
-_No notes yet._
+- Implemented QA service methods (`pass_item`, `fail_item`, `resolve_item`, `deliver_order`) with audit events and state machine transitions.
+- Added staff/admin QA workflow endpoints and routing under `/api/v1/admin/orders/*`.
+- Added `send_lab_ready_email` Celery task and customer email service for delivery notification.
+- Strengthened state machine guard for `READY_FOR_DELIVERY` so all required checklist items must be `PASSED`.
+- Added Week 6 API tests in `apps/qa/tests/test_admin_views.py` (8 tests passing).
 
 ---
 
