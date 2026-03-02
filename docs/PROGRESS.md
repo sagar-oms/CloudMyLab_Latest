@@ -1,8 +1,8 @@
 # CloudMyLab — Implementation Progress
 
 **Last updated by:** Codex — 2026-03-02
-**Current sprint:** Week 3
-**Overall status:** Week 3 complete
+**Current sprint:** Week 4
+**Overall status:** Week 4 complete
 
 > This file is the source of truth for implementation state.
 > Every AI agent session MUST read this at the start and update it at the end.
@@ -27,7 +27,7 @@
 | 1 | Dev environment + skeleton | ✅ | 2026-03-02 |
 | 2 | Authentication | ✅ | 2026-03-02 |
 | 3 | Products + scheduling | ✅ | 2026-03-02 |
-| 4 | Orders + Stripe checkout | ❌ | — |
+| 4 | Orders + Stripe checkout | ✅ | 2026-03-02 |
 | 5 | Celery scheduling + AWX provisioning | ❌ | — |
 | 6 | Support QA workflow | ❌ | — |
 | 7 | Lab lifecycle (destroy + extend) | ❌ | — |
@@ -111,19 +111,23 @@
 **Goal:** Customer can pay, order reaches `PROVISIONING_SCHEDULED`.
 
 ### Tasks
-- [ ] `Order`, `OrderItem`, `OrderStateHistory`, `OrderExtension` models
-- [ ] `OrderStateMachine` class (all transitions, guards)
-- [ ] `AuditLog` model + `write_audit()` helper
-- [ ] `StripeWebhookLog` model
-- [ ] `POST /api/v1/orders`
-- [ ] `POST /api/v1/checkout/session`
-- [ ] `POST /api/v1/checkout/apply-coupon`
-- [ ] `POST /api/v1/webhooks/stripe`
-- [ ] `GET /api/v1/orders` + `GET /api/v1/orders/{id}`
-- [ ] Tests: order creation guards, Stripe webhook idempotency
+- [x] `Order`, `OrderItem`, `OrderStateHistory`, `OrderExtension` models
+- [x] `OrderStateMachine` class (all transitions, guards)
+- [x] `AuditLog` model + `write_audit()` helper
+- [x] `StripeWebhookLog` model
+- [x] `POST /api/v1/orders`
+- [x] `POST /api/v1/checkout/session`
+- [x] `POST /api/v1/checkout/apply-coupon`
+- [x] `POST /api/v1/webhooks/stripe`
+- [x] `GET /api/v1/orders` + `GET /api/v1/orders/{id}`
+- [x] Tests: order creation guards, Stripe webhook idempotency
 
 ### Notes
-_No notes yet._
+- Implemented orders domain models, state machine, and state-history/audit logging foundation for lifecycle tracking.
+- Implemented order APIs (`create`, `list`, `detail`) with scheduling guards aligned to lead time and booking horizon.
+- Implemented Stripe checkout session API and Stripe webhook handler with idempotency via `StripeWebhookLog`.
+- Coupon endpoint intentionally returns 400 (`"Coupons are not enabled yet."`) per user instruction for this phase.
+- Added tests for order creation guards, checkout session, webhook transitions, and webhook duplicate-event idempotency.
 
 ---
 

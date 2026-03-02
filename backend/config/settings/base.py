@@ -118,6 +118,8 @@ PROVISIONING_LEAD_TIME_MINUTES = config("PROVISIONING_LEAD_TIME_MINUTES", defaul
 BOOKING_HORIZON_DAYS = config("BOOKING_HORIZON_DAYS", default=14, cast=int)
 
 STRIPE_MOCK_MODE = config("STRIPE_MOCK_MODE", default=True, cast=bool)
+STRIPE_SECRET_KEY = config("STRIPE_SECRET_KEY", default="")
+STRIPE_WEBHOOK_SECRET = config("STRIPE_WEBHOOK_SECRET", default="")
 AWX_MOCK_MODE = config("AWX_MOCK_MODE", default=True, cast=bool)
 AWX_BASE_URL = config("AWX_BASE_URL", default="")
 AWX_DEFAULT_PROVISION_TEMPLATE_ID = config(

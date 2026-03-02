@@ -56,6 +56,91 @@ docker compose exec backend pytest apps/accounts/ -v
 
 ---
 
+## Session 4 — 2026-03-02 — Agent: Codex
+
+### What I was asked to do
+Start Week 4 implementation and avoid assumptions by asking for user input where needed. User explicitly confirmed coupons are not needed yet.
+
+### What I implemented
+- Implemented orders domain models in `apps/orders`: `Order`, `OrderItem`, `OrderStateHistory`, `OrderExtension` with Week 4 state fields.
+- Implemented order state machine in `apps/orders/services/state_machine.py` with transition guards, state history writes, and audit writes.
+- Implemented order creation/list/detail API flow:
+  - `POST /api/v1/orders`
+  - `GET /api/v1/orders`
+  - `GET /api/v1/orders/{id}`
+- Implemented audit domain in `apps/audit` with `AuditLog` model and `write_audit()` helper.
+- Implemented billing/Stripe domain in `apps/billing`:
+  - `StripeWebhookLog` model for idempotency
+  - `POST /api/v1/checkout/session`
+  - `POST /api/v1/checkout/apply-coupon` (returns 400 as disabled)
+  - `POST /api/v1/webhooks/stripe` with mock-mode parsing and payment success transition handling
+- Wired billing + orders routes into global `api/v1` URL config.
+- Generated and applied new migrations for `orders`, `audit`, and `billing`.
+
+### Tests written
+- `backend/apps/orders/tests/test_views.py`: 4 tests for order creation success + scheduling guards. Status: pass.
+- `backend/apps/billing/tests/test_checkout_views.py`: 2 tests for checkout session response and coupon-disabled behavior. Status: pass.
+- `backend/apps/billing/tests/test_webhook_stripe.py`: 2 tests for webhook transition handling and idempotent duplicate-event behavior. Status: pass.
+
+### Commands to verify my work
+```bash
+docker compose exec -T backend python manage.py migrate
+docker compose exec -T backend ruff check .
+docker compose exec -T backend pytest apps/orders/tests/test_views.py -v
+docker compose exec -T backend pytest apps/billing/tests -v
+docker compose exec -T backend pytest
+docker compose exec -T backend python manage.py check
+docker compose exec -T backend python manage.py makemigrations --check --dry-run
+```
+
+### What I left incomplete
+- Week 5 (Celery scheduling + AWX provisioning) not started yet.
+
+### What the next session should do first
+Start Week 5 by adding `AWXJob` + `AWXWebhookLog` models and implementing `AWXService.launch_provision_job()` with mock mode path first.
+
+### Decisions I made (also add to docs/decisions/ if significant)
+- Kept coupon flow disabled and explicit (`400`) per user instruction to avoid introducing premature billing complexity.
+- Kept Stripe webhook tolerant in mock mode to support local/dev workflow without live Stripe signatures.
+- Ran tests sequentially to avoid transient test DB collisions seen in earlier sessions.
+
+### Files I created or modified
+- `backend/apps/orders/models.py` — modified
+- `backend/apps/orders/serializers.py` — created
+- `backend/apps/orders/views.py` — modified
+- `backend/apps/orders/urls.py` — created
+- `backend/apps/orders/admin.py` — created
+- `backend/apps/orders/services/__init__.py` — created
+- `backend/apps/orders/services/order_service.py` — created
+- `backend/apps/orders/services/state_machine.py` — created
+- `backend/apps/orders/migrations/0001_initial.py` — created
+- `backend/apps/orders/tests/test_views.py` — created
+- `backend/apps/orders/services.py` — deleted (replaced by services package)
+- `backend/apps/audit/models.py` — modified
+- `backend/apps/audit/helpers.py` — created
+- `backend/apps/audit/services.py` — modified
+- `backend/apps/audit/admin.py` — created
+- `backend/apps/audit/migrations/0001_initial.py` — created
+- `backend/apps/audit/migrations/0002_initial.py` — created
+- `backend/apps/billing/models.py` — modified
+- `backend/apps/billing/serializers.py` — created
+- `backend/apps/billing/stripe_service.py` — created
+- `backend/apps/billing/views.py` — modified
+- `backend/apps/billing/urls.py` — created
+- `backend/apps/billing/admin.py` — created
+- `backend/apps/billing/migrations/0001_initial.py` — created
+- `backend/apps/billing/tests/test_checkout_views.py` — created
+- `backend/apps/billing/tests/test_webhook_stripe.py` — created
+- `backend/config/settings/base.py` — modified
+- `backend/config/urls.py` — modified
+- `docs/PROGRESS.md` — modified
+- `docs/SESSION_LOG.md` — modified
+
+### Anything broken or surprising
+- `docker compose` continues showing a non-blocking warning that compose `version` key is obsolete.
+
+---
+
 ## Session 3 — 2026-03-02 — Agent: Codex
 
 ### What I was asked to do
