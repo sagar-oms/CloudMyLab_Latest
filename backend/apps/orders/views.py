@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
@@ -31,6 +32,12 @@ class OrderPagination(PageNumberPagination):
 class OrderListCreateView(APIView):
     permission_classes = [IsAuthenticated, IsCustomer]
 
+    @extend_schema(
+        tags=["Orders"],
+        summary="List Customer Orders",
+        description="Return paginated orders for current authenticated customer.",
+        responses={200: OrderListSerializer(many=True)},
+    )
     def get(self, request, *args, **kwargs):
         queryset = Order.objects.filter(customer=request.user).order_by("-created_at")
         paginator = OrderPagination()
@@ -38,6 +45,13 @@ class OrderListCreateView(APIView):
         serializer = OrderListSerializer(page, many=True)
         return paginator.get_paginated_response(serializer.data)
 
+    @extend_schema(
+        tags=["Orders"],
+        summary="Create Order",
+        description="Create a new order in PENDING_PAYMENT for current customer.",
+        request=OrderCreateSerializer,
+        responses={201: OrderDetailSerializer, 400: OpenApiResponse(description="Validation error")},
+    )
     def post(self, request, *args, **kwargs):
         serializer = OrderCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -49,6 +63,12 @@ class OrderListCreateView(APIView):
 class OrderDetailView(APIView):
     permission_classes = [IsAuthenticated, IsCustomer]
 
+    @extend_schema(
+        tags=["Orders"],
+        summary="Get Order Detail",
+        description="Return full order details including items and state history.",
+        responses={200: OrderDetailSerializer},
+    )
     def get(self, request, order_id, *args, **kwargs):
         order = get_object_or_404(Order, id=order_id, customer=request.user)
         return Response(OrderDetailSerializer(order).data, status=status.HTTP_200_OK)
@@ -57,6 +77,13 @@ class OrderDetailView(APIView):
 class OrderExtendView(APIView):
     permission_classes = [IsAuthenticated, IsCustomer]
 
+    @extend_schema(
+        tags=["Orders"],
+        summary="Create Order Extension Checkout",
+        description="Create Stripe checkout session for extending ACTIVE/EXTENDED order duration.",
+        request=OrderExtendSerializer,
+        responses={201: OpenApiResponse(description="Extension checkout created"), 400: OpenApiResponse(description="Invalid state or payload")},
+    )
     def post(self, request, order_id, *args, **kwargs):
         order = get_object_or_404(Order, id=order_id, customer=request.user)
         if order.state not in {OrderState.ACTIVE, OrderState.EXTENDED}:

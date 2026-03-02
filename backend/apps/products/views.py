@@ -1,7 +1,13 @@
 from __future__ import annotations
 
 from django.shortcuts import get_object_or_404
-from rest_framework import status
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiResponse,
+    extend_schema,
+    inline_serializer,
+)
+from rest_framework import serializers, status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -21,6 +27,17 @@ class ProductPagination(PageNumberPagination):
 class ProductListView(APIView):
     permission_classes = [AllowAny]
 
+    @extend_schema(
+        tags=["Products"],
+        summary="List Products",
+        description="List active products with optional product_type filter.",
+        parameters=[
+            OpenApiParameter(name="product_type", required=False, type=str, location=OpenApiParameter.QUERY),
+            OpenApiParameter(name="page", required=False, type=int, location=OpenApiParameter.QUERY),
+            OpenApiParameter(name="per_page", required=False, type=int, location=OpenApiParameter.QUERY),
+        ],
+        responses={200: ProductSerializer(many=True)},
+    )
     def get(self, request, *args, **kwargs):
         queryset = Product.objects.filter(is_active=True)
 
@@ -37,6 +54,27 @@ class ProductListView(APIView):
 class ProductScheduleSlotsView(APIView):
     permission_classes = [AllowAny]
 
+    @extend_schema(
+        tags=["Products"],
+        summary="Get Product Schedule Slots",
+        description="Get available slots for a product within booking window constraints.",
+        parameters=[
+            OpenApiParameter(name="start_date", required=True, type=str, location=OpenApiParameter.QUERY),
+            OpenApiParameter(name="duration_days", required=True, type=int, location=OpenApiParameter.QUERY),
+        ],
+        responses={
+            200: inline_serializer(
+                name="ProductScheduleSlotsResponse",
+                fields={
+                    "product_id": serializers.UUIDField(),
+                    "start_date": serializers.DateField(),
+                    "duration_days": serializers.IntegerField(),
+                    "slots": serializers.ListField(child=serializers.CharField()),
+                },
+            ),
+            400: OpenApiResponse(description="Invalid slot request"),
+        },
+    )
     def get(self, request, product_id, *args, **kwargs):
         product = get_object_or_404(Product, id=product_id, is_active=True)
 

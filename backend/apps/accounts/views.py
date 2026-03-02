@@ -1,6 +1,12 @@
 from __future__ import annotations
 
-from rest_framework import status
+from drf_spectacular.utils import (
+    OpenApiResponse,
+    extend_schema,
+    extend_schema_view,
+    inline_serializer,
+)
+from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -23,6 +29,37 @@ from apps.accounts.services import (
 auth_service = AuthService()
 
 
+AuthSuccessMessageSerializer = inline_serializer(
+    name="AuthSuccessMessage",
+    fields={"message": serializers.CharField()},
+)
+
+LoginResponseSerializer = inline_serializer(
+    name="LoginResponse",
+    fields={
+        "access_token": serializers.CharField(),
+        "user": UserSerializer(),
+    },
+)
+
+RegisterResponseSerializer = inline_serializer(
+    name="RegisterResponse",
+    fields={
+        "user_id": serializers.UUIDField(),
+        "message": serializers.CharField(),
+    },
+)
+
+
+@extend_schema_view(
+    post=extend_schema(
+        tags=["Auth"],
+        summary="Register Customer",
+        description="Register a new customer account and trigger email verification.",
+        request=RegisterSerializer,
+        responses={201: RegisterResponseSerializer, 400: OpenApiResponse(description="Validation error")},
+    )
+)
 class RegisterView(APIView):
     permission_classes = [AllowAny]
 
@@ -39,6 +76,15 @@ class RegisterView(APIView):
         )
 
 
+@extend_schema_view(
+    post=extend_schema(
+        tags=["Auth"],
+        summary="Verify Email",
+        description="Verify account email using the token previously sent to the user.",
+        request=VerifyEmailSerializer,
+        responses={200: AuthSuccessMessageSerializer, 400: OpenApiResponse(description="Invalid token/email")},
+    )
+)
 class VerifyEmailView(APIView):
     permission_classes = [AllowAny]
 
@@ -85,14 +131,50 @@ class BaseLoginView(APIView):
         return response
 
 
+@extend_schema_view(
+    post=extend_schema(
+        tags=["Auth"],
+        summary="Customer Login",
+        description="Authenticate a customer and return access token plus refresh cookie.",
+        request=LoginSerializer,
+        responses={
+            200: LoginResponseSerializer,
+            401: OpenApiResponse(description="Invalid credentials"),
+            403: OpenApiResponse(description="Role/email verification failure"),
+        },
+    )
+)
 class CustomerLoginView(BaseLoginView):
     allowed_roles = {UserRole.CUSTOMER}
 
 
+@extend_schema_view(
+    post=extend_schema(
+        tags=["Auth"],
+        summary="Staff Login",
+        description="Authenticate support/admin users and return access token plus refresh cookie.",
+        request=LoginSerializer,
+        responses={
+            200: LoginResponseSerializer,
+            401: OpenApiResponse(description="Invalid credentials"),
+            403: OpenApiResponse(description="Role/email verification failure"),
+        },
+    )
+)
 class StaffLoginView(BaseLoginView):
     allowed_roles = {UserRole.L1_SUPPORT, UserRole.L2_SUPPORT, UserRole.ADMIN}
 
 
+@extend_schema_view(
+    post=extend_schema(
+        tags=["Auth"],
+        summary="Refresh Access Token",
+        description="Issue a new access token from refresh cookie.",
+        request=None,
+        auth=[],
+        responses={200: inline_serializer(name="RefreshResponse", fields={"access_token": serializers.CharField()})},
+    )
+)
 class RefreshView(APIView):
     permission_classes = [AllowAny]
 
@@ -109,6 +191,16 @@ class RefreshView(APIView):
         return Response({"access_token": access_token}, status=status.HTTP_200_OK)
 
 
+@extend_schema_view(
+    post=extend_schema(
+        tags=["Auth"],
+        summary="Logout",
+        description="Clear refresh cookie and logout current session.",
+        request=None,
+        auth=[],
+        responses={200: AuthSuccessMessageSerializer},
+    )
+)
 class LogoutView(APIView):
     permission_classes = [AllowAny]
 
@@ -118,6 +210,14 @@ class LogoutView(APIView):
         return response
 
 
+@extend_schema_view(
+    get=extend_schema(
+        tags=["Auth"],
+        summary="Get Profile",
+        description="Return current authenticated user profile.",
+        responses={200: UserSerializer},
+    )
+)
 class ProfileView(APIView):
     permission_classes = [IsAuthenticated]
 

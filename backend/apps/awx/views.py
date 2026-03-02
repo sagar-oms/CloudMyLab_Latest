@@ -3,6 +3,8 @@ from __future__ import annotations
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -11,10 +13,45 @@ from apps.awx.models import AWXJob, AWXJobStatus, AWXJobType, AWXWebhookLog
 from apps.orders.models import OrderState, TriggeredBy
 from apps.orders.services import InvalidStateTransitionError, OrderStateMachine
 
+AWXWebhookPayloadSerializer = inline_serializer(
+    name="AWXWebhookPayload",
+    fields={
+        "awx_job_id": serializers.IntegerField(),
+        "order_item_id": serializers.UUIDField(),
+        "status": serializers.ChoiceField(choices=["success", "failure"]),
+        "job_type": serializers.ChoiceField(choices=["provision", "destroy"], required=False),
+        "steps_completed": serializers.DictField(required=False),
+        "failure_step": serializers.CharField(required=False, allow_blank=True),
+        "error_message": serializers.CharField(required=False, allow_blank=True),
+        "infrastructure": serializers.DictField(required=False),
+        "lab_access_url": serializers.URLField(required=False, allow_blank=True),
+        "lab_credentials": serializers.DictField(required=False),
+    },
+)
+
+AWXWebhookAckSerializer = inline_serializer(
+    name="AWXWebhookAck",
+    fields={
+        "received": serializers.BooleanField(),
+        "duplicate": serializers.BooleanField(required=False),
+    },
+)
+
 
 class AWXWebhookView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
+    @extend_schema(
+        tags=["AWX"],
+        summary="AWX Webhook",
+        description=(
+            "Handle AWX provision/destroy callback payloads and transition order lifecycle states. "
+            "Validates X-AWX-Token and uses AWXWebhookLog for idempotency."
+        ),
+        request=AWXWebhookPayloadSerializer,
+        responses={200: AWXWebhookAckSerializer},
+    )
     def post(self, request, *args, **kwargs):
         if request.headers.get("X-AWX-Token", "") != settings.AWX_CALLBACK_SECRET:
             return Response({"received": True}, status=200)

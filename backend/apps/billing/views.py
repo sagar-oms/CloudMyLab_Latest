@@ -8,7 +8,8 @@ from django.conf import settings
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from rest_framework import status
+from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
+from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -20,10 +21,34 @@ from apps.billing.stripe_service import StripeService
 from apps.orders.models import Order, OrderExtension, OrderState, TriggeredBy
 from apps.orders.services import InvalidStateTransitionError, OrderStateMachine
 
+StripeWebhookPayloadSerializer = inline_serializer(
+    name="StripeWebhookPayload",
+    fields={
+        "id": serializers.CharField(required=False),
+        "type": serializers.CharField(),
+        "data": serializers.DictField(required=False),
+    },
+)
+
+StripeWebhookAckSerializer = inline_serializer(
+    name="StripeWebhookAck",
+    fields={
+        "received": serializers.BooleanField(),
+        "duplicate": serializers.BooleanField(required=False),
+    },
+)
+
 
 class CheckoutSessionView(APIView):
     permission_classes = [IsAuthenticated, IsCustomer]
 
+    @extend_schema(
+        tags=["Billing"],
+        summary="Create Checkout Session",
+        description="Create Stripe checkout session for PENDING_PAYMENT order.",
+        request=CheckoutSessionSerializer,
+        responses={201: OpenApiResponse(description="Checkout session created"), 400: OpenApiResponse(description="Invalid state or payload")},
+    )
     def post(self, request, *args, **kwargs):
         serializer = CheckoutSessionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -50,6 +75,13 @@ class CheckoutSessionView(APIView):
 class ApplyCouponView(APIView):
     permission_classes = [IsAuthenticated, IsCustomer]
 
+    @extend_schema(
+        tags=["Billing"],
+        summary="Apply Coupon",
+        description="Coupon endpoint placeholder. Coupons are currently disabled.",
+        request=ApplyCouponSerializer,
+        responses={400: OpenApiResponse(description="Coupons not enabled")},
+    )
     def post(self, request, *args, **kwargs):
         serializer = ApplyCouponSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -60,8 +92,19 @@ class ApplyCouponView(APIView):
 
 
 class StripeWebhookView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
+    @extend_schema(
+        tags=["Billing"],
+        summary="Stripe Webhook",
+        description=(
+            "Handle Stripe webhook callbacks for order payment confirmation and extension payment success. "
+            "Uses idempotency via StripeWebhookLog."
+        ),
+        request=StripeWebhookPayloadSerializer,
+        responses={200: StripeWebhookAckSerializer},
+    )
     def post(self, request, *args, **kwargs):
         payload_bytes = request.body
 

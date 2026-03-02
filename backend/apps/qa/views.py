@@ -7,7 +7,8 @@ from django.conf import settings
 from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from rest_framework import status
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
+from rest_framework import serializers, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
@@ -64,6 +65,17 @@ class AuditPagination(PageNumberPagination):
 class AdminOrderQueueView(APIView):
     permission_classes = [IsAuthenticated, IsStaffOrAdmin]
 
+    @extend_schema(
+        tags=["Admin"],
+        summary="Get Admin Order Queue",
+        description="Get paginated order queue for support/admin users. Defaults to SUPPORT_QA state.",
+        parameters=[
+            OpenApiParameter(name="state", required=False, type=str, location=OpenApiParameter.QUERY),
+            OpenApiParameter(name="page", required=False, type=int, location=OpenApiParameter.QUERY),
+            OpenApiParameter(name="per_page", required=False, type=int, location=OpenApiParameter.QUERY),
+        ],
+        responses={200: AdminQueueOrderSerializer(many=True)},
+    )
     def get(self, request, *args, **kwargs):
         requested_state = request.query_params.get("state", OrderState.SUPPORT_QA)
 
@@ -83,6 +95,12 @@ class AdminOrderQueueView(APIView):
 class AdminOrderDetailView(APIView):
     permission_classes = [IsAuthenticated, IsStaffOrAdmin]
 
+    @extend_schema(
+        tags=["Admin"],
+        summary="Get Admin Order Detail",
+        description="Return complete admin detail for an order including QA items, AWX jobs and audit snapshot.",
+        responses={200: AdminOrderDetailSerializer, 404: OpenApiResponse(description="Order not found")},
+    )
     def get(self, request, order_id, *args, **kwargs):
         order = (
             Order.objects.select_related("customer")
@@ -105,6 +123,13 @@ class AdminOrderDetailView(APIView):
 class AdminQACompleteItemView(APIView):
     permission_classes = [IsAuthenticated, IsStaffOrAdmin]
 
+    @extend_schema(
+        tags=["Admin"],
+        summary="Mark QA Item Complete",
+        description="Mark checklist item passed; may auto-transition order to READY_FOR_DELIVERY.",
+        request=QACompleteItemSerializer,
+        responses={200: OpenApiResponse(description="QA item completed"), 400: OpenApiResponse(description="Invalid transition or payload")},
+    )
     def post(self, request, order_id, *args, **kwargs):
         order = get_object_or_404(Order, id=order_id)
         serializer = QACompleteItemSerializer(data=request.data)
@@ -131,6 +156,13 @@ class AdminQACompleteItemView(APIView):
 class AdminQAFailItemView(APIView):
     permission_classes = [IsAuthenticated, IsStaffOrAdmin]
 
+    @extend_schema(
+        tags=["Admin"],
+        summary="Mark QA Item Failed",
+        description="Mark checklist item failed and transition order to QA_FAILED.",
+        request=QAFailItemSerializer,
+        responses={200: OpenApiResponse(description="QA item failed"), 400: OpenApiResponse(description="Invalid transition or payload")},
+    )
     def post(self, request, order_id, *args, **kwargs):
         order = get_object_or_404(Order, id=order_id)
         serializer = QAFailItemSerializer(data=request.data)
@@ -156,6 +188,13 @@ class AdminQAFailItemView(APIView):
 class AdminQAResolveItemView(APIView):
     permission_classes = [IsAuthenticated, IsStaffOrAdmin]
 
+    @extend_schema(
+        tags=["Admin"],
+        summary="Resolve Failed QA Item",
+        description="Resolve a failed checklist item and transition order back to SUPPORT_QA.",
+        request=QAResolveItemSerializer,
+        responses={200: OpenApiResponse(description="QA item resolved"), 400: OpenApiResponse(description="Invalid transition or payload")},
+    )
     def post(self, request, order_id, *args, **kwargs):
         order = get_object_or_404(Order, id=order_id)
         serializer = QAResolveItemSerializer(data=request.data)
@@ -181,6 +220,13 @@ class AdminQAResolveItemView(APIView):
 class AdminDeliverOrderView(APIView):
     permission_classes = [IsAuthenticated, IsStaffOrAdmin]
 
+    @extend_schema(
+        tags=["Admin"],
+        summary="Deliver Order",
+        description="Deliver READY_FOR_DELIVERY order, transition to ACTIVE, and schedule customer notification.",
+        request=None,
+        responses={200: OpenApiResponse(description="Order delivered"), 400: OpenApiResponse(description="Invalid transition")},
+    )
     def post(self, request, order_id, *args, **kwargs):
         order = get_object_or_404(Order, id=order_id)
 
@@ -200,6 +246,13 @@ class AdminDeliverOrderView(APIView):
 class AdminCancelOrderView(APIView):
     permission_classes = [IsAuthenticated, IsAdminOnly]
 
+    @extend_schema(
+        tags=["Admin"],
+        summary="Cancel Order",
+        description="Cancel order from non-terminal state and attempt AWX cancel/destroy orchestration when needed.",
+        request=CancelOrderSerializer,
+        responses={200: OpenApiResponse(description="Order cancelled"), 400: OpenApiResponse(description="Invalid transition")},
+    )
     def post(self, request, order_id, *args, **kwargs):
         order = get_object_or_404(Order, id=order_id)
         serializer = CancelOrderSerializer(data=request.data)
@@ -225,6 +278,12 @@ class AdminCancelOrderView(APIView):
 class AdminOrderAWXJobsView(APIView):
     permission_classes = [IsAuthenticated, IsStaffOrAdmin]
 
+    @extend_schema(
+        tags=["Admin"],
+        summary="Get Order AWX Jobs",
+        description="List AWX jobs associated with order items.",
+        responses={200: AWXJobSummarySerializer(many=True)},
+    )
     def get(self, request, order_id, *args, **kwargs):
         get_object_or_404(Order, id=order_id)
         jobs = AWXJob.objects.filter(order_item__order_id=order_id).order_by("-launched_at")
@@ -234,6 +293,16 @@ class AdminOrderAWXJobsView(APIView):
 class AdminOrderAuditView(APIView):
     permission_classes = [IsAuthenticated, IsStaffOrAdmin]
 
+    @extend_schema(
+        tags=["Admin"],
+        summary="Get Order Audit Log",
+        description="Get paginated audit log entries for a specific order.",
+        parameters=[
+            OpenApiParameter(name="page", required=False, type=int, location=OpenApiParameter.QUERY),
+            OpenApiParameter(name="per_page", required=False, type=int, location=OpenApiParameter.QUERY),
+        ],
+        responses={200: AuditEntrySerializer(many=True)},
+    )
     def get(self, request, order_id, *args, **kwargs):
         get_object_or_404(Order, id=order_id)
         logs = AuditLog.objects.filter(order_id=order_id).order_by("-created_at")
@@ -246,6 +315,20 @@ class AdminOrderAuditView(APIView):
 class AdminAuditLogView(APIView):
     permission_classes = [IsAuthenticated, IsAdminOnly]
 
+    @extend_schema(
+        tags=["Admin"],
+        summary="Get Global Audit Log",
+        description="Get paginated global audit log with optional filters.",
+        parameters=[
+            OpenApiParameter(name="event_type", required=False, type=str, location=OpenApiParameter.QUERY),
+            OpenApiParameter(name="triggered_by", required=False, type=str, location=OpenApiParameter.QUERY),
+            OpenApiParameter(name="from", required=False, type=str, location=OpenApiParameter.QUERY),
+            OpenApiParameter(name="to", required=False, type=str, location=OpenApiParameter.QUERY),
+            OpenApiParameter(name="page", required=False, type=int, location=OpenApiParameter.QUERY),
+            OpenApiParameter(name="per_page", required=False, type=int, location=OpenApiParameter.QUERY),
+        ],
+        responses={200: AuditEntrySerializer(many=True)},
+    )
     def get(self, request, *args, **kwargs):
         logs = AuditLog.objects.all().order_by("-created_at")
 
@@ -272,6 +355,12 @@ class AdminAuditLogView(APIView):
 class AdminCustomerDetailView(APIView):
     permission_classes = [IsAuthenticated, IsStaffOrAdmin]
 
+    @extend_schema(
+        tags=["Admin"],
+        summary="Get Customer Detail",
+        description="Get customer profile with aggregate order counters.",
+        responses={200: CustomerDetailSerializer},
+    )
     def get(self, request, user_id, *args, **kwargs):
         customer = (
             User.objects.annotate(
@@ -296,6 +385,13 @@ class AdminCustomerDetailView(APIView):
 class AdminRetryProvisioningView(APIView):
     permission_classes = [IsAuthenticated, IsAdminOnly]
 
+    @extend_schema(
+        tags=["Admin"],
+        summary="Retry Provisioning",
+        description="Retry provisioning for FAILED order by launching new AWX provision jobs.",
+        request=RetryProvisioningSerializer,
+        responses={200: OpenApiResponse(description="Provisioning retry launched"), 400: OpenApiResponse(description="Invalid transition")},
+    )
     def post(self, request, order_id, *args, **kwargs):
         order = get_object_or_404(Order, id=order_id)
         serializer = RetryProvisioningSerializer(data=request.data)
@@ -320,6 +416,19 @@ class AdminRetryProvisioningView(APIView):
 class AdminAWXTemplatesView(APIView):
     permission_classes = [IsAuthenticated, IsAdminOnly]
 
+    @extend_schema(
+        tags=["Admin"],
+        summary="List AWX Templates",
+        description="Fetch AWX templates from AWX API (or mock templates in mock mode).",
+        responses={
+            200: OpenApiResponse(
+                response=serializers.ListSerializer(
+                    child=serializers.DictField(),
+                ),
+                description="AWX template list",
+            )
+        },
+    )
     def get(self, request, *args, **kwargs):
         templates = AWXService().get_job_templates()
         return Response({"results": templates}, status=status.HTTP_200_OK)
@@ -328,6 +437,13 @@ class AdminAWXTemplatesView(APIView):
 class AdminDevTriggerProvisioningView(APIView):
     permission_classes = [IsAuthenticated, IsAdminOnly]
 
+    @extend_schema(
+        tags=["Admin Dev"],
+        summary="Dev Trigger Provisioning",
+        description="Manually trigger provisioning scheduler. Requires ENABLE_ADMIN_DEV_ENDPOINTS=true.",
+        request=DevTriggerSerializer,
+        responses={200: OpenApiResponse(description="Dev trigger executed"), 404: OpenApiResponse(description="Endpoint disabled")},
+    )
     def post(self, request, *args, **kwargs):
         if not settings.ENABLE_ADMIN_DEV_ENDPOINTS:
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
@@ -354,6 +470,13 @@ class AdminDevTriggerProvisioningView(APIView):
 class AdminDevTriggerDestroyView(APIView):
     permission_classes = [IsAuthenticated, IsAdminOnly]
 
+    @extend_schema(
+        tags=["Admin Dev"],
+        summary="Dev Trigger Destroy",
+        description="Manually trigger destroy scheduler. Requires ENABLE_ADMIN_DEV_ENDPOINTS=true.",
+        request=DevTriggerSerializer,
+        responses={200: OpenApiResponse(description="Dev trigger executed"), 404: OpenApiResponse(description="Endpoint disabled")},
+    )
     def post(self, request, *args, **kwargs):
         if not settings.ENABLE_ADMIN_DEV_ENDPOINTS:
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
@@ -379,6 +502,13 @@ class AdminDevTriggerDestroyView(APIView):
 class AdminDevMockAWXCallbackView(APIView):
     permission_classes = [IsAuthenticated, IsAdminOnly]
 
+    @extend_schema(
+        tags=["Admin Dev"],
+        summary="Dev Mock AWX Callback",
+        description="Simulate AWX callback processing for a specific order item. Requires ENABLE_ADMIN_DEV_ENDPOINTS=true.",
+        request=DevMockAWXCallbackSerializer,
+        responses={200: OpenApiResponse(description="Mock callback processed"), 404: OpenApiResponse(description="Endpoint disabled")},
+    )
     def post(self, request, *args, **kwargs):
         if not settings.ENABLE_ADMIN_DEV_ENDPOINTS:
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)

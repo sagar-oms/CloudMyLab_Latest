@@ -56,6 +56,79 @@ docker compose exec backend pytest apps/accounts/ -v
 
 ---
 
+## Session 8 — 2026-03-02 — Agent: Codex
+
+### What I was asked to do
+Prepare comprehensive API documentation before frontend work: Swagger UI, OpenAPI specification, and a Postman-importable API dump.
+
+### What I implemented
+- Added OpenAPI tooling with `drf-spectacular`:
+  - schema endpoint: `/api/schema/`
+  - Swagger UI: `/api/docs/swagger/`
+  - ReDoc: `/api/docs/redoc/`
+- Added endpoint-level OpenAPI metadata (tags, summaries, requests/responses) across auth, system, products, orders, billing, AWX, notifications, and admin views.
+- Implemented export command:
+  - `python manage.py export_api_contracts`
+  - Generates OpenAPI JSON/YAML and Postman collection.
+- Generated and committed API artifacts in `docs/api/`:
+  - `openapi.json`
+  - `openapi.yaml`
+  - `cloudmylab.postman_collection.json`
+  - `README.md` with usage/regeneration steps.
+
+### Tests written
+- No new pytest test modules were required for this docs-contract task.
+- Existing suite was run to ensure no regressions after documentation tooling integration.
+
+### Commands to verify my work
+```bash
+docker compose exec -T backend ruff check .
+docker compose exec -T backend pytest
+docker compose exec -T backend python manage.py check
+docker compose exec -T backend python manage.py export_api_contracts --output-dir /app/api_contracts
+curl -sSI http://localhost:8000/api/docs/swagger/
+curl -sSI http://localhost:8000/api/docs/redoc/
+curl -sS http://localhost:8000/api/schema/ | head
+```
+
+### What I left incomplete
+- None for this request. Deliverables are implemented and generated.
+
+### What the next session should do first
+Proceed with Week 9 frontend implementation using the committed OpenAPI/Postman artifacts as contract source.
+
+### Decisions I made (also add to docs/decisions/ if significant)
+- Used `drf-spectacular` as the schema source of truth and generated Postman from that schema to avoid contract drift.
+- Stored generated artifacts under `docs/api/` so they are versioned and easy to share/import.
+- Kept generation command output location configurable; in containerized runs use `/app/api_contracts` then copy to `docs/api/`.
+
+### Files I created or modified
+- `backend/requirements/base.txt` — modified (added `drf-spectacular`)
+- `backend/config/settings/base.py` — modified (OpenAPI settings)
+- `backend/config/urls.py` — modified (schema/swagger/redoc routes)
+- `backend/apps/core/management/__init__.py` — created
+- `backend/apps/core/management/commands/__init__.py` — created
+- `backend/apps/core/management/commands/export_api_contracts.py` — created
+- `backend/apps/accounts/views.py` — modified (OpenAPI annotations)
+- `backend/apps/core/views.py` — modified (OpenAPI annotations)
+- `backend/apps/products/views.py` — modified (OpenAPI annotations)
+- `backend/apps/orders/views.py` — modified (OpenAPI annotations)
+- `backend/apps/billing/views.py` — modified (OpenAPI annotations)
+- `backend/apps/awx/views.py` — modified (OpenAPI annotations)
+- `backend/apps/notifications/views.py` — modified (OpenAPI annotations)
+- `backend/apps/qa/views.py` — modified (OpenAPI annotations)
+- `docs/api/README.md` — created
+- `docs/api/openapi.json` — created
+- `docs/api/openapi.yaml` — created
+- `docs/api/cloudmylab.postman_collection.json` — created
+- `docs/PROGRESS.md` — modified
+- `docs/SESSION_LOG.md` — modified
+
+### Anything broken or surprising
+- `drf-spectacular` reports non-fatal schema-generation warnings/errors for some plain `APIView` classes, but all target endpoints are present in generated OpenAPI and Postman artifacts.
+
+---
+
 ## Session 7 — 2026-03-02 — Agent: Codex
 
 ### What I was asked to do

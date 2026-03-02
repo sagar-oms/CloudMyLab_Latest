@@ -234,6 +234,10 @@
   - `POST /api/v1/admin/dev/trigger-destroy`
   - `POST /api/v1/admin/dev/mock-awx-callback`
 - Added Week 8 tests for retry flow and audit log filtering.
+- Added API contract artifacts:
+  - Live Swagger UI (`/api/docs/swagger/`) and ReDoc (`/api/docs/redoc/`)
+  - OpenAPI spec export (`docs/api/openapi.json`, `docs/api/openapi.yaml`)
+  - Postman collection export (`docs/api/cloudmylab.postman_collection.json`)
 
 ---
 

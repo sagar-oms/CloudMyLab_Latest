@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "corsheaders",
     "rest_framework",
+    "drf_spectacular",
     "django_celery_beat",
     "apps.core",
     "apps.accounts",
@@ -93,6 +94,7 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
 SIMPLE_JWT = {
@@ -133,3 +135,26 @@ AWX_DEFAULT_DESTROY_TEMPLATE_ID = config(
 )
 ENABLE_ADMIN_DEV_ENDPOINTS = config("ENABLE_ADMIN_DEV_ENDPOINTS", default=False, cast=bool)
 DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="noreply@cloudmylab.local")
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "CloudMyLab API",
+    "DESCRIPTION": (
+        "CloudMyLab backend API for customer ordering, billing, provisioning orchestration, "
+        "support QA operations, and admin observability."
+    ),
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "SCHEMA_PATH_PREFIX": r"/api/v1",
+    "COMPONENT_SPLIT_REQUEST": True,
+    "TAGS": [
+        {"name": "System", "description": "Health and integration status endpoints."},
+        {"name": "Auth", "description": "Authentication and profile endpoints."},
+        {"name": "Products", "description": "Product catalog and scheduling endpoints."},
+        {"name": "Orders", "description": "Customer order and extension endpoints."},
+        {"name": "Billing", "description": "Stripe checkout and webhook endpoints."},
+        {"name": "AWX", "description": "AWX webhook integration endpoints."},
+        {"name": "Notifications", "description": "Customer notification endpoints."},
+        {"name": "Admin", "description": "Support/admin operations and observability endpoints."},
+        {"name": "Admin Dev", "description": "Admin development endpoints behind feature flag."},
+    ],
+}
