@@ -1,64 +1,48 @@
-# Design System: CloudMyLab SaaS Dashboard
-**Project ID:** TBD
+# Design System: CloudMyLab Premium SaaS Dashboard
+**Project ID:** 15994102999124850561
 
 ## 1. Visual Theme and Atmosphere
-The interface should feel precision-engineered, calm, and premium. Use a clean enterprise rhythm with clear visual hierarchy, disciplined density, and subtle depth. Prioritize legibility and trust over decoration. The style target is modern SaaS quality similar to Stripe, Linear, and Vercel.
+The interface is mission-critical, high-performance, and premium. It follows a "Slate & Glow" aesthetic: deep dark surfaces inspired by Stripe and Linear, accented with vibrant semantic glows for real-time states. High density, technical precision, and minimalist elegance.
 
 ## 2. Color Palette and Roles
-- Deep Ink Blue (`#0E1320`) for primary text and high-contrast heading content.
-- Cloud White (`#FFFFFF`) for elevated surfaces such as cards and modals.
-- Mist Gray (`#F7F8FA`) for app background and low-noise canvas regions.
-- Steel Border (`#D9DFEA`) for separators, table dividers, and input outlines.
-- Signal Blue (`#0A66FF`) for primary actions, active states, and key interactive elements.
-- Teal Accent (`#0FB5A8`) for supporting emphasis, secondary highlights, and selected data markers.
-- Success Green (`#1F9D63`) for successful states and positive outcomes.
-- Warning Amber (`#D08A00`) for caution and pending attention.
-- Critical Red (`#D14343`) for destructive actions, failures, and blocking errors.
-- Info Blue (`#2C7EF8`) for neutral informational notices.
-
-Dark mode equivalents:
-- Night Base (`#0B0F17`), Night Surface (`#121826`), Night Subtle (`#1B2435`)
-- Night Text Primary (`#E8EDF8`), Night Text Secondary (`#9AA7BE`)
-- Night Border (`#2A3650`)
-- Primary Accent (`#5B8CFF`), Secondary Accent (`#2ED3C5`)
+- **Primary Background**: `Slate 950` (#020617)
+- **Surface Layer**: `Slate 900` / `Slate 800` for cards and modals.
+- **Primary Accent**: `Indigo 600` / `Violet 500` for actions.
+- **Typography**: `Gray 50` (Primary) / `Slate 400` (Secondary).
+- **Semantic Glows**:
+  - `ACTIVE`: Emerald 500 Glow
+  - `PROVISIONING`: Indigo 600 Pulse
+  - `QA_FAILED`: Amber 500 Outline
+  - `FAILED`: Rose 500 Solid
+  - `SUPPORT_QA`: Violet 400 Glow
 
 ## 3. Typography Rules
-- Display and section headlines: Space Grotesk, semibold to bold.
-- Body, labels, table text: IBM Plex Sans, regular to medium.
-- Diagnostics and IDs: JetBrains Mono, regular.
-- Scale: 12, 14, 16, 18, 20, 24, 30, 36.
-- Use compact letter spacing for large headings and neutral spacing for body text.
+- **Sans**: Inter (Geometric) for all UI, inputs, and headings.
+- **Mono**: JetBrains Mono for Technical IDs, timestamps, and Metadata.
+- **Scale**: Minor Third (1.2x). Base 16px.
 
 ## 4. Component Stylings
-- Buttons: Subtly rounded corners, high contrast, no heavy gradients, precise hover lift.
-- Cards and containers: Softly rounded panels with low-noise shadows and clean borders.
-- Inputs and forms: Quiet background with clear focus ring in primary accent.
-- Tables: Dense but readable rows, sticky headers, clear status chips, explicit empty states.
-- Modals and drawers: Focused hierarchy, strong title zone, low-distraction body spacing.
-- Badges: Pill-shaped status indicators mapped directly to backend enum values.
-- Skeleton loaders: Light pulse and block-level placeholders matching final layout geometry.
+- **Buttons**: `rounded-xl`, high contrast. Subtle scale shift on hover.
+- **Cards**: `rounded-xl`, 1px subtle border, optional glassmorphism on dashboards.
+- **Tables**: Maximum density, 14px Inter text, semantic status chips (pill-shaped).
+- **Modals**: Semi-transparent backdrop, centered, focused hierarchy.
+- **Glows**: 4px blur outer glow for "Active" or "Critical" high-interest items.
 
 ## 5. Layout Principles
-- Use a consistent 4-point spacing grid.
-- Favor strong top-level hierarchy: page title, key actions, metrics, then details.
-- Use asymmetry only where it improves scanning, not for novelty.
-- Keep navigation persistent and role-specific.
-- Maintain responsive behavior from desktop to mobile without dropping critical actions.
+- Persistent sidebar on both Customer and Staff views.
+- Top header with role-badges and situational actions.
+- KPI rows for instant snapshot of state.
+- Vertical timelines for auditability.
 
 ## 6. Design System Notes for Stitch Generation
 Use this exact block in Stitch prompts:
 
-- Platform: Web, desktop-first responsive.
-- Mood: Premium enterprise SaaS, minimal, high clarity, calm confidence.
-- Background: Mist Gray (`#F7F8FA`) with elevated Cloud White (`#FFFFFF`) surfaces.
-- Primary action color: Signal Blue (`#0A66FF`), hover slightly darker.
-- Secondary accent: Teal Accent (`#0FB5A8`) for supporting highlights only.
-- Text: Deep Ink Blue (`#0E1320`) primary, muted gray for secondary text.
-- Borders: Steel Border (`#D9DFEA`) thin and consistent.
-- Status colors: Success `#1F9D63`, Warning `#D08A00`, Error `#D14343`, Info `#2C7EF8`.
-- Typography: Space Grotesk for headings, IBM Plex Sans for UI/body, JetBrains Mono for IDs.
-- Radius: 6px inputs, 10px cards, 14px modals, pill chips for status.
-- Elevation: subtle shadows only, never heavy/glassy effects.
-- Components to favor: data tables, KPI cards, timeline/activity feed, structured forms, tabbed detail views.
-- Accessibility: maintain strong contrast, visible focus states, readable type size, clear error messaging.
-- Style guardrails: avoid template-looking layouts, avoid generic bootstrap visuals, avoid decorative clutter.
+- Platform: Web, Desktop-first responsive.
+- Mood: Ultra-premium dark mode (Slate 950), high-density, mission-critical.
+- Aesthetic Target: Stripe/Linear level polish.
+- Background: Slate 950. Surfaces: Slate 900 with subtle borders.
+- Typography: Inter (UI/Headings), JetBrains Mono (Technical/Logs).
+- Status Colors: Success Green (#10b981), Warning Amber (#f59e0b), Error Rose (#f43f5e), Info Indigo (#6366f1).
+- Radius: rounded-xl (12px) for cards, rounded-lg (8px) for inputs.
+- Elevation: 1px borders, subtle z-axis translate on hover, glow effects for active states.
+- Accessibility: High contrast ratios, clear focus states, semantic HTML structure.

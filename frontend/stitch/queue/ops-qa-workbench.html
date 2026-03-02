@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>CloudMyLab Staff QA Workbench</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#135bec",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#0a0f18", // Slate 950 equivalent for deep dark mode
+                        "slate-card": "#111827",
+                        "slate-border": "#1e293b",
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>
+        body { font-family: 'Inter', sans-serif; }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 font-display min-h-screen">
+<div class="flex h-screen overflow-hidden">
+<!-- Sidebar -->
+<aside class="w-64 flex-shrink-0 bg-slate-900 border-r border-slate-border flex flex-col">
+<div class="p-6 flex items-center gap-3">
+<div class="size-8 bg-primary rounded-lg flex items-center justify-center text-white">
+<span class="material-symbols-outlined">cloud_done</span>
+</div>
+<div>
+<h1 class="text-sm font-bold tracking-tight text-white uppercase">CloudMyLab</h1>
+<p class="text-[10px] text-slate-400 font-medium">STAFF QA WORKBENCH</p>
+</div>
+</div>
+<nav class="flex-1 px-3 space-y-1">
+<a class="flex items-center gap-3 px-3 py-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px]">dashboard</span>
+<span class="text-sm font-medium">Dashboard</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 bg-primary/10 text-primary rounded-lg" href="#">
+<span class="material-symbols-outlined text-[20px]">confirmation_number</span>
+<span class="text-sm font-medium">Support Queue</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px]">analytics</span>
+<span class="text-sm font-medium">Global Audit</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px]">health_and_safety</span>
+<span class="text-sm font-medium">System Health</span>
+</a>
+</nav>
+<div class="p-4 border-t border-slate-border">
+<div class="flex items-center gap-3 p-2">
+<img alt="Staff Admin Avatar" class="size-8 rounded-full border border-slate-700" data-alt="Small circular profile picture for admin" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCIOFrl_ZMMDdqoh9t59hwhWNJd1fWmBhgmpW3tdcLGnSZ3RaLxGwa1QuXkJNmMz80ssGI_puNATkK1pGlogYxqHQvxkO40r_Im48lpYjUGQTB8JRwNytUIZajPZeFcx_L3dYWrMfQbI3TGRcQVymvl978n7ZwpsdCKSQ1HGrZS6TUIFAslLmJI8URNHDQ4xmpboxyvqlWDHtIn0bSTWGhL7auZjDCF_lXTBP0wwiyTrYRlMvr7xtIvTE_qvQcE30cSKOKXK5oc_-Wo"/>
+<div class="flex flex-col">
+<span class="text-xs font-semibold text-white">Admin Staff</span>
+<span class="text-[10px] text-slate-500 uppercase">QA Supervisor</span>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Content -->
+<main class="flex-1 flex flex-col overflow-hidden">
+<!-- Header -->
+<header class="h-16 border-b border-slate-border flex items-center justify-between px-8 bg-background-light dark:bg-background-dark/50 backdrop-blur-md sticky top-0 z-10">
+<div class="flex items-center gap-4">
+<nav class="flex items-center gap-2 text-xs font-medium text-slate-500">
+<a class="hover:text-primary transition-colors" href="#">Queue</a>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+<span class="text-slate-900 dark:text-slate-100">Order #CML-94281</span>
+</nav>
+<div class="h-4 w-px bg-slate-border mx-2"></div>
+<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20 uppercase tracking-wider">SUPPORT_QA</span>
+</div>
+<div class="flex items-center gap-4">
+<button class="flex items-center gap-2 px-4 py-1.5 rounded bg-slate-700 text-slate-400 text-xs font-semibold cursor-not-allowed opacity-50" disabled="">
+<span class="material-symbols-outlined text-[18px]">send</span>
+                        Deliver to Customer
+                    </button>
+<div class="relative">
+<span class="material-symbols-outlined text-slate-400 hover:text-white cursor-pointer">notifications</span>
+<span class="absolute top-0 right-0 size-2 bg-primary rounded-full ring-2 ring-background-dark"></span>
+</div>
+</div>
+</header>
+<!-- Scrollable Area -->
+<div class="flex-1 overflow-y-auto p-8 space-y-8">
+<!-- Top Section: 2 Column Grid -->
+<div class="grid grid-cols-12 gap-6">
+<!-- Left Column: Order Specs -->
+<div class="col-span-12 lg:col-span-5 space-y-6">
+<!-- Customer Details Card -->
+<div class="bg-slate-card border border-slate-border rounded-xl p-5 shadow-sm">
+<h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px]">person</span>
+                                Customer Details
+                            </h3>
+<div class="space-y-4">
+<div class="flex justify-between items-center border-b border-slate-border/50 pb-3">
+<span class="text-sm text-slate-500">Name</span>
+<span class="text-sm font-medium">Jonathan Wick</span>
+</div>
+<div class="flex justify-between items-center border-b border-slate-border/50 pb-3">
+<span class="text-sm text-slate-500">Email</span>
+<span class="text-sm font-medium">j.wick@continental.com</span>
+</div>
+<div class="flex justify-between items-center">
+<span class="text-sm text-slate-500">Role</span>
+<span class="text-xs font-semibold px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">ENTERPRISE_USER</span>
+</div>
+</div>
+</div>
+<!-- Lab Info Card -->
+<div class="bg-slate-card border border-slate-border rounded-xl p-5 shadow-sm">
+<h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px]">biotech</span>
+                                Lab Information
+                            </h3>
+<div class="space-y-4">
+<div class="flex justify-between items-center border-b border-slate-border/50 pb-3">
+<span class="text-sm text-slate-500">Product Name</span>
+<span class="text-sm font-medium">Cisco SD-WAN Sandbox v2</span>
+</div>
+<div class="flex justify-between items-center border-b border-slate-border/50 pb-3">
+<span class="text-sm text-slate-500">Start Time</span>
+<span class="text-sm font-medium font-mono text-slate-300">2023-11-20 09:00 UTC</span>
+</div>
+<div class="flex justify-between items-center border-b border-slate-border/50 pb-3">
+<span class="text-sm text-slate-500">End Time</span>
+<span class="text-sm font-medium font-mono text-slate-300">2023-11-27 18:00 UTC</span>
+</div>
+<div class="flex justify-between items-center">
+<span class="text-sm text-slate-500">Provisioning ID</span>
+<span class="text-sm font-mono text-primary bg-primary/5 px-2 py-0.5 rounded">PRV-8821-X</span>
+</div>
+</div>
+<div class="mt-6 pt-4 border-t border-slate-border">
+<a class="flex items-center justify-center gap-2 w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg transition-all" href="#">
+<span class="material-symbols-outlined text-[18px]">terminal</span>
+                                    Open AWX Job Log
+                                </a>
+</div>
+</div>
+</div>
+<!-- Right Column: QA Checklist -->
+<div class="col-span-12 lg:col-span-7">
+<div class="bg-slate-card border border-slate-border rounded-xl overflow-hidden shadow-sm">
+<div class="p-5 border-b border-slate-border flex justify-between items-center">
+<h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px]">checklist_rtl</span>
+                                    QA Checklist Items
+                                </h3>
+<span class="text-[10px] text-slate-500 italic">Auto-saving changes...</span>
+</div>
+<div class="divide-y divide-slate-border/50">
+<!-- Passed Item -->
+<div class="p-6 bg-emerald-500/5 transition-all">
+<div class="flex items-start justify-between gap-4">
+<div class="flex-1">
+<div class="flex items-center gap-2 mb-1">
+<h4 class="text-sm font-semibold text-white">License Validation</h4>
+<span class="material-symbols-outlined text-emerald-500 text-[16px]">check_circle</span>
+</div>
+<p class="text-xs text-slate-400 mb-4">Verify that all vManage and vSmart licenses are applied and active.</p>
+<div class="flex items-center gap-4">
+<div class="flex flex-col">
+<label class="text-[10px] text-slate-500 uppercase font-bold mb-1">Notes</label>
+<input class="bg-slate-900 border-slate-800 rounded text-xs w-64 focus:ring-emerald-500/50" type="text" value="All 10 nodes active."/>
+</div>
+<div class="flex flex-col">
+<label class="text-[10px] text-slate-500 uppercase font-bold mb-1">Checked By</label>
+<div class="flex items-center gap-1.5">
+<img alt="User Avatar" class="size-4 rounded-full" data-alt="Micro user avatar" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAONP6Z-14PxZA2ftF7PZH0A5OT01xMc1uf1YVhI38UaQbQGjmZvmWdmUF04ORnjYZoFSSi2beSeHxelhV1f2g7M2MQO3iH-K4k6oOTGweHNxGO323yjzIv9iudr5bl6ZDGdo6DBT2-JlcVHgKIfeDYK3fHYgsopREIcbX1eOU2bFVFa4M782OJDmt1VbrokjoRm49K-Z7tO9CIvwnpnHBanZ-w2mDADAJN1i7aIvC084X6qdZ7-yciCrehu9S0l6G4ksMNMtZYO0GT"/>
+<span class="text-[10px] font-mono text-emerald-400">AMILLER @ 10:14</span>
+</div>
+</div>
+</div>
+</div>
+<div class="flex gap-1">
+<button class="p-1.5 bg-emerald-600 text-white rounded"><span class="material-symbols-outlined text-[18px]">done</span></button>
+<button class="p-1.5 bg-slate-800 text-slate-500 rounded hover:bg-red-900/40 hover:text-red-400"><span class="material-symbols-outlined text-[18px]">close</span></button>
+<button class="p-1.5 bg-slate-800 text-slate-500 rounded hover:bg-amber-900/40 hover:text-amber-400"><span class="material-symbols-outlined text-[18px]">build</span></button>
+</div>
+</div>
+</div>
+<!-- Failed Item -->
+<div class="p-6 bg-red-500/5 transition-all">
+<div class="flex items-start justify-between gap-4">
+<div class="flex-1">
+<div class="flex items-center gap-2 mb-1">
+<h4 class="text-sm font-semibold text-white">Console Access (SSH)</h4>
+<span class="material-symbols-outlined text-red-500 text-[16px]">error</span>
+</div>
+<p class="text-xs text-slate-400 mb-4">Confirm SSH reachability to all edge devices from the jump host.</p>
+<div class="flex items-center gap-4">
+<div class="flex flex-col">
+<label class="text-[10px] text-slate-500 uppercase font-bold mb-1">Notes</label>
+<input class="bg-slate-900 border-red-500/30 rounded text-xs w-64 focus:ring-red-500/50" placeholder="Describe the failure..." type="text"/>
+</div>
+<div class="flex flex-col">
+<label class="text-[10px] text-slate-500 uppercase font-bold mb-1">Checked By</label>
+<div class="flex items-center gap-1.5">
+<span class="text-[10px] font-mono text-slate-600">UNASSIGNED</span>
+</div>
+</div>
+</div>
+</div>
+<div class="flex gap-1">
+<button class="p-1.5 bg-slate-800 text-slate-500 rounded hover:bg-emerald-900/40 hover:text-emerald-400"><span class="material-symbols-outlined text-[18px]">done</span></button>
+<button class="p-1.5 bg-red-600 text-white rounded"><span class="material-symbols-outlined text-[18px]">close</span></button>
+<button class="p-1.5 bg-slate-800 text-slate-500 rounded hover:bg-amber-900/40 hover:text-amber-400"><span class="material-symbols-outlined text-[18px]">build</span></button>
+</div>
+</div>
+</div>
+<!-- Pending Item -->
+<div class="p-6 transition-all">
+<div class="flex items-start justify-between gap-4">
+<div class="flex-1">
+<div class="flex items-center gap-2 mb-1">
+<h4 class="text-sm font-semibold text-white">Inventory Sync</h4>
+<span class="material-symbols-outlined text-slate-600 text-[16px]">radio_button_unchecked</span>
+</div>
+<p class="text-xs text-slate-400 mb-4">Verify that the device inventory matches the client's original order specification.</p>
+<div class="flex items-center gap-4">
+<div class="flex flex-col">
+<label class="text-[10px] text-slate-500 uppercase font-bold mb-1">Notes</label>
+<input class="bg-slate-900 border-slate-800 rounded text-xs w-64 focus:ring-primary/50" placeholder="Add optional notes" type="text"/>
+</div>
+</div>
+</div>
+<div class="flex gap-1">
+<button class="p-1.5 bg-slate-800 text-slate-500 rounded hover:bg-emerald-900/40 hover:text-emerald-400"><span class="material-symbols-outlined text-[18px]">done</span></button>
+<button class="p-1.5 bg-slate-800 text-slate-500 rounded hover:bg-red-900/40 hover:text-red-400"><span class="material-symbols-outlined text-[18px]">close</span></button>
+<button class="p-1.5 bg-slate-800 text-slate-500 rounded hover:bg-amber-900/40 hover:text-amber-400"><span class="material-symbols-outlined text-[18px]">build</span></button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Bottom Section: Order Event Timeline -->
+<div class="space-y-4">
+<h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2 px-1">
+<span class="material-symbols-outlined text-[16px]">history</span>
+                        Order Event Timeline
+                    </h3>
+<div class="bg-slate-card border border-slate-border rounded-xl p-6 shadow-sm">
+<div class="relative space-y-8 before:absolute before:inset-0 before:ml-5 before:-translate-x-px before:h-full before:w-0.5 before:bg-gradient-to-b before:from-primary before:via-slate-800 before:to-slate-800">
+<!-- Timeline Event 1 -->
+<div class="relative flex items-center justify-between md:justify-start">
+<div class="flex items-center justify-center size-10 rounded-full border border-slate-800 bg-slate-900 text-primary z-10 shrink-0 mr-6">
+<span class="material-symbols-outlined text-[20px]">fact_check</span>
+</div>
+<div class="flex-1 bg-slate-900/50 border border-slate-800 rounded-lg p-3">
+<div class="flex items-center justify-between mb-1">
+<span class="text-sm font-semibold text-white">Status Changed to SUPPORT_QA</span>
+<time class="text-[10px] font-mono text-slate-500">NOV 20, 2023 09:45:12</time>
+</div>
+<p class="text-xs text-slate-400">Automated transition triggered by successful AWX provisioning job completion.</p>
+</div>
+</div>
+<!-- Timeline Event 2 -->
+<div class="relative flex items-center justify-between md:justify-start">
+<div class="flex items-center justify-center size-10 rounded-full border border-slate-800 bg-slate-900 text-slate-500 z-10 shrink-0 mr-6">
+<span class="material-symbols-outlined text-[20px]">construction</span>
+</div>
+<div class="flex-1 bg-slate-900/50 border border-slate-800 rounded-lg p-3">
+<div class="flex items-center justify-between mb-1">
+<span class="text-sm font-semibold text-white">Provisioning Started</span>
+<time class="text-[10px] font-mono text-slate-500">NOV 20, 2023 09:12:05</time>
+</div>
+<p class="text-xs text-slate-400">Workflow initialized on cluster node US-EAST-1A.</p>
+</div>
+</div>
+<!-- Timeline Event 3 -->
+<div class="relative flex items-center justify-between md:justify-start">
+<div class="flex items-center justify-center size-10 rounded-full border border-slate-800 bg-slate-900 text-slate-500 z-10 shrink-0 mr-6">
+<span class="material-symbols-outlined text-[20px]">shopping_cart</span>
+</div>
+<div class="flex-1 bg-slate-900/50 border border-slate-800 rounded-lg p-3">
+<div class="flex items-center justify-between mb-1">
+<span class="text-sm font-semibold text-white">Order Received</span>
+<time class="text-[10px] font-mono text-slate-500">NOV 20, 2023 09:05:00</time>
+</div>
+<p class="text-xs text-slate-400">Order successfully processed and payment verified via Stripe.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>

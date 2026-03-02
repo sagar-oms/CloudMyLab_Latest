@@ -11,24 +11,21 @@ This plan must stay aligned to backend contracts in:
 - `docs/project-plan.md`
 
 ## 2. Stitch Project
-- Stitch Project ID: `TBD_AFTER_FIRST_CREATE_PROJECT_CALL`
+- Stitch Project ID: `15994102999124850561`
 - Device focus: Desktop-first responsive web (mobile-friendly breakpoints)
 
 ## 3. Sitemap (Pages)
-- [ ] `auth-login-customer`
-- [ ] `auth-login-staff`
+- [x] `auth-login` (Unified Customer/Staff)
 - [ ] `auth-register`
 - [ ] `auth-verify-email`
-- [ ] `customer-dashboard`
-- [ ] `customer-products`
-- [ ] `customer-order-create`
-- [ ] `customer-orders-list`
+- [x] `customer-dashboard`
+- [x] `customer-marketplace`
 - [ ] `customer-order-detail`
-- [ ] `customer-profile`
-- [ ] `ops-dashboard`
-- [ ] `ops-queue`
-- [ ] `ops-order-detail`
-- [ ] `ops-audit`
+- [x] `customer-settings`
+- [x] `ops-dashboard` (Support Ops Queue)
+- [x] `ops-qa-workbench`
+- [x] `ops-audit-log`
+- [x] `ops-system-health`
 - [ ] `ops-integrations`
 - [ ] `ops-customer-detail`
 - [ ] `ops-dev-tools`
@@ -76,6 +73,19 @@ This plan must stay aligned to backend contracts in:
 18. `error-403`
 19. `error-404`
 20. `error-500`
+
+## 7. Iteration Notes
+- 2026-03-02: Troubleshooting completed. `stitch-skills` verified as operational.
+- Unified Premium SaaS Dashboard (Project `15994102999124850561`) generated.
+- 9 high-fidelity screens designed and mapped 1:1 to CML backend.
+- Staged HTML files available in `frontend/stitch/queue/`:
+  - `auth-login.html`
+  - `customer-dashboard.html`
+  - `ops-dashboard.html`
+  - `ops-qa-workbench.html`
+  - `ops-audit-log.html`
+- Design system formally documented in `frontend/stitch/DESIGN.md`.
+- Next iteration baton prepared in `next-prompt.md` (`customer-order-detail`).
 
 ## 6. Creative Freedom Constraints
 - Do not invent backend features or fields not in OpenAPI/tests.

@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CloudMyLab - Customer Products</title>
+  <style>
+    :root {
+      --bg-base: #f7f8fa;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f1f3f7;
+      --text-primary: #0e1320;
+      --text-secondary: #4b5568;
+      --border: #d9dfea;
+      --brand: #0a66ff;
+      --accent: #0fb5a8;
+      --success: #1f9d63;
+      --warning: #d08a00;
+      --error: #d14343;
+      --info: #2c7ef8;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-md: 0 6px 18px rgba(15, 23, 42, 0.1);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+      color: var(--text-primary);
+      background: radial-gradient(circle at 15% 0%, #eef3ff 0%, var(--bg-base) 28%);
+    }
+
+    .shell {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 24px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+    }
+
+    .topbar {
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .topbar-left {
+      display: grid;
+      gap: 6px;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: "Space Grotesk", "Segoe UI", sans-serif;
+      font-size: 30px;
+      letter-spacing: -0.02em;
+    }
+
+    .muted { color: var(--text-secondary); }
+
+    .role-pill {
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid #cfe0ff;
+      background: #edf4ff;
+      color: #0f4bc9;
+      white-space: nowrap;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn,
+    .btn-link {
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 9px 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+
+    .btn-primary {
+      background: var(--brand);
+      color: #fff;
+    }
+
+    .btn-primary:hover { background: #0856d7; }
+
+    .btn-secondary {
+      background: var(--bg-surface);
+      border-color: var(--border);
+      color: var(--text-primary);
+    }
+
+    .btn-secondary:hover { background: var(--bg-subtle); }
+
+    .filter-bar {
+      padding: 14px 16px;
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .filter-group {
+      display: flex;
+      gap: 10px;
+      align-items: end;
+      flex-wrap: wrap;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+
+    label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    select,
+    input {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: #fff;
+      min-height: 36px;
+      padding: 0 10px;
+      color: var(--text-primary);
+      font-size: 14px;
+      outline: none;
+    }
+
+    select:focus,
+    input:focus,
+    .btn:focus,
+    .btn-link:focus {
+      border-color: #99b9ff;
+      box-shadow: 0 0 0 3px rgba(10, 102, 255, 0.16);
+    }
+
+    .pagination {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pagination .meta {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin: 0 6px;
+    }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 16px;
+    }
+
+    .catalog {
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .catalog-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .product-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: grid;
+      gap: 10px;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+      background: linear-gradient(180deg, #fff 0%, #fcfdff 100%);
+    }
+
+    .product-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 22px rgba(15, 23, 42, 0.12);
+      border-color: #c8d5ed;
+    }
+
+    .product-head {
+      display: flex;
+      align-items: start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .product-name {
+      margin: 0;
+      font-family: "Space Grotesk", "Segoe UI", sans-serif;
+      font-size: 18px;
+      letter-spacing: -0.01em;
+    }
+
+    .chip {
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid #d6e2ff;
+      background: #eff5ff;
+      color: #124dbf;
+      white-space: nowrap;
+    }
+
+    .kv {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .kv div {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      background: #fff;
+    }
+
+    .k {
+      display: block;
+      color: var(--text-secondary);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+
+    .empty,
+    .error,
+    .info {
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      font-size: 13px;
+    }
+
+    .empty {
+      border: 1px dashed var(--border);
+      color: var(--text-secondary);
+      background: #fafbfe;
+    }
+
+    .error {
+      border: 1px solid #f1c8c8;
+      background: #fff7f7;
+      color: #7d1f1f;
+    }
+
+    .info {
+      border: 1px solid #cee0ff;
+      background: #f4f8ff;
+      color: #214e9d;
+    }
+
+    .section-head {
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    h2 {
+      margin: 0;
+      font-family: "Space Grotesk", "Segoe UI", sans-serif;
+      font-size: 19px;
+      letter-spacing: -0.01em;
+    }
+
+    .panel-body {
+      padding: 16px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .planner-form {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    tbody tr {
+      transition: background 0.14s ease;
+      cursor: pointer;
+    }
+
+    tbody tr:hover { background: #f7faff; }
+
+    .mono {
+      font-family: "JetBrains Mono", "Consolas", monospace;
+      font-size: 12px;
+    }
+
+    .summary {
+      display: grid;
+      gap: 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      background: #fff;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .summary-grid div {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      background: #fbfcff;
+    }
+
+    .state-badge {
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .b-ok { color: var(--success); background: #e8f8ef; }
+    .b-empty { color: var(--warning); background: #fff5e6; }
+    .b-bad { color: var(--error); background: #ffecec; }
+
+    .skeleton {
+      border-radius: 8px;
+      background: linear-gradient(90deg, #eef1f6 25%, #f8f9fc 37%, #eef1f6 63%);
+      background-size: 400% 100%;
+      animation: shimmer 1.2s infinite;
+    }
+
+    .sk-line { height: 12px; margin-bottom: 8px; }
+    .sk-line.sm { width: 45%; }
+    .sk-line.md { width: 70%; }
+    .sk-line.lg { width: 92%; }
+
+    @keyframes shimmer {
+      0% { background-position: 100% 50%; }
+      100% { background-position: 0 50%; }
+    }
+
+    @media (max-width: 1040px) {
+      .grid-main { grid-template-columns: 1fr; }
+      .catalog-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 760px) {
+      .topbar { flex-direction: column; align-items: flex-start; }
+      .planner-form { grid-template-columns: 1fr; }
+      .filter-bar { align-items: stretch; }
+      .summary-grid,
+      .kv { grid-template-columns: 1fr; }
+      .pagination { width: 100%; justify-content: space-between; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="card topbar">
+      <div class="topbar-left">
+        <h1>Products and Schedule Planner</h1>
+        <div class="muted">Catalog and booking slots powered by <code>GET /api/v1/products</code> and <code>GET /api/v1/products/{product_id}/schedule-slots</code></div>
+      </div>
+      <div class="actions">
+        <span class="role-pill">CUSTOMER</span>
+        <a class="btn-link btn-secondary" href="./customer-dashboard.html">Dashboard</a>
+        <button class="btn btn-primary" type="button">Start Order Flow</button>
+      </div>
+    </section>
+
+    <section class="card filter-bar">
+      <div class="filter-group">
+        <div class="field">
+          <label for="type">product_type</label>
+          <select id="type" name="product_type">
+            <option value="">All Types</option>
+            <option value="firewall">Firewall</option>
+            <option value="network-security">Network Security</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="per-page">per_page</label>
+          <select id="per-page" name="per_page">
+            <option>10</option>
+            <option selected>20</option>
+            <option>50</option>
+          </select>
+        </div>
+        <button class="btn btn-secondary" type="button">Apply Filters</button>
+      </div>
+      <div class="pagination" aria-label="Pagination controls">
+        <button class="btn btn-secondary" type="button">Previous</button>
+        <span class="meta">page=1</span>
+        <button class="btn btn-secondary" type="button">Next</button>
+      </div>
+    </section>
+
+    <section class="grid-main">
+      <article class="card catalog">
+        <div class="section-head" style="padding:0; border:none;">
+          <h2>Product Catalog</h2>
+          <span class="muted">Active products only</span>
+        </div>
+
+        <div class="catalog-grid" aria-label="Product catalog cards">
+          <article class="product-card" role="button" aria-label="Select Cisco Firepower Lab">
+            <div class="product-head">
+              <h3 class="product-name">Cisco Firepower Lab</h3>
+              <span class="chip">firewall</span>
+            </div>
+            <div class="muted">lab_name: <strong>Cisco Firepower Lab</strong></div>
+            <div class="kv">
+              <div><span class="k">Per Day Cost</span>$120.00</div>
+              <div><span class="k">Default Duration</span>3 days</div>
+              <div><span class="k">Max Duration</span>14 days</div>
+              <div><span class="k">Product ID</span><span class="mono">c3f9-...-a101</span></div>
+            </div>
+          </article>
+
+          <article class="product-card" role="button" aria-label="Select Fortinet Firewall Labs">
+            <div class="product-head">
+              <h3 class="product-name">Fortinet Firewall Labs</h3>
+              <span class="chip">firewall</span>
+            </div>
+            <div class="muted">lab_name: <strong>Fortinet Firewall Labs</strong></div>
+            <div class="kv">
+              <div><span class="k">Per Day Cost</span>$135.00</div>
+              <div><span class="k">Default Duration</span>2 days</div>
+              <div><span class="k">Max Duration</span>10 days</div>
+              <div><span class="k">Product ID</span><span class="mono">a71d-...-7bb2</span></div>
+            </div>
+          </article>
+
+          <article class="product-card" role="button" aria-label="Select Palo Alto Firewall Labs">
+            <div class="product-head">
+              <h3 class="product-name">Palo Alto Firewall Labs</h3>
+              <span class="chip">network-security</span>
+            </div>
+            <div class="muted">lab_name: <strong>Palo Alto Firewall Labs</strong></div>
+            <div class="kv">
+              <div><span class="k">Per Day Cost</span>$150.00</div>
+              <div><span class="k">Default Duration</span>4 days</div>
+              <div><span class="k">Max Duration</span>21 days</div>
+              <div><span class="k">Product ID</span><span class="mono">ff20-...-cb5d</span></div>
+            </div>
+          </article>
+        </div>
+
+        <div class="empty">Empty state: no active products found for the selected `product_type` filter.</div>
+
+        <div class="panel-body" style="padding: 0;">
+          <div>
+            <div class="muted" style="margin-bottom: 8px;">Loading state: product grid skeleton</div>
+            <div class="skeleton sk-line lg"></div>
+            <div class="skeleton sk-line md"></div>
+            <div class="skeleton sk-line lg"></div>
+            <div class="skeleton sk-line sm"></div>
+          </div>
+        </div>
+      </article>
+
+      <aside class="card">
+        <div class="section-head">
+          <h2>Slot Planner</h2>
+          <span class="muted">Selected: Cisco Firepower Lab</span>
+        </div>
+        <div class="panel-body">
+          <form class="planner-form" aria-label="Slot planner form">
+            <div class="field">
+              <label for="start">start_date</label>
+              <input id="start" name="start_date" type="date" value="2026-03-05" />
+            </div>
+            <div class="field">
+              <label for="duration">duration_days</label>
+              <input id="duration" name="duration_days" type="number" min="1" value="7" />
+            </div>
+            <button class="btn btn-secondary" type="button">Check Slots</button>
+          </form>
+
+          <div class="info">Validation guardrail: `duration_days` must be >= 1 and cannot exceed product `max_duration_days`.</div>
+
+          <table aria-label="Available booking slots">
+            <thead>
+              <tr>
+                <th>Slot</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono">2026-03-05T13:00:00Z</td>
+                <td><span class="state-badge b-ok">Available</span></td>
+              </tr>
+              <tr>
+                <td class="mono">2026-03-05T16:00:00Z</td>
+                <td><span class="state-badge b-ok">Available</span></td>
+              </tr>
+              <tr>
+                <td class="mono">2026-03-06T10:00:00Z</td>
+                <td><span class="state-badge b-ok">Available</span></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="empty">Empty slots state: no available slots returned for selected date and duration.</div>
+          <div class="error">400 error state: requested `duration_days` exceeds `max_duration_days` for selected product.</div>
+
+          <div>
+            <div class="muted" style="margin-bottom: 8px;">Loading state: slot panel skeleton</div>
+            <div class="skeleton sk-line lg"></div>
+            <div class="skeleton sk-line md"></div>
+            <div class="skeleton sk-line sm"></div>
+          </div>
+
+          <section class="summary" aria-label="Selection summary">
+            <h3 style="margin:0; font-family: 'Space Grotesk', 'Segoe UI', sans-serif;">Selection Summary</h3>
+            <div class="summary-grid">
+              <div><span class="k">Product</span>Cisco Firepower Lab</div>
+              <div><span class="k">Selected Slot</span><span class="mono">2026-03-05T13:00:00Z</span></div>
+              <div><span class="k">Duration</span>7 days</div>
+              <div><span class="k">Estimated Total</span>$840.00</div>
+            </div>
+            <button class="btn btn-primary" type="button">Continue to Create Order</button>
+          </section>
+        </div>
+      </aside>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>CloudMyLab Global Audit Log Viewer</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#135bec",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#101622",
+                    },
+                    fontFamily: {
+                        "display": ["Inter"],
+                        "mono": ["JetBrains Mono", "monospace"]
+                    },
+                    borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>
+        body { font-family: 'Inter', sans-serif; }
+        .mono-text { font-family: 'JetBrains Mono', monospace; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 min-h-screen flex overflow-hidden">
+<!-- Persistent Side Navigation -->
+<aside class="w-64 border-r border-slate-200 dark:border-slate-800 flex flex-col shrink-0 bg-white dark:bg-[#0b0f1a]">
+<div class="p-6 flex items-center gap-3">
+<div class="size-8 bg-primary rounded-lg flex items-center justify-center text-white">
+<span class="material-symbols-outlined">cloud</span>
+</div>
+<div>
+<h1 class="text-sm font-bold leading-tight">CloudMyLab</h1>
+<p class="text-xs text-slate-500 dark:text-slate-400">Admin Console</p>
+</div>
+</div>
+<nav class="flex-1 px-3 space-y-1">
+<a class="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" href="#">
+<span class="material-symbols-outlined text-lg">dashboard</span>
+                Dashboard
+            </a>
+<a class="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg bg-primary/10 text-primary transition-colors" href="#">
+<span class="material-symbols-outlined text-lg">history</span>
+                Audit Logs
+            </a>
+<a class="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" href="#">
+<span class="material-symbols-outlined text-lg">group</span>
+                Customers
+            </a>
+<a class="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" href="#">
+<span class="material-symbols-outlined text-lg">shopping_cart</span>
+                Orders
+            </a>
+<a class="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" href="#">
+<span class="material-symbols-outlined text-lg">database</span>
+                Infrastructure
+            </a>
+<div class="pt-4 pb-2 px-3">
+<p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-600">System</p>
+</div>
+<a class="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" href="#">
+<span class="material-symbols-outlined text-lg">settings</span>
+                Settings
+            </a>
+</nav>
+<div class="p-4 border-t border-slate-200 dark:border-slate-800">
+<div class="flex items-center gap-3 p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors">
+<div class="size-8 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+<img alt="User avatar" class="w-full h-full object-cover" data-alt="Avatar of a male administrator" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAFmAm1cbFHA8IfPezC9CPZhXGVwpSxxqTAp6QmHgwHPkvnttv-h5tCIVYnlFK0stZ25uKpnquEgOs4QQ6q7jzE2KFf9ZUAYhiFvO_gFUuJQSRfjQPx6knM8eQHCpQQAkTTBYcYcuRZCZLKImymMNSLJt_x9pxMLmuevI-uOXxfNBL5ajyUjyQK_rWDgnoSkd91RNGN3LK436wOyTBVoTjisMH9uwvRhc4jBys8wzlBEx_eP69keYTgvG36tNflkHGXEMBsGfoKICQZ"/>
+</div>
+<div class="flex-1 min-w-0">
+<p class="text-xs font-bold truncate">Admin User</p>
+<p class="text-[10px] text-slate-500 truncate">admin@cloudmylab.com</p>
+</div>
+<span class="material-symbols-outlined text-slate-400 text-sm">unfold_more</span>
+</div>
+</div>
+</aside>
+<!-- Main Content Area -->
+<main class="flex-1 flex flex-col min-w-0 bg-background-light dark:bg-background-dark">
+<!-- Header Section -->
+<header class="h-16 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-6 bg-white dark:bg-[#0b0f1a] shrink-0">
+<div class="flex items-center gap-4">
+<h2 class="text-lg font-bold">Global Audit Log</h2>
+<div class="h-4 w-px bg-slate-300 dark:bg-slate-700"></div>
+<div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+<span class="inline-block size-2 rounded-full bg-emerald-500"></span>
+                    Live Updates Active
+                </div>
+</div>
+<div class="flex items-center gap-3">
+<button class="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold rounded-lg transition-colors flex items-center gap-2">
+<span class="material-symbols-outlined text-sm">download</span>
+                    Export CSV
+                </button>
+<button class="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold rounded-lg transition-colors flex items-center gap-2">
+<span class="material-symbols-outlined text-sm">code</span>
+                    Export JSON
+                </button>
+<button class="p-2 text-slate-400 hover:text-primary transition-colors">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+</div>
+</header>
+<!-- Filters Toolbar -->
+<div class="p-4 bg-white dark:bg-[#0d121d] border-b border-slate-200 dark:border-slate-800 flex flex-wrap gap-3 items-center">
+<div class="flex-1 min-w-[300px] relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-lg">search</span>
+<input class="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-[#161d2b] border border-slate-200 dark:border-slate-700 rounded-lg text-sm focus:ring-primary focus:border-primary transition-all" placeholder="Search by Order ID, Actor, or Metadata..." type="text"/>
+</div>
+<div class="flex items-center gap-2">
+<button class="flex items-center gap-2 px-3 py-2 bg-slate-50 dark:bg-[#161d2b] border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium hover:border-primary/50 transition-all">
+                    Event Type: <span class="text-primary">All</span>
+<span class="material-symbols-outlined text-sm">expand_more</span>
+</button>
+<button class="flex items-center gap-2 px-3 py-2 bg-slate-50 dark:bg-[#161d2b] border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium hover:border-primary/50 transition-all">
+                    Triggered By: <span class="text-primary">All</span>
+<span class="material-symbols-outlined text-sm">expand_more</span>
+</button>
+<button class="flex items-center gap-2 px-3 py-2 bg-slate-50 dark:bg-[#161d2b] border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium hover:border-primary/50 transition-all">
+<span class="material-symbols-outlined text-sm">calendar_today</span>
+                    Last 24 Hours
+                    <span class="material-symbols-outlined text-sm">expand_more</span>
+</button>
+<button class="p-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors">
+<span class="material-symbols-outlined text-sm">filter_alt</span>
+</button>
+</div>
+</div>
+<!-- Log Table Section -->
+<div class="flex-1 overflow-auto p-4">
+<div class="bg-white dark:bg-[#0b0f1a] rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+<table class="w-full text-left border-collapse table-fixed">
+<thead class="bg-slate-50 dark:bg-[#121826] border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10">
+<tr>
+<th class="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 w-44">Timestamp (UTC)</th>
+<th class="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 w-36">Event Type</th>
+<th class="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 w-40">Actor</th>
+<th class="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 w-32">Order ID</th>
+<th class="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 w-32">State Change</th>
+<th class="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-500">Metadata</th>
+<th class="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 w-20"></th>
+</tr>
+</thead>
+<tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+<!-- Log Row 1 (Error) -->
+<tr class="hover:bg-slate-50 dark:hover:bg-[#121826]/50 transition-colors group">
+<td class="px-4 py-3 mono-text text-xs text-slate-600 dark:text-slate-400">2023-11-24 14:02:11.842</td>
+<td class="px-4 py-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-rose-500/10 text-rose-500 border border-rose-500/20">
+                                    PAYMENT_FAILED
+                                </span>
+</td>
+<td class="px-4 py-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-sm text-slate-400">account_balance</span>
+<span class="text-xs font-semibold">Stripe_WebHook</span>
+</div>
+</td>
+<td class="px-4 py-3 mono-text text-[11px] font-medium">#ORD-88219</td>
+<td class="px-4 py-3">
+<div class="flex items-center gap-1.5 text-[10px] font-medium">
+<span class="text-slate-400">PENDING</span>
+<span class="material-symbols-outlined text-xs text-slate-400">arrow_forward</span>
+<span class="text-rose-400">FAILED</span>
+</div>
+</td>
+<td class="px-4 py-3">
+<p class="text-[11px] mono-text text-slate-500 dark:text-slate-500 truncate">{"reason": "insufficient_funds", "attempt": 3, "stripe_id": "ch_3O4..."}</p>
+</td>
+<td class="px-4 py-3 text-right">
+<button class="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded transition-colors opacity-0 group-hover:opacity-100">
+<span class="material-symbols-outlined text-sm">visibility</span>
+</button>
+</td>
+</tr>
+<!-- Log Row 2 (Success) -->
+<tr class="hover:bg-slate-50 dark:hover:bg-[#121826]/50 transition-colors group">
+<td class="px-4 py-3 mono-text text-xs text-slate-600 dark:text-slate-400">2023-11-24 13:58:45.102</td>
+<td class="px-4 py-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                                    PAYMENT_CAPTURED
+                                </span>
+</td>
+<td class="px-4 py-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-sm text-slate-400">person</span>
+<span class="text-xs font-semibold">j.doe@client.com</span>
+</div>
+</td>
+<td class="px-4 py-3 mono-text text-[11px] font-medium">#ORD-88220</td>
+<td class="px-4 py-3">
+<div class="flex items-center gap-1.5 text-[10px] font-medium">
+<span class="text-slate-400">INIT</span>
+<span class="material-symbols-outlined text-xs text-slate-400">arrow_forward</span>
+<span class="text-emerald-400">CAPTURED</span>
+</div>
+</td>
+<td class="px-4 py-3">
+<p class="text-[11px] mono-text text-slate-500 dark:text-slate-500 truncate">{"amount": 49900, "currency": "usd", "provider": "stripe"}</p>
+</td>
+<td class="px-4 py-3 text-right">
+<button class="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded transition-colors opacity-0 group-hover:opacity-100">
+<span class="material-symbols-outlined text-sm">visibility</span>
+</button>
+</td>
+</tr>
+<!-- Log Row 3 (Transition) -->
+<tr class="hover:bg-slate-50 dark:hover:bg-[#121826]/50 transition-colors group">
+<td class="px-4 py-3 mono-text text-xs text-slate-600 dark:text-slate-400">2023-11-24 13:55:22.001</td>
+<td class="px-4 py-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
+                                    LAB_PROVISIONED
+                                </span>
+</td>
+<td class="px-4 py-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-sm text-slate-400">smart_toy</span>
+<span class="text-xs font-semibold">AWX_Engine</span>
+</div>
+</td>
+<td class="px-4 py-3 mono-text text-[11px] font-medium">#ORD-88220</td>
+<td class="px-4 py-3">
+<div class="flex items-center gap-1.5 text-[10px] font-medium">
+<span class="text-slate-400">QUEUED</span>
+<span class="material-symbols-outlined text-xs text-slate-400">arrow_forward</span>
+<span class="text-indigo-400">ACTIVE</span>
+</div>
+</td>
+<td class="px-4 py-3">
+<p class="text-[11px] mono-text text-slate-500 dark:text-slate-500 truncate">{"job_id": 19202, "cluster": "us-east-1", "nodes": 4}</p>
+</td>
+<td class="px-4 py-3 text-right">
+<button class="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded transition-colors opacity-0 group-hover:opacity-100">
+<span class="material-symbols-outlined text-sm">visibility</span>
+</button>
+</td>
+</tr>
+<!-- Repeated Rows for Density -->
+<tr class="hover:bg-slate-50 dark:hover:bg-[#121826]/50 transition-colors group">
+<td class="px-4 py-3 mono-text text-xs text-slate-600 dark:text-slate-400">2023-11-24 13:50:11.233</td>
+<td class="px-4 py-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-500/10 text-slate-400 border border-slate-500/20">
+                                    ADMIN_VIEW_ORDER
+                                </span>
+</td>
+<td class="px-4 py-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-sm text-slate-400">shield_person</span>
+<span class="text-xs font-semibold">staff.admin</span>
+</div>
+</td>
+<td class="px-4 py-3 mono-text text-[11px] font-medium">#ORD-88220</td>
+<td class="px-4 py-3">
+<span class="text-[10px] text-slate-500 uppercase">No State Change</span>
+</td>
+<td class="px-4 py-3">
+<p class="text-[11px] mono-text text-slate-500 dark:text-slate-500 truncate">{"ip": "192.168.1.1", "browser": "Chrome/119.0.0"}</p>
+</td>
+<td class="px-4 py-3 text-right">
+<button class="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded transition-colors opacity-0 group-hover:opacity-100">
+<span class="material-symbols-outlined text-sm">visibility</span>
+</button>
+</td>
+</tr>
+<!-- Row 5 -->
+<tr class="hover:bg-slate-50 dark:hover:bg-[#121826]/50 transition-colors group">
+<td class="px-4 py-3 mono-text text-xs text-slate-600 dark:text-slate-400">2023-11-24 13:45:00.000</td>
+<td class="px-4 py-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
+                                    SYSTEM_MAINTENANCE
+                                </span>
+</td>
+<td class="px-4 py-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-sm text-slate-400">settings_suggest</span>
+<span class="text-xs font-semibold">Cron_Service</span>
+</div>
+</td>
+<td class="px-4 py-3 mono-text text-[11px] font-medium">--</td>
+<td class="px-4 py-3">
+<div class="flex items-center gap-1.5 text-[10px] font-medium">
+<span class="text-slate-400">STABLE</span>
+<span class="material-symbols-outlined text-xs text-slate-400">arrow_forward</span>
+<span class="text-indigo-400">CLEANUP</span>
+</div>
+</td>
+<td class="px-4 py-3">
+<p class="text-[11px] mono-text text-slate-500 dark:text-slate-500 truncate">{"target": "db_backups", "deleted_count": 45, "status": "success"}</p>
+</td>
+<td class="px-4 py-3 text-right">
+<button class="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded transition-colors opacity-0 group-hover:opacity-100">
+<span class="material-symbols-outlined text-sm">visibility</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<!-- Footer / Pagination -->
+<footer class="h-14 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b0f1a] flex items-center justify-between px-6 shrink-0">
+<div class="text-xs text-slate-500 dark:text-slate-400">
+                Showing <span class="font-bold">1 - 50</span> of <span class="font-bold">12,482</span> entries
+            </div>
+<div class="flex items-center gap-2">
+<button class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 disabled:opacity-30" disabled="">
+<span class="material-symbols-outlined text-lg">first_page</span>
+</button>
+<button class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 disabled:opacity-30" disabled="">
+<span class="material-symbols-outlined text-lg">chevron_left</span>
+</button>
+<div class="flex items-center gap-1 px-2">
+<button class="size-7 flex items-center justify-center bg-primary text-white text-xs font-bold rounded">1</button>
+<button class="size-7 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold rounded">2</button>
+<button class="size-7 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold rounded">3</button>
+<span class="px-1 text-slate-400">...</span>
+<button class="size-7 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold rounded">250</button>
+</div>
+<button class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+<span class="material-symbols-outlined text-lg">chevron_right</span>
+</button>
+<button class="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+<span class="material-symbols-outlined text-lg">last_page</span>
+</button>
+</div>
+<div class="flex items-center gap-2 text-xs">
+<span class="text-slate-500 dark:text-slate-400">Rows per page:</span>
+<select class="bg-transparent border-none focus:ring-0 text-xs font-bold py-0 pr-8 cursor-pointer">
+<option>50</option>
+<option>100</option>
+<option>250</option>
+</select>
+</div>
+</footer>
+</main>
+</body></html>

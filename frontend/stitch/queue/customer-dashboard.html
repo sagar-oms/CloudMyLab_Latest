@@ -1,0 +1,284 @@
+<html class="dark"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#135bec",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#0a0f18",
+                        "slate-950": "#020617",
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "0.5rem", "lg": "1rem", "xl": "1.5rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.4);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .glass-card {
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.6) 0%, rgba(15, 23, 42, 0.8) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100 antialiased selection:bg-primary/30">
+<div class="flex h-screen overflow-hidden bg-slate-950">
+<aside class="w-64 flex flex-col border-r border-slate-800/50 bg-slate-900/50 backdrop-blur-xl">
+<div class="p-6 flex items-center gap-3">
+<div class="size-10 rounded-xl bg-gradient-to-br from-primary to-blue-600 flex items-center justify-center text-white shadow-lg shadow-primary/20">
+<span class="material-symbols-outlined !text-2xl">cloud_sync</span>
+</div>
+<div>
+<h1 class="font-bold text-lg tracking-tight">CloudMyLab</h1>
+<p class="text-[10px] uppercase tracking-widest text-slate-500 font-semibold">Virtualization OS</p>
+</div>
+</div>
+<nav class="flex-1 px-4 py-6 space-y-2">
+<a class="flex items-center gap-3 px-4 py-3 rounded-xl bg-primary/10 text-primary border border-primary/20 transition-all" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-medium">Dashboard</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-400 hover:bg-slate-800/50 hover:text-slate-100 transition-all" href="#">
+<span class="material-symbols-outlined">storefront</span>
+<span class="font-medium">Marketplace</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-400 hover:bg-slate-800/50 hover:text-slate-100 transition-all" href="#">
+<span class="material-symbols-outlined">biotech</span>
+<span class="font-medium">My Labs</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-400 hover:bg-slate-800/50 hover:text-slate-100 transition-all" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-medium">Settings</span>
+</a>
+</nav>
+<div class="p-4 mx-4 mb-8 glass-panel rounded-2xl">
+<p class="text-xs text-slate-400 mb-2 font-medium">Monthly Quota</p>
+<div class="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full w-[45%]"></div>
+</div>
+<p class="text-[10px] text-slate-500 mt-2">450 of 1000 Credits used</p>
+</div>
+</aside>
+<main class="flex-1 flex flex-col overflow-y-auto">
+<header class="h-20 border-b border-slate-800/50 flex items-center justify-between px-8 bg-slate-950/50 backdrop-blur-md sticky top-0 z-10">
+<div class="flex items-center gap-6">
+<h2 class="text-xl font-semibold">Dashboard Overview</h2>
+<div class="relative w-72">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 !text-xl">search</span>
+<input class="w-full bg-slate-900/50 border-slate-800 rounded-xl pl-10 pr-4 py-2 text-sm focus:ring-primary focus:border-primary transition-all" placeholder="Search labs or resources..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<div class="px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-[10px] font-bold tracking-widest uppercase">
+                        Customer
+                    </div>
+<button class="relative p-2 rounded-xl text-slate-400 hover:bg-slate-800 transition-all">
+<span class="material-symbols-outlined">notifications</span>
+<span class="absolute top-2 right-2 size-2 bg-red-500 rounded-full border-2 border-slate-950"></span>
+</button>
+<div class="h-10 w-px bg-slate-800 mx-2"></div>
+<button class="flex items-center gap-3 p-1 pr-3 rounded-full hover:bg-slate-800/50 transition-all">
+<div class="size-8 rounded-full bg-slate-700 overflow-hidden border border-slate-600">
+<img class="w-full h-full object-cover" data-alt="User profile avatar portrait" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB3jfrj_AQ0G0oXA9BHD-GcfueICvUMO7u8zKnS-92Z3hSxAtUyAo7Org57Q2gGORivDJjY_2kcxiSQ-XdkTDHcH6qsLmjPQ-eOb5kV9n1ZSIkoj1KpV85y_XbtEoMno0B7m2rUsbOZG8ewmYGstQweOdnWtSuW-aAUHaGEU3JtodlJtoeGoebb1zXtXS5Wc6eb7Rya45NI3hXgksZoTSKH7tqOOdIDCRKg91wk3Xv4v7OSUDW3a9eCtoWbEEoTFYuQpvM4l1y86JGE"/>
+</div>
+<span class="text-sm font-medium">Alex Rivera</span>
+<span class="material-symbols-outlined text-slate-500 !text-lg">expand_more</span>
+</button>
+</div>
+</header>
+<div class="flex flex-1 p-8 gap-8">
+<div class="flex-1 space-y-8">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+<div class="glass-card p-6 rounded-2xl relative overflow-hidden group">
+<div class="absolute -right-4 -top-4 size-24 bg-primary/10 rounded-full blur-2xl group-hover:bg-primary/20 transition-all"></div>
+<div class="flex items-start justify-between">
+<span class="text-slate-400 text-sm font-medium">Active Lab Sessions</span>
+<div class="flex h-2 w-2 relative">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+</div>
+</div>
+<p class="text-3xl font-bold mt-2">3 Labs</p>
+<p class="text-xs text-emerald-500 mt-2 font-medium flex items-center gap-1">
+<span class="material-symbols-outlined !text-sm">trending_up</span> +12% from last week
+                            </p>
+</div>
+<div class="glass-card p-6 rounded-2xl">
+<span class="text-slate-400 text-sm font-medium">Upcoming Reservations</span>
+<p class="text-3xl font-bold mt-2">12/24/23</p>
+<p class="text-xs text-slate-500 mt-2 font-medium">Next: CCIE Data Center</p>
+</div>
+<div class="glass-card p-6 rounded-2xl">
+<span class="text-slate-400 text-sm font-medium">Credit Balance</span>
+<p class="text-3xl font-bold mt-2">550 CR</p>
+<p class="text-xs text-red-500 mt-2 font-medium flex items-center gap-1">
+<span class="material-symbols-outlined !text-sm">trending_down</span> -5% usage spike
+                            </p>
+</div>
+</div>
+<div>
+<div class="flex items-center justify-between mb-6">
+<h3 class="text-lg font-bold">Your Active Labs</h3>
+<button class="text-sm text-primary font-medium hover:underline">View All</button>
+</div>
+<div class="space-y-4">
+<div class="glass-card rounded-2xl overflow-hidden flex flex-col md:flex-row border-l-4 border-l-primary">
+<div class="w-full md:w-64 bg-slate-900 bg-center bg-cover p-4" data-alt="Cisco network topology diagram visualization" style="background-image: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.4)), url('https://lh3.googleusercontent.com/aida-public/AB6AXuC7p1fe10mu-tIUScwTD1jnVAhIbT9TBmnUMuLmscBucbXwBxd83stVeAJeg28WA6kPQz-czwJh_c9BbGVLbd0UCdFKO5OQIGclMAneu_Y0xDQZ4REkgALaYCLmWDCKpCdjOmriDpZy08ymPkIz4TZgW0X7BGrokC5YVHLINMTFoz8V6VAE5qNg9Ibo7tLxZ6et58lOedeqzstoV9tBr7Fx_A0YIlRscVijFCA1dROhbON3Wj5LALy0weNHlZ1i1qDp-lpvWYohAcM0')">
+<div class="h-full flex flex-col justify-between">
+<div class="bg-primary px-3 py-1 rounded-lg text-[10px] font-bold text-white w-fit uppercase tracking-wider">Active</div>
+<div class="flex items-center gap-2 text-white/80 text-xs">
+<span class="material-symbols-outlined !text-sm">schedule</span>
+                                            02:45:12 remaining
+                                        </div>
+</div>
+</div>
+<div class="flex-1 p-6 flex flex-col justify-between">
+<div class="flex justify-between items-start">
+<div>
+<h4 class="text-lg font-bold">Cisco CCIE Enterprise Lab</h4>
+<p class="text-sm text-slate-400">Node Cluster: US-WEST-02</p>
+</div>
+<div class="text-right">
+<p class="text-xs text-slate-500 font-mono">SSH: lab-user@10.45.***.***</p>
+<button class="text-[10px] text-primary hover:underline font-bold mt-1 uppercase tracking-tighter">Copy URI</button>
+</div>
+</div>
+<div class="mt-6 flex items-center justify-between gap-6">
+<div class="flex-1">
+<div class="flex justify-between text-[10px] uppercase font-bold text-slate-500 mb-1.5 tracking-wider">
+<span>Session Health</span>
+<span>98%</span>
+</div>
+<div class="h-1.5 w-full bg-slate-800 rounded-full">
+<div class="h-full bg-emerald-500 rounded-full w-[98%]"></div>
+</div>
+</div>
+<div class="flex gap-2">
+<button class="bg-slate-800 hover:bg-slate-700 p-2 rounded-xl transition-all">
+<span class="material-symbols-outlined !text-lg">terminal</span>
+</button>
+<button class="bg-primary hover:bg-blue-600 px-6 py-2 rounded-xl font-bold text-sm transition-all shadow-lg shadow-primary/20">
+                                                Connect
+                                            </button>
+</div>
+</div>
+</div>
+</div>
+<div class="glass-card rounded-2xl overflow-hidden flex flex-col md:flex-row border-l-4 border-l-yellow-500">
+<div class="w-full md:w-64 bg-slate-900 bg-center bg-cover p-4" data-alt="Provisioning process status visualization" style="background-image: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.6)), url('https://lh3.googleusercontent.com/aida-public/AB6AXuD69KHkMkXQdhoCj2u9d7HbgKdzwBo9liUTMgf4bNN9-cxDWoO7SnhZSORzmqyR4-qbICp8RT6QZH46pxITymv0vA_7Hfn5vAJmVYJ9xTjgtkB1K4WXlNcAUs9oJwWabbBTgDdVgKGUTHOTOiI-gAjbVfGOLmO7R_O6z4KTWKM7yoy3bmt9FhVvMYcx7XnLtQ-h-fF8hfnI6uoSWvwLL2a7VerBOC1omR-qe1VZKO44p9thJSmcFmvTzFmY3SxZNskFqPT-MDIg88vB')">
+<div class="h-full flex flex-col justify-between">
+<div class="bg-yellow-500 px-3 py-1 rounded-lg text-[10px] font-bold text-black w-fit uppercase tracking-wider">Provisioning</div>
+<div class="flex items-center gap-2 text-white/80 text-xs">
+<span class="material-symbols-outlined !text-sm animate-spin">sync</span>
+                                            Estimated: 4m remaining
+                                        </div>
+</div>
+</div>
+<div class="flex-1 p-6 flex flex-col justify-between opacity-80">
+<div class="flex justify-between items-start">
+<div>
+<h4 class="text-lg font-bold text-slate-300">Palo Alto PCNSE Security Lab</h4>
+<p class="text-sm text-slate-500">Node Cluster: EU-CENTRAL-01</p>
+</div>
+</div>
+<div class="mt-6 flex-1">
+<div class="flex justify-between text-[10px] uppercase font-bold text-slate-500 mb-1.5 tracking-wider">
+<span>Building virtual environment...</span>
+<span>65%</span>
+</div>
+<div class="h-1.5 w-full bg-slate-800 rounded-full">
+<div class="h-full bg-yellow-500 rounded-full w-[65%]"></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<aside class="w-80 space-y-8">
+<div class="glass-panel p-6 rounded-2xl">
+<h3 class="text-sm font-bold uppercase tracking-widest text-slate-500 mb-6">Quick Actions</h3>
+<div class="space-y-3">
+<button class="w-full flex items-center justify-between p-4 rounded-xl bg-slate-800/50 border border-slate-700/50 hover:bg-slate-700 hover:border-slate-600 transition-all group">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-primary">add_circle</span>
+<span class="text-sm font-semibold">Book New Lab</span>
+</div>
+<span class="material-symbols-outlined text-slate-600 group-hover:text-slate-100 !text-lg">arrow_forward</span>
+</button>
+<button class="w-full flex items-center justify-between p-4 rounded-xl bg-slate-800/50 border border-slate-700/50 hover:bg-slate-700 hover:border-slate-600 transition-all group">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-emerald-500">history_toggle_off</span>
+<span class="text-sm font-semibold">Extend Current</span>
+</div>
+<span class="material-symbols-outlined text-slate-600 group-hover:text-slate-100 !text-lg">arrow_forward</span>
+</button>
+<button class="w-full flex items-center justify-between p-4 rounded-xl bg-slate-800/50 border border-slate-700/50 hover:bg-slate-700 hover:border-slate-600 transition-all group">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-orange-500">list_alt</span>
+<span class="text-sm font-semibold">View Audit Log</span>
+</div>
+<span class="material-symbols-outlined text-slate-600 group-hover:text-slate-100 !text-lg">arrow_forward</span>
+</button>
+</div>
+</div>
+<div class="glass-panel p-6 rounded-2xl relative overflow-hidden">
+<div class="relative z-10">
+<h3 class="text-sm font-bold uppercase tracking-widest text-slate-500 mb-4">Support</h3>
+<div class="flex items-center gap-4 mb-4">
+<div class="size-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined">headset_mic</span>
+</div>
+<div>
+<p class="text-sm font-bold">Dedicated Concierge</p>
+<p class="text-xs text-slate-400">Response time: &lt; 5 mins</p>
+</div>
+</div>
+<button class="w-full py-2.5 rounded-xl border border-primary text-primary text-xs font-bold hover:bg-primary hover:text-white transition-all">
+                                Open Priority Ticket
+                            </button>
+</div>
+<div class="absolute -right-10 -bottom-10 size-32 bg-primary/5 rounded-full blur-3xl"></div>
+</div>
+<div class="px-2">
+<div class="flex items-center justify-between mb-4">
+<h3 class="text-xs font-bold uppercase tracking-widest text-slate-500">Recent Activity</h3>
+<span class="text-[10px] text-slate-600">Auto-refreshing</span>
+</div>
+<div class="space-y-4">
+<div class="flex gap-3">
+<div class="mt-1 size-1.5 rounded-full bg-primary ring-4 ring-primary/10"></div>
+<div class="flex-1">
+<p class="text-xs font-medium">Cisco CCIE Session Started</p>
+<p class="text-[10px] text-slate-500">2 hours ago</p>
+</div>
+</div>
+<div class="flex gap-3">
+<div class="mt-1 size-1.5 rounded-full bg-slate-700"></div>
+<div class="flex-1">
+<p class="text-xs font-medium text-slate-400">Payment Invoice #8829 Generated</p>
+<p class="text-[10px] text-slate-500">Yesterday at 4:32 PM</p>
+</div>
+</div>
+</div>
+</div>
+</aside>
+</div>
+</main>
+</div>
+</body></html>
