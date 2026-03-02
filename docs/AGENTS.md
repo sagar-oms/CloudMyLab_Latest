@@ -57,7 +57,7 @@ Step 4. Update PROGRESS.md:
           - Add new known issues to the Known Issues section
           - Add plan deviations to the Deviations section
           - Update the Quick Status Snapshot table at the top
-Step 5. Add a new entry at the TOP of SESSION_LOG.md using the template in that file
+Step 5. Create a new SESSION_LOG.md file for each session and add detailed sessions logs in it. Exact commands that should be run for validation and add validation command terminal outputs along with proofs.
 Step 6. If you made a significant architectural decision, write an ADR in docs/decisions/
           using the template at docs/decisions/ADR-000-template.md
 Step 7. Commit: git add -A && git commit -m "[<app>] <what was done>"

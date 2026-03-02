@@ -54,4 +54,114 @@ docker compose exec backend pytest apps/accounts/ -v
 
 ## Session Log (newest first)
 
-_No sessions yet. First entry goes here._
+---
+
+## Session 1 — 2026-03-02 — Agent: Codex
+
+### What I was asked to do
+Implement Phase 1 (Week 1: Dev environment and skeleton).
+
+### What I implemented
+- Backend Django scaffold (`manage.py`, `config/`, split settings, Celery wiring) — created runnable project baseline.
+- App skeletons (`accounts`, `products`, `orders`, `billing`, `qa`, `awx`, `notifications`, `audit`, `core`) — created app packages, migrations packages, and placeholder service/view/model files.
+- Week 1 APIs — implemented `GET /api/v1/health` and `GET /api/v1/integrations/status`.
+- Seed command skeleton — implemented `python manage.py seed_dev` stub under products management commands.
+- Frontend skeleton — added minimal Next.js app and `frontend/Dockerfile` so compose frontend service runs on port 3000.
+- CI workflow — added `.github/workflows/ci.yml` to run `ruff` and `pytest` for backend on PR/push.
+- Pre-commit hooks — added `.pre-commit-config.yaml` with `ruff` and frontend lint hooks; added frontend ESLint config.
+- Dependency unblocker — changed `django-encrypted-fields` pin from `0.2.*` to `1.1.*` because `0.2.*` cannot be installed from PyPI.
+
+### Tests written
+- `backend/apps/core/tests/test_views.py`: 2 tests covering health endpoint success response and integrations-status response structure. Status: pass.
+
+### Commands to verify my work
+```bash
+docker compose up -d --build
+curl -sS http://localhost:8000/api/v1/health
+curl -sS http://localhost:8000/api/v1/integrations/status
+curl -sS -I http://localhost:3000
+docker compose exec -T backend pytest
+docker compose exec -T backend ruff check .
+docker compose exec -T frontend npm run lint
+docker compose exec -T backend python manage.py seed_dev
+docker compose ps
+```
+
+### What I left incomplete
+- Week 2+ feature implementation is not started (auth, domain models, business workflows).
+- Frontend test suite is not set up yet (only lint check is configured).
+
+### What the next session should do first
+Start Week 2 authentication: implement custom `User` model + `EmailVerificationToken`, then auth endpoints and tests (`register`, `verify-email`, `login`, `staff-login`, `refresh`, `logout`).
+
+### Decisions I made (also add to docs/decisions/ if significant)
+- Kept Week 1 implementation intentionally minimal and scaffold-focused to preserve velocity and avoid premature domain modeling.
+- Added `apps.core` for platform/system endpoints (`health`, `integrations/status`) to avoid mixing infra endpoints into domain apps.
+- Updated dependency pin to a published version (`django-encrypted-fields==1.1.*`) to make builds executable.
+
+### Files I created or modified
+- `backend/manage.py` — created
+- `backend/config/__init__.py` — created
+- `backend/config/asgi.py` — created
+- `backend/config/wsgi.py` — created
+- `backend/config/celery.py` — created
+- `backend/config/urls.py` — created
+- `backend/config/settings/__init__.py` — created
+- `backend/config/settings/base.py` — created
+- `backend/config/settings/development.py` — created
+- `backend/config/settings/production.py` — created
+- `backend/apps/__init__.py` — created
+- `backend/apps/core/apps.py` — created
+- `backend/apps/core/models.py` — created
+- `backend/apps/core/views.py` — created
+- `backend/apps/core/tests/test_views.py` — created
+- `backend/apps/core/migrations/__init__.py` — created
+- `backend/apps/accounts/apps.py` — created
+- `backend/apps/accounts/models.py` — created
+- `backend/apps/accounts/views.py` — created
+- `backend/apps/accounts/services.py` — created
+- `backend/apps/products/apps.py` — created
+- `backend/apps/products/models.py` — created
+- `backend/apps/products/views.py` — created
+- `backend/apps/products/services.py` — created
+- `backend/apps/products/management/commands/seed_dev.py` — created
+- `backend/apps/orders/apps.py` — created
+- `backend/apps/orders/models.py` — created
+- `backend/apps/orders/views.py` — created
+- `backend/apps/orders/services.py` — created
+- `backend/apps/billing/apps.py` — created
+- `backend/apps/billing/models.py` — created
+- `backend/apps/billing/views.py` — created
+- `backend/apps/billing/services.py` — created
+- `backend/apps/qa/apps.py` — created
+- `backend/apps/qa/models.py` — created
+- `backend/apps/qa/views.py` — created
+- `backend/apps/qa/services.py` — created
+- `backend/apps/awx/apps.py` — created
+- `backend/apps/awx/models.py` — created
+- `backend/apps/awx/views.py` — created
+- `backend/apps/awx/services.py` — created
+- `backend/apps/notifications/apps.py` — created
+- `backend/apps/notifications/models.py` — created
+- `backend/apps/notifications/views.py` — created
+- `backend/apps/notifications/services.py` — created
+- `backend/apps/audit/apps.py` — created
+- `backend/apps/audit/models.py` — created
+- `backend/apps/audit/views.py` — created
+- `backend/apps/audit/services.py` — created
+- `backend/requirements/base.txt` — modified
+- `frontend/Dockerfile` — created
+- `frontend/.eslintrc.json` — created
+- `frontend/package.json` — created
+- `frontend/tsconfig.json` — created
+- `frontend/next-env.d.ts` — created
+- `frontend/next.config.js` — created
+- `frontend/app/layout.tsx` — created
+- `frontend/app/page.tsx` — created
+- `.pre-commit-config.yaml` — created
+- `.github/workflows/ci.yml` — created
+- `docs/PROGRESS.md` — modified
+- `docs/SESSION_LOG.md` — modified
+
+### Anything broken or surprising
+- `docker compose` prints a warning that the `version` key in compose files is obsolete; services still run correctly.

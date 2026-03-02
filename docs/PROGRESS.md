@@ -1,8 +1,8 @@
 # CloudMyLab — Implementation Progress
 
-**Last updated by:** [agent name + session date]
+**Last updated by:** Codex — 2026-03-02
 **Current sprint:** Week 1
-**Overall status:** Not started
+**Overall status:** Week 1 complete
 
 > This file is the source of truth for implementation state.
 > Every AI agent session MUST read this at the start and update it at the end.
@@ -24,7 +24,7 @@
 
 | Week | Focus | Status | Last Touched |
 |------|-------|--------|--------------|
-| 1 | Dev environment + skeleton | ❌ | — |
+| 1 | Dev environment + skeleton | ✅ | 2026-03-02 |
 | 2 | Authentication | ❌ | — |
 | 3 | Products + scheduling | ❌ | — |
 | 4 | Orders + Stripe checkout | ❌ | — |
@@ -44,15 +44,18 @@
 **Goal:** `docker compose up` runs all services. Health check returns 200.
 
 ### Tasks
-- [ ] Docker Compose — all services running
-- [ ] Django project structure (all apps created, settings split)
-- [ ] `GET /api/v1/health` endpoint
-- [ ] `GET /api/v1/integrations/status` endpoint
-- [ ] GitHub Actions CI (ruff + pytest on PR)
-- [ ] `seed_dev` management command skeleton
+- [x] Docker Compose — all services running
+- [x] Django project structure (all apps created, settings split)
+- [x] `GET /api/v1/health` endpoint
+- [x] `GET /api/v1/integrations/status` endpoint
+- [x] GitHub Actions CI (ruff + pytest on PR)
+- [x] `seed_dev` management command skeleton
 
 ### Notes
-_No notes yet._
+- Verified with `docker compose up -d --build`, health endpoint returns 200 operational, frontend returns 200.
+- Added baseline backend test coverage for system endpoints in `apps/core/tests/test_views.py` (2 tests passing).
+- Updated `backend/requirements/base.txt` pin `django-encrypted-fields` from `0.2.*` to `1.1.*` because `0.2.*` is unavailable on PyPI and blocked builds.
+- Added pre-commit hooks via `.pre-commit-config.yaml` (`ruff` + frontend `npm run lint`) and verified frontend lint passes in container.
 
 ---
 
