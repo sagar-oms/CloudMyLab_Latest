@@ -1,0 +1,76 @@
+---
+# ============================================================
+# Role: openstack — tasks/destroy.yml
+# ============================================================
+# Tears down: VM → router → subnet → network (in safe order)
+# vm_id, network_id, router_id passed as extra_vars from Django
+# ============================================================
+
+- name: "[OpenStack] Build auth dict"
+  ansible.builtin.set_fact:
+    os_auth:
+      auth:
+        auth_url: "{{ config.OPENSTACK_AUTH_URL }}"
+        application_credential_id: "{{ config.OPENSTACK_APP_CRED_ID }}"
+        application_credential_secret: "{{ config.OPENSTACK_APP_CRED_SECRET }}"
+      auth_type: "v3applicationcredential"
+      region_name: "{{ config.OPENSTACK_REGION_NAME }}"
+      validate_certs: false
+
+- name: "[OpenStack] Destroy resources"
+  block:
+    - name: OpenStack — delete VM
+      openstack.cloud.server:
+        auth: "{{ os_auth.auth }}"
+        auth_type: "{{ os_auth.auth_type }}"
+        region_name: "{{ os_auth.region_name }}"
+        validate_certs: "{{ os_auth.validate_certs }}"
+        name: "{{ vm_id }}"
+        state: absent
+        wait: true
+        timeout: 300
+      when: vm_id is defined and vm_id | length > 0
+
+    - name: OpenStack — remove router interfaces and delete router
+      openstack.cloud.router:
+        auth: "{{ os_auth.auth }}"
+        auth_type: "{{ os_auth.auth_type }}"
+        region_name: "{{ os_auth.region_name }}"
+        validate_certs: "{{ os_auth.validate_certs }}"
+        name: "{{ config.OPENSTACK_ROUTER_NAME }}"
+        state: absent
+      when: router_id is defined and router_id | length > 0
+      ignore_errors: true  # router may already be gone
+
+    - name: OpenStack — delete subnet
+      openstack.cloud.subnet:
+        auth: "{{ os_auth.auth }}"
+        auth_type: "{{ os_auth.auth_type }}"
+        region_name: "{{ os_auth.region_name }}"
+        validate_certs: "{{ os_auth.validate_certs }}"
+        name: "{{ config.OPENSTACK_SUBNET_NAME }}"
+        state: absent
+      ignore_errors: true
+
+    - name: OpenStack — delete network
+      openstack.cloud.network:
+        auth: "{{ os_auth.auth }}"
+        auth_type: "{{ os_auth.auth_type }}"
+        region_name: "{{ os_auth.region_name }}"
+        validate_certs: "{{ os_auth.validate_certs }}"
+        name: "{{ config.OPENSTACK_NETWORK_NAME }}"
+        state: absent
+      when: network_id is defined and network_id | length > 0
+      ignore_errors: true
+
+    - name: OpenStack — record destroy success
+      ansible.builtin.set_fact:
+        steps: "{{ steps | combine({'openstack': {'status': 'success', 'message': 'OpenStack resources destroyed for ' ~ username}}) }}"
+
+  rescue:
+    - name: OpenStack — record destroy failure
+      ansible.builtin.set_fact:
+        provisioning_failed: true
+        failure_step: "openstack"
+        failure_message: "OpenStack destroy failed for {{ username }} (vm_id={{ vm_id | default('unknown') }})"
+        steps: "{{ steps | combine({'openstack': {'status': 'failed', 'message': failure_message}}) }}"

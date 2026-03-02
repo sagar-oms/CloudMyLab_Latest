@@ -1,0 +1,17 @@
+-r base.txt
+
+# ── Testing ───────────────────────────────────────────────────
+pytest==8.*
+pytest-django==4.*
+pytest-cov==5.*
+factory-boy==3.*
+responses==0.25.*          # mock HTTP calls (AWX + Stripe)
+freezegun==1.*             # freeze time in tests
+
+# ── Dev Tools ─────────────────────────────────────────────────
+django-extensions==3.*     # shell_plus, graph_models
+Werkzeug==3.*              # runserver_plus with debugger
+ipython==8.*               # better shell
+
+# ── Linting ───────────────────────────────────────────────────
+ruff==0.4.*

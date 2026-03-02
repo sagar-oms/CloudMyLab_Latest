@@ -1,0 +1,209 @@
+---
+# ============================================================
+# Role: eveng — tasks/main.yml  (provision path)
+# ============================================================
+# Handles:
+#   1. Authenticate to EVE-NG API (cookie reuse)
+#   2. Create EVE-NG user account for the customer
+#   3. Upload pre-built lab topology (.unl) to customer account
+#   4. Allocate PNets in the topology
+#   5. Start all nodes
+# ============================================================
+
+- name: "[EVE-NG] Authenticate"
+  block:
+    - name: EVE-NG — login and capture session cookie
+      ansible.builtin.uri:
+        url: "http://{{ config.EVENG_HOST }}/api/auth/login"
+        method: POST
+        body_format: json
+        body:
+          username: "{{ config.EVENG_USERNAME }}"
+          password: "{{ config.EVENG_PASSWORD }}"
+          html5: "0"
+        return_content: true
+        validate_certs: false
+        status_code: 200
+      register: eveng_login
+      no_log: true  # don't log credentials
+
+    - name: EVE-NG — store session cookie
+      ansible.builtin.set_fact:
+        eveng_cookie: "{{ eveng_login.cookies_string }}"
+
+  rescue:
+    - name: EVE-NG — record auth failure
+      ansible.builtin.set_fact:
+        provisioning_failed: true
+        failure_step: "eveng_auth"
+        failure_message: "Failed to authenticate to EVE-NG at {{ config.EVENG_HOST }}"
+        steps: "{{ steps | combine({'eveng_user': {'status': 'failed', 'message': failure_message}}) }}"
+
+# Skip remaining EVE-NG tasks if auth failed
+- name: "[EVE-NG] Create user account"
+  block:
+    - name: EVE-NG — create customer user
+      ansible.builtin.uri:
+        url: "http://{{ config.EVENG_HOST }}/api/users/{{ username }}"
+        method: POST
+        headers:
+          Cookie: "{{ eveng_cookie }}"
+          Content-Type: "application/json"
+        body_format: json
+        body:
+          username: "{{ username }}"
+          password: "{{ new_password }}"
+          role: "user"
+          name: "{{ username }}"
+          email: "{{ email }}"
+          expiration: "-1"
+          pod: 0
+          pexpiration: "-1"
+        return_content: true
+        validate_certs: false
+        status_code: [200, 201, 400]  # 400 = already exists (idempotent)
+      register: eveng_create_user
+
+    - name: EVE-NG — record user creation success
+      ansible.builtin.set_fact:
+        steps: >-
+          {{ steps | combine({
+            'eveng_user': {
+              'status': 'success',
+              'message': 'User ' ~ username ~ ' created (or already exists) on EVE-NG'
+            }
+          }) }}
+
+  rescue:
+    - name: EVE-NG — record user creation failure
+      ansible.builtin.set_fact:
+        provisioning_failed: true
+        failure_step: "eveng_user"
+        failure_message: "Failed to create EVE-NG user {{ username }}"
+        steps: "{{ steps | combine({'eveng_user': {'status': 'failed', 'message': failure_message}}) }}"
+  when: not provisioning_failed
+
+- name: "[EVE-NG] Upload lab topology"
+  block:
+    - name: EVE-NG — resolve lab file path from lab_name
+      ansible.builtin.set_fact:
+        lab_zip_path: "files/{{ lab_name }}.zip"
+        lab_unl_name: "{{ lab_name }}.unl"
+        eveng_lab_path: "/api/users/{{ username }}/labs"
+
+    - name: EVE-NG — check lab zip exists locally
+      ansible.builtin.stat:
+        path: "{{ lab_zip_path }}"
+      register: lab_zip_stat
+
+    - name: EVE-NG — fail if lab file not found
+      ansible.builtin.fail:
+        msg: "Lab zip not found at {{ lab_zip_path }}. Check lab_name='{{ lab_name }}' matches a file in roles/eveng/files/"
+      when: not lab_zip_stat.stat.exists
+
+    - name: EVE-NG — unzip topology to temp location
+      ansible.builtin.unarchive:
+        src: "{{ lab_zip_path }}"
+        dest: "/tmp/cloudmylab_labs/{{ order_item_id }}/"
+        creates: "/tmp/cloudmylab_labs/{{ order_item_id }}/{{ lab_unl_name }}"
+
+    - name: EVE-NG — count required PNets in topology
+      manage_pnets:
+        state: count_needed
+        unl_path: "/tmp/cloudmylab_labs/{{ order_item_id }}/{{ lab_unl_name }}"
+      register: pnet_count
+
+    - name: EVE-NG — allocate PNets via API
+      ansible.builtin.uri:
+        url: "http://{{ config.EVENG_HOST }}/api/pnets/allocate"
+        method: POST
+        headers:
+          Cookie: "{{ eveng_cookie }}"
+          Content-Type: "application/json"
+        body_format: json
+        body:
+          count: "{{ pnet_count.needed }}"
+          username: "{{ username }}"
+        return_content: true
+        validate_certs: false
+        status_code: 200
+      register: pnet_alloc
+      when: pnet_count.needed > 0
+
+    - name: EVE-NG — patch PNets into topology file
+      manage_pnets:
+        state: apply_allocation
+        unl_path: "/tmp/cloudmylab_labs/{{ order_item_id }}/{{ lab_unl_name }}"
+        out_path: "/tmp/cloudmylab_labs/{{ order_item_id }}/{{ lab_unl_name }}_patched"
+        allocated_pnets: "{{ pnet_alloc.json.pnets | default([]) }}"
+      when: pnet_count.needed > 0
+
+    - name: EVE-NG — set final UNL path (patched or original)
+      ansible.builtin.set_fact:
+        final_unl_path: >-
+          {{ '/tmp/cloudmylab_labs/' ~ order_item_id ~ '/' ~ lab_unl_name ~ '_patched'
+             if pnet_count.needed > 0
+             else '/tmp/cloudmylab_labs/' ~ order_item_id ~ '/' ~ lab_unl_name }}
+
+    - name: EVE-NG — upload topology to customer account
+      ansible.builtin.uri:
+        url: "http://{{ config.EVENG_HOST }}{{ eveng_lab_path }}"
+        method: POST
+        headers:
+          Cookie: "{{ eveng_cookie }}"
+        body_format: form-multipart
+        body:
+          file:
+            content: "{{ lookup('file', final_unl_path) }}"
+            filename: "{{ lab_unl_name }}"
+            mime_type: application/octet-stream
+        return_content: true
+        validate_certs: false
+        status_code: [200, 201]
+      register: eveng_upload
+
+    - name: EVE-NG — extract uploaded lab UUID
+      ansible.builtin.set_fact:
+        eveng_lab_uuid: "{{ eveng_upload.json.data.id | default('') }}"
+
+    - name: EVE-NG — start all nodes
+      ansible.builtin.uri:
+        url: "http://{{ config.EVENG_HOST }}/api/labs/{{ eveng_lab_uuid }}/nodes/start"
+        method: GET
+        headers:
+          Cookie: "{{ eveng_cookie }}"
+        return_content: true
+        validate_certs: false
+        status_code: 200
+      register: eveng_start_nodes
+
+    - name: EVE-NG — build lab access URL
+      ansible.builtin.set_fact:
+        eveng_lab_url: "http://{{ config.EVENG_HOST }}/#/labs/{{ eveng_lab_uuid }}"
+
+    - name: EVE-NG — record lab upload success
+      ansible.builtin.set_fact:
+        steps: >-
+          {{ steps | combine({
+            'eveng_lab': {
+              'status': 'success',
+              'message': 'Lab ' ~ lab_name ~ ' uploaded and nodes started for user ' ~ username,
+              'lab_uuid': eveng_lab_uuid,
+              'lab_url': eveng_lab_url
+            }
+          }) }}
+
+  rescue:
+    - name: EVE-NG — record lab upload failure
+      ansible.builtin.set_fact:
+        provisioning_failed: true
+        failure_step: "eveng_lab"
+        failure_message: "Failed to upload or start lab {{ lab_name }} for user {{ username }}"
+        steps: "{{ steps | combine({'eveng_lab': {'status': 'failed', 'message': failure_message}}) }}"
+  when: not provisioning_failed
+
+- name: "[EVE-NG] Cleanup temp files"
+  ansible.builtin.file:
+    path: "/tmp/cloudmylab_labs/{{ order_item_id }}"
+    state: absent
+  ignore_errors: true

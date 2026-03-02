@@ -1,0 +1,113 @@
+---
+# ============================================================
+# Role: openstack — tasks/main.yml  (provision path)
+# ============================================================
+# Idempotent: checks for existing OVD resources before creating.
+# Creates: network, subnet, router, Windows jumphost VM
+# Populates: vm_id, vm_ip, shared_vm_ip, network_id, router_id
+# ============================================================
+
+- name: "[OpenStack] Build auth dict"
+  ansible.builtin.set_fact:
+    os_auth:
+      auth:
+        auth_url: "{{ config.OPENSTACK_AUTH_URL }}"
+        application_credential_id: "{{ config.OPENSTACK_APP_CRED_ID }}"
+        application_credential_secret: "{{ config.OPENSTACK_APP_CRED_SECRET }}"
+      auth_type: "v3applicationcredential"
+      region_name: "{{ config.OPENSTACK_REGION_NAME }}"
+      validate_certs: false
+
+- name: "[OpenStack] Create network"
+  block:
+    - name: OpenStack — create tenant network
+      openstack.cloud.network:
+        auth: "{{ os_auth.auth }}"
+        auth_type: "{{ os_auth.auth_type }}"
+        region_name: "{{ os_auth.region_name }}"
+        validate_certs: "{{ os_auth.validate_certs }}"
+        name: "{{ config.OPENSTACK_NETWORK_NAME }}"
+        state: present
+      register: os_network
+
+    - name: OpenStack — create subnet
+      openstack.cloud.subnet:
+        auth: "{{ os_auth.auth }}"
+        auth_type: "{{ os_auth.auth_type }}"
+        region_name: "{{ os_auth.region_name }}"
+        validate_certs: "{{ os_auth.validate_certs }}"
+        name: "{{ config.OPENSTACK_SUBNET_NAME }}"
+        network_name: "{{ config.OPENSTACK_NETWORK_NAME }}"
+        cidr: "{{ config.OPENSTACK_SUBNET_CIDR }}"
+        gateway_ip: "{{ config.OPENSTACK_GATEWAY_IP }}"
+        enable_dhcp: "{{ config.OPENSTACK_IS_DHCP_ENABLED }}"
+        allocation_pool_start: "{{ config.OPENSTACK_ALLOCATION_POOLS[0].start }}"
+        allocation_pool_end: "{{ config.OPENSTACK_ALLOCATION_POOLS[0].end }}"
+        dns_nameservers: "{{ config.OPENSTACK_DNS_NAMESERVERS }}"
+        state: present
+      register: os_subnet
+
+    - name: OpenStack — create router
+      openstack.cloud.router:
+        auth: "{{ os_auth.auth }}"
+        auth_type: "{{ os_auth.auth_type }}"
+        region_name: "{{ os_auth.region_name }}"
+        validate_certs: "{{ os_auth.validate_certs }}"
+        name: "{{ config.OPENSTACK_ROUTER_NAME }}"
+        network: "{{ config.OPENSTACK_EXTERNAL_NETWORK_NAME }}"
+        interfaces:
+          - "{{ config.OPENSTACK_SUBNET_NAME }}"
+        state: present
+      register: os_router
+
+    - name: OpenStack — provision Windows jumphost VM
+      openstack.cloud.server:
+        auth: "{{ os_auth.auth }}"
+        auth_type: "{{ os_auth.auth_type }}"
+        region_name: "{{ os_auth.region_name }}"
+        validate_certs: "{{ os_auth.validate_certs }}"
+        name: "{{ config.OPENSTACK_SERVER_NAME }}"
+        image: "{{ config.OPENSTACK_IMAGE_NAME }}"
+        flavor: "{{ config.OPENSTACK_FLAVOR_NAME }}"
+        network: "{{ config.OPENSTACK_FIND_NETWORK }}"
+        userdata: "{{ lookup('file', 'files/windows_cloud_init.ps1') }}"
+        auto_ip: false
+        wait: true
+        timeout: "{{ config.wait_for_server_timeout | default(600) }}"
+        state: present
+      register: os_server
+
+    - name: OpenStack — extract VM IPs
+      ansible.builtin.set_fact:
+        vm_ip: "{{ os_server.server.addresses[config.OPENSTACK_FIND_NETWORK][0].addr
+                   | default('') }}"
+        shared_vm_ip: "{{ os_server.server.addresses[config.OPENSTACK_FIND_NETWORK][1].addr
+                          | default(os_server.server.addresses[config.OPENSTACK_FIND_NETWORK][0].addr | default('')) }}"
+
+    - name: OpenStack — store resource IDs as facts
+      ansible.builtin.set_fact:
+        vm_id: "{{ os_server.server.id }}"
+        network_id: "{{ os_network.network.id }}"
+        router_id: "{{ os_router.router.id }}"
+
+    - name: OpenStack — record success
+      ansible.builtin.set_fact:
+        steps: >-
+          {{ steps | combine({
+            'openstack': {
+              'status': 'success',
+              'message': 'Jumphost VM ' ~ vm_id ~ ' provisioned at ' ~ vm_ip,
+              'vm_id': vm_id,
+              'vm_ip': vm_ip,
+              'network_id': network_id,
+              'router_id': router_id
+            }
+          }) }}
+
+  rescue:
+    - name: OpenStack — record provisioning failure
+      ansible.builtin.set_fact:
+        provisioning_failed: true
+        failure_step: "openstack"
+        failure_message: "OpenStack provisioning failed for user {{ username }}"
+        steps: "{{ steps | combine({'openstack': {'status': 'failed', 'message': failure_message}}) }}"

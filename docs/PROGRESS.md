@@ -1,0 +1,311 @@
+# CloudMyLab — Implementation Progress
+
+**Last updated by:** [agent name + session date]
+**Current sprint:** Week 1
+**Overall status:** Not started
+
+> This file is the source of truth for implementation state.
+> Every AI agent session MUST read this at the start and update it at the end.
+> Never leave a session without updating the relevant section below.
+
+---
+
+## How to Read This File
+
+- ✅ Done — implemented, tested, working
+- 🔄 In Progress — partially implemented this session
+- ⚠️ Blocked — needs decision or external input before continuing
+- ❌ Not Started — not yet touched
+- 🐛 Known Issue — implemented but has a known problem (see notes)
+
+---
+
+## Quick Status Snapshot
+
+| Week | Focus | Status | Last Touched |
+|------|-------|--------|--------------|
+| 1 | Dev environment + skeleton | ❌ | — |
+| 2 | Authentication | ❌ | — |
+| 3 | Products + scheduling | ❌ | — |
+| 4 | Orders + Stripe checkout | ❌ | — |
+| 5 | Celery scheduling + AWX provisioning | ❌ | — |
+| 6 | Support QA workflow | ❌ | — |
+| 7 | Lab lifecycle (destroy + extend) | ❌ | — |
+| 8 | Admin observability + retry | ❌ | — |
+| 9 | Customer frontend | ❌ | — |
+| 10 | Staff admin frontend | ❌ | — |
+| 11 | Security + production infra | ❌ | — |
+| 12 | Testing + launch | ❌ | — |
+
+---
+
+## Week 1 — Dev Environment & Skeleton
+
+**Goal:** `docker compose up` runs all services. Health check returns 200.
+
+### Tasks
+- [ ] Docker Compose — all services running
+- [ ] Django project structure (all apps created, settings split)
+- [ ] `GET /api/v1/health` endpoint
+- [ ] `GET /api/v1/integrations/status` endpoint
+- [ ] GitHub Actions CI (ruff + pytest on PR)
+- [ ] `seed_dev` management command skeleton
+
+### Notes
+_No notes yet._
+
+---
+
+## Week 2 — Authentication
+
+**Goal:** Full auth flow end-to-end, both customer and staff, with tests.
+
+### Tasks
+- [ ] `User` model + custom `UserManager`
+- [ ] `EmailVerificationToken` model
+- [ ] `POST /api/v1/auth/register`
+- [ ] `POST /api/v1/auth/verify-email`
+- [ ] `POST /api/v1/auth/login` (customer only)
+- [ ] `POST /api/v1/auth/staff-login` (staff only)
+- [ ] `POST /api/v1/auth/refresh`
+- [ ] `POST /api/v1/auth/logout`
+- [ ] Permission classes: `IsCustomer`, `IsStaffOrAdmin`, `IsAdminOnly`
+- [ ] Tests: register, verify, login (wrong role = 403), refresh, logout
+
+### Notes
+_No notes yet._
+
+---
+
+## Week 3 — Products & Scheduling
+
+**Goal:** Products browseable, schedule slots return correctly windowed results.
+
+### Tasks
+- [ ] `Product` model (with `lab_name`, `awx_provision_template_id`, `awx_destroy_template_id`, `resource_metadata`)
+- [ ] `QAChecklistTemplate` model
+- [ ] `GET /api/v1/products`
+- [ ] `GET /api/v1/products/{id}/schedule-slots`
+- [ ] Seed: 2 demo products with QA templates
+- [ ] Tests: slot window calculation, lead time enforcement
+
+### Notes
+_No notes yet._
+
+---
+
+## Week 4 — Orders & Stripe Checkout
+
+**Goal:** Customer can pay, order reaches `PROVISIONING_SCHEDULED`.
+
+### Tasks
+- [ ] `Order`, `OrderItem`, `OrderStateHistory`, `OrderExtension` models
+- [ ] `OrderStateMachine` class (all transitions, guards)
+- [ ] `AuditLog` model + `write_audit()` helper
+- [ ] `StripeWebhookLog` model
+- [ ] `POST /api/v1/orders`
+- [ ] `POST /api/v1/checkout/session`
+- [ ] `POST /api/v1/checkout/apply-coupon`
+- [ ] `POST /api/v1/webhooks/stripe`
+- [ ] `GET /api/v1/orders` + `GET /api/v1/orders/{id}`
+- [ ] Tests: order creation guards, Stripe webhook idempotency
+
+### Notes
+_No notes yet._
+
+---
+
+## Week 5 — Celery Scheduling + AWX Provisioning
+
+**Goal:** Full pipeline PROVISIONING_SCHEDULED → AWX → SUPPORT_QA working.
+
+### Tasks
+- [ ] `AWXJob`, `AWXWebhookLog` models
+- [ ] `AWXService` class: `launch_provision_job()`, `cancel_job()`
+- [ ] Celery Beat task: `trigger_due_provisioning_jobs` (every 2 min)
+- [ ] `POST /api/v1/webhooks/awx`
+- [ ] QA checklist initialisation on `SUPPORT_QA` entry
+- [ ] `notify_staff_qa_ready` email task
+- [ ] AWX mock mode (`AWX_MOCK_MODE=true`)
+- [ ] Tests: scheduling task, AWX webhook success + failure + duplicate
+
+### Notes
+_No notes yet._
+
+---
+
+## Week 6 — Support QA Workflow
+
+**Goal:** Staff can QA-verify and deliver labs. Full QA loop tested.
+
+### Tasks
+- [ ] `QAChecklistItem` service: `pass_item()`, `fail_item()`, `resolve_item()`
+- [ ] Auto-transition to `READY_FOR_DELIVERY` when all required items pass
+- [ ] `GET /api/v1/admin/orders/queue`
+- [ ] `POST /api/v1/admin/orders/{id}/qa/complete-item`
+- [ ] `POST /api/v1/admin/orders/{id}/qa/fail-item`
+- [ ] `POST /api/v1/admin/orders/{id}/qa/resolve-item`
+- [ ] `POST /api/v1/admin/orders/{id}/deliver`
+- [ ] `GET /api/v1/admin/orders/{id}` (full detail)
+- [ ] `send_lab_ready_email` task triggered on delivery
+- [ ] Tests: each QA transition, guard violations, delivery gate
+
+### Notes
+_No notes yet._
+
+---
+
+## Week 7 — Lab Lifecycle (Destroy + Extend)
+
+**Goal:** Labs auto-destroy on schedule. Extensions work end-to-end.
+
+### Tasks
+- [ ] `AWXService.launch_destroy_job()`
+- [ ] Celery Beat task: `trigger_due_destroy_jobs` (every 5 min)
+- [ ] AWX destroy callback → `DESTROYED`
+- [ ] `POST /api/v1/orders/{id}/extend`
+- [ ] Stripe extension webhook handler
+- [ ] `GET /api/v1/notifications/expiry`
+- [ ] `send_expiry_warnings` Celery task (hourly)
+- [ ] `POST /api/v1/admin/orders/{id}/cancel`
+- [ ] Tests: destroy scheduling, extension payment, cancel at each state
+
+### Notes
+_No notes yet._
+
+---
+
+## Week 8 — Admin Observability & Retry
+
+**Goal:** Staff have full visibility and recovery tools.
+
+### Tasks
+- [ ] `GET /api/v1/admin/orders/{id}/awx-jobs`
+- [ ] `GET /api/v1/admin/orders/{id}/audit`
+- [ ] `GET /api/v1/admin/logs/audit`
+- [ ] `GET /api/v1/admin/customers/{user_id}`
+- [ ] `POST /api/v1/admin/orders/{id}/retry-provisioning`
+- [ ] `GET /api/v1/admin/integrations/awx-templates`
+- [ ] Dev endpoints (behind `ENABLE_ADMIN_DEV_ENDPOINTS` flag)
+- [ ] Tests: retry from FAILED, audit log filters
+
+### Notes
+_No notes yet._
+
+---
+
+## Week 9 — Customer Frontend
+
+**Goal:** Complete customer journey usable in browser.
+
+### Tasks
+- [ ] Auth pages (login, register, verify)
+- [ ] Product listing + slot picker UI
+- [ ] Order creation → Stripe Checkout redirect
+- [ ] Customer dashboard (order list + state badges)
+- [ ] Order detail (state timeline + lab access card)
+- [ ] Extension flow UI
+- [ ] Expiry warning banner
+- [ ] TypeScript types in `lib/types.ts`
+
+### Notes
+_No notes yet._
+
+---
+
+## Week 10 — Staff Admin Frontend
+
+**Goal:** Staff can run QA → Delivery workflow from browser.
+
+### Tasks
+- [ ] Staff login
+- [ ] QA work queue (filterable)
+- [ ] Order detail: QA checklist (pass/fail/resolve per item)
+- [ ] AWX job log viewer
+- [ ] State history timeline
+- [ ] Deliver button (disabled unless `READY_FOR_DELIVERY`)
+- [ ] Retry + Cancel with confirmation modal
+
+### Notes
+_No notes yet._
+
+---
+
+## Week 11 — Security + Production Infra
+
+**Goal:** Production-hardened, encrypted, observable, deployable.
+
+### Tasks
+- [ ] Sentry (Django + Next.js)
+- [ ] `django-structlog` structured logging
+- [ ] CORS + CSP headers
+- [ ] Rate limiting on auth endpoints
+- [ ] AWX webhook signature validation (enforced)
+- [ ] Stripe webhook signature validation (enforced)
+- [ ] `lab_credentials` encrypted at rest (verified)
+- [ ] Docker Compose prod config
+- [ ] GitHub Actions deploy pipeline
+- [ ] Postgres backup strategy documented
+
+### Notes
+_No notes yet._
+
+---
+
+## Week 12 — Testing + Launch
+
+**Goal:** Full test suite passing. Production deployed.
+
+### Tasks
+- [ ] Complete state machine test suite
+- [ ] Stripe + AWX webhook integration tests
+- [ ] `factory_boy` factories for all models
+- [ ] Locust load test baseline
+- [ ] End-to-end smoke test checklist
+- [ ] Seed script complete
+- [ ] 🚀 Deploy to production
+
+### Notes
+_No notes yet._
+
+---
+
+## Known Issues & Blockers
+
+_None yet. Add issues here as they arise. Format:_
+
+```
+### ISSUE-001: [Short title]
+- **Discovered:** [date] by [agent]
+- **Affects:** [app/feature]
+- **Description:** [what's wrong]
+- **Workaround:** [if any]
+- **Status:** Open / Resolved
+```
+
+---
+
+## Deviations from Project Plan
+
+_Any place where implementation differs from `docs/project-plan.md`. Format:_
+
+```
+### DEV-001: [Short title]
+- **Plan says:** [what the plan specified]
+- **We did:** [what was actually implemented]
+- **Reason:** [why]
+- **Impact:** [what else this affects]
+```
+
+---
+
+## Environment & Infrastructure Notes
+
+_Anything an agent needs to know about the running environment._
+
+```
+DB:    postgresql://cloudmylab:cloudmylab@db:5432/cloudmylab
+Redis: redis://redis:6379/0
+AWX:   mock mode (AWX_MOCK_MODE=true) until real AWX is connected
+Stripe: mock mode (STRIPE_MOCK_MODE=true) until go-live
+```
