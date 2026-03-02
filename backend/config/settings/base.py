@@ -33,6 +33,8 @@ INSTALLED_APPS = [
     "apps.audit",
 ]
 
+AUTH_USER_MODEL = "accounts.User"
+
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "corsheaders.middleware.CorsMiddleware",
@@ -119,3 +121,4 @@ STRIPE_MOCK_MODE = config("STRIPE_MOCK_MODE", default=True, cast=bool)
 AWX_MOCK_MODE = config("AWX_MOCK_MODE", default=True, cast=bool)
 AWX_BASE_URL = config("AWX_BASE_URL", default="")
 ENABLE_ADMIN_DEV_ENDPOINTS = config("ENABLE_ADMIN_DEV_ENDPOINTS", default=False, cast=bool)
+DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="noreply@cloudmylab.local")

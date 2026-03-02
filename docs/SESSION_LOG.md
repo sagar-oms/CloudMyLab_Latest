@@ -56,6 +56,65 @@ docker compose exec backend pytest apps/accounts/ -v
 
 ---
 
+## Session 2 — 2026-03-02 — Agent: Codex
+
+### What I was asked to do
+Make a commit for completed Phase 1 and start the next phase (Week 2: Authentication).
+
+### What I implemented
+- Committed Week 1 baseline as commit `6c83b02` (`[platform] implement week1 foundation skeleton`).
+- Implemented custom auth models in `apps/accounts`: `User` (custom auth model + manager + roles) and `EmailVerificationToken`.
+- Implemented auth service layer for registration, email verification, role-gated login, refresh handling, and logout cookie handling.
+- Implemented auth endpoints: register, verify-email, login, staff-login, refresh, logout, plus authenticated profile endpoint.
+- Added permission classes: `IsCustomer`, `IsStaffOrAdmin`, `IsAdminOnly`.
+- Wired auth routes into `/api/v1/*` URL namespace.
+- Generated initial accounts migration `0001_initial`.
+
+### Tests written
+- `backend/apps/accounts/tests/test_auth_views.py`: 9 tests covering register, verify-email, customer/staff login success, role rejection (403), refresh via cookie, logout cookie clear, and profile endpoint. Status: pass.
+
+### Commands to verify my work
+```bash
+docker compose up -d
+docker compose exec -T backend python manage.py showmigrations accounts
+docker compose exec -T backend pytest apps/accounts/tests/test_auth_views.py -v
+docker compose exec -T backend pytest
+docker compose exec -T backend ruff check .
+docker compose exec -T frontend npx tsc --noEmit
+docker compose exec -T frontend npm run lint
+```
+
+### What I left incomplete
+- Week 3 work (products/scheduling) not started.
+- Frontend auth pages are not yet implemented (API backend is ready).
+
+### What the next session should do first
+Start Week 3: implement `Product` and `QAChecklistTemplate` models + schedule slots endpoint and tests.
+
+### Decisions I made (also add to docs/decisions/ if significant)
+- Enforced email verification before login (`403` when unverified) to keep auth flow aligned with verification requirement.
+- Regenerated local dev database volume once because adding a custom user model after initial bootstrap caused migration history inconsistency (`admin` applied before `accounts` dependency).
+- Kept refresh implementation cookie-based with HttpOnly cookie and returned only a new access token from refresh endpoint.
+
+### Files I created or modified
+- `backend/apps/accounts/models.py` — modified
+- `backend/apps/accounts/services.py` — modified
+- `backend/apps/accounts/views.py` — modified
+- `backend/apps/accounts/permissions.py` — created
+- `backend/apps/accounts/serializers.py` — created
+- `backend/apps/accounts/urls.py` — created
+- `backend/apps/accounts/migrations/0001_initial.py` — created
+- `backend/apps/accounts/tests/test_auth_views.py` — created
+- `backend/config/settings/base.py` — modified
+- `backend/config/urls.py` — modified
+- `docs/PROGRESS.md` — modified
+- `docs/SESSION_LOG.md` — modified
+
+### Anything broken or surprising
+- Running multiple `pytest` commands in parallel caused a transient test DB collision (`test_cloudmylab already exists`); rerunning sequentially resolved it.
+
+---
+
 ## Session 1 — 2026-03-02 — Agent: Codex
 
 ### What I was asked to do

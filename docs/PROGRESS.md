@@ -1,8 +1,8 @@
 # CloudMyLab — Implementation Progress
 
 **Last updated by:** Codex — 2026-03-02
-**Current sprint:** Week 1
-**Overall status:** Week 1 complete
+**Current sprint:** Week 2
+**Overall status:** Week 2 complete
 
 > This file is the source of truth for implementation state.
 > Every AI agent session MUST read this at the start and update it at the end.
@@ -25,7 +25,7 @@
 | Week | Focus | Status | Last Touched |
 |------|-------|--------|--------------|
 | 1 | Dev environment + skeleton | ✅ | 2026-03-02 |
-| 2 | Authentication | ❌ | — |
+| 2 | Authentication | ✅ | 2026-03-02 |
 | 3 | Products + scheduling | ❌ | — |
 | 4 | Orders + Stripe checkout | ❌ | — |
 | 5 | Celery scheduling + AWX provisioning | ❌ | — |
@@ -64,19 +64,22 @@
 **Goal:** Full auth flow end-to-end, both customer and staff, with tests.
 
 ### Tasks
-- [ ] `User` model + custom `UserManager`
-- [ ] `EmailVerificationToken` model
-- [ ] `POST /api/v1/auth/register`
-- [ ] `POST /api/v1/auth/verify-email`
-- [ ] `POST /api/v1/auth/login` (customer only)
-- [ ] `POST /api/v1/auth/staff-login` (staff only)
-- [ ] `POST /api/v1/auth/refresh`
-- [ ] `POST /api/v1/auth/logout`
-- [ ] Permission classes: `IsCustomer`, `IsStaffOrAdmin`, `IsAdminOnly`
-- [ ] Tests: register, verify, login (wrong role = 403), refresh, logout
+- [x] `User` model + custom `UserManager`
+- [x] `EmailVerificationToken` model
+- [x] `POST /api/v1/auth/register`
+- [x] `POST /api/v1/auth/verify-email`
+- [x] `POST /api/v1/auth/login` (customer only)
+- [x] `POST /api/v1/auth/staff-login` (staff only)
+- [x] `POST /api/v1/auth/refresh`
+- [x] `POST /api/v1/auth/logout`
+- [x] Permission classes: `IsCustomer`, `IsStaffOrAdmin`, `IsAdminOnly`
+- [x] Tests: register, verify, login (wrong role = 403), refresh, logout
 
 ### Notes
-_No notes yet._
+- Added custom auth domain in `apps/accounts` with UUID-based custom `User` model, role enum, and `EmailVerificationToken`.
+- Added auth API routes: register, verify-email, customer login, staff login, refresh, logout, and authenticated profile.
+- Added migration `accounts/0001_initial.py` and reset local dev Postgres volume once to resolve custom-user migration history mismatch from Week 1 bootstrap.
+- Added auth integration tests in `apps/accounts/tests/test_auth_views.py` (9 tests passing).
 
 ---
 
