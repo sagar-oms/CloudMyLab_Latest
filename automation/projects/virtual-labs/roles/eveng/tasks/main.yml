@@ -59,9 +59,10 @@
           expiration: "-1"
           pexpiration: "-1"
           extauth: "internal"
+          lab: "None"
           cpu: -1
           ram: -1
-          html5: "0"
+          html5: "1"
           sat: -1
           datestart: -1
         return_content: true
