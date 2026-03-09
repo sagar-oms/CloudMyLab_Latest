@@ -1,0 +1,316 @@
+---
+- block:
+    - name: Ensure network exists
+      openstack.cloud.network:
+        auth: "{{ os_auth.auth }}"
+        auth_type: "{{ os_auth.auth_type }}"
+        state: present
+        name: "{{ config.OPENSTACK_NETWORK_NAME }}"
+      register: network_res
+
+    - name: Set OpenStack network_id
+      set_fact:
+        network_id: "{{ network_res.network.id }}"
+      when:
+        - network_res is defined
+        - network_res.network is defined
+        - network_res.network.id is defined
+
+    - name: Record success - network
+      set_fact:
+        success_messages: >-
+          {{
+            (success_messages | default({}))
+            | combine({
+                'openstack': (
+                  (success_messages.openstack | default([]))
+                  + [
+                      "OpenStack network '"
+                      ~ config.OPENSTACK_NETWORK_NAME
+                      ~ "' is present and validated. "
+                      ~ "Network ID: "
+                      ~ (network_res.network.id | default('unknown'))
+                      ~ ". State: ensured (created or already existing)."
+                    ]
+                )
+              })
+          }}
+
+  rescue:
+    - name: Record failure - network
+      set_fact:
+        failed_messages: >-
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((failed_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Failed to ensure OpenStack network '{net}'. "
+                "Operation could not be completed. "
+                "Error details: {err}. "
+                "Action: verify network name uniqueness, project quota, "
+                "and OpenStack API connectivity."
+              ).format(
+                net=config.OPENSTACK_NETWORK_NAME,
+                err=(network_res.msg | default(network_res.stderr | default('unknown error')))
+              )
+                  ]
+                )
+              })
+          }}
+
+- block:
+    - name: Ensure subnet exists
+      openstack.cloud.subnet:
+        auth: "{{ os_auth.auth }}"
+        auth_type: "{{ os_auth.auth_type }}"
+        state: present
+        name: "{{ config.OPENSTACK_SUBNET_NAME }}"
+        network: "{{ network_res.openstack_network.id | default(config.OPENSTACK_NETWORK_NAME) }}"
+        cidr: "{{ config.OPENSTACK_SUBNET_CIDR }}"
+        ip_version: 4
+        gateway_ip: "{{ config.OPENSTACK_GATEWAY_IP }}"
+        dns_nameservers: "{{ config.OPENSTACK_DNS_NAMESERVERS }}"
+        allocation_pools: "{{ config.OPENSTACK_ALLOCATION_POOLS }}"
+        enable_dhcp: "{{ config.OPENSTACK_IS_DHCP_ENABLED }}"
+      register: subnet_res
+
+    - name: Record success - subnet
+      set_fact:
+        success_messages: >-
+          {{
+            (success_messages | default({}))
+            | combine({
+                'openstack': (
+                  (success_messages.openstack | default([]))
+                  + [
+                      "Subnet '"
+                      ~ config.OPENSTACK_SUBNET_NAME
+                      ~ "' is present and associated with network '"
+                      ~ config.OPENSTACK_NETWORK_NAME
+                      ~ "'. Subnet ID: "
+                      ~ (subnet_res.subnet.id | default('unknown'))
+                      ~ ", CIDR: "
+                      ~ config.OPENSTACK_SUBNET_CIDR
+                      ~ ", DHCP: "
+                      ~ (config.OPENSTACK_IS_DHCP_ENABLED | string)
+                      ~ "."
+                    ]
+                )
+              })
+          }}
+
+  rescue:
+    - name: Record failure - subnet
+      set_fact:
+        failed_messages: >-
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((failed_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Failed to ensure subnet '{sub}' on network '{net}'. "
+                "CIDR attempted: {cidr}. "
+                "Error details: {err}. "
+                "Action: verify CIDR overlap, gateway IP validity, "
+                "and allocation pool configuration."
+              ).format(
+                sub=config.OPENSTACK_SUBNET_NAME,
+                net=config.OPENSTACK_NETWORK_NAME,
+                cidr=config.OPENSTACK_SUBNET_CIDR,
+                err=(subnet_res.msg | default(subnet_res.stderr | default('unknown error')))
+              )
+                  ]
+                )
+              })
+          }}
+  
+- name: Ensure openstacksdk installed in EE (temporary)
+  pip:
+    name: openstacksdk
+  delegate_to: localhost
+  run_once: true
+
+- block:
+    - name: Find external network
+      openstack.cloud.networks_info:
+        auth: "{{ os_auth.auth }}"
+        auth_type: "{{ os_auth.auth_type }}"
+        filters:
+          name: "{{ config.OPENSTACK_EXTERNAL_NETWORK_NAME }}"
+      register: ext_net_info
+
+    - name: Record success - external network
+      set_fact:
+        success_messages: >-
+          {{
+            (success_messages | default({}))
+            | combine({
+                'openstack': (
+                  (success_messages.openstack | default([]))
+                  + [
+                      "External network '"
+                      ~ (ext_net_info.networks[0].name
+                        | default(config.OPENSTACK_EXTERNAL_NETWORK_NAME))
+                      ~ "' located successfully."
+                      ~ ". Ready for router gateway assignment."
+                    ]
+                )
+              })
+          }}
+
+  rescue:
+    - name: Record failure - external network
+      set_fact:
+         failed_messages: >-
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((failed_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "External network '{net}' not found. "
+                "Router gateway configuration cannot proceed. "
+                "Error details: {err}. "
+                "Action: verify external network name, "
+                "project visibility, and admin network flags."
+              ).format(
+                net=config.OPENSTACK_EXTERNAL_NETWORK_NAME,
+                err=(ext_net_info.msg | default(ext_net_info.stderr | default('unknown error')))
+              )
+                  ]
+                )
+              })
+          }}
+
+- block:
+    - name: Ensure router exists and set gateway
+      openstack.cloud.router:
+        auth: "{{ os_auth.auth }}"
+        auth_type: "{{ os_auth.auth_type }}"
+        state: present
+        name: "{{ config.OPENSTACK_ROUTER_NAME }}"
+        network: "{{ config.OPENSTACK_EXTERNAL_NETWORK_NAME }}"
+        external_fixed_ips:
+      register: router_res
+
+    - name: Set OpenStack router_id
+      set_fact:
+        router_id: "{{ router_res.router.id }}"
+      when:
+        - router_res is defined
+        - router_res.router is defined
+        - router_res.router.id is defined
+
+    - name: Record success - router
+      set_fact:
+        success_messages: >-
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((success_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Router '{id}' is present and configured. "
+                "Router ID: {id}. External gateway set to '{ext_net}'."
+              ).format(
+                router=config.OPENSTACK_ROUTER_NAME,
+                id=(router_res.router.id | default('unknown')),
+                ext_net=config.OPENSTACK_EXTERNAL_NETWORK_NAME
+              )
+                  ]
+                )
+              })
+          }}
+
+  rescue:
+    - name: Record failure - router
+      set_fact:
+        failed_messages: >-
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((failed_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Failed to ensure router '{router}'. "
+                "External gateway assignment failed. "
+                "Error details: {err}. "
+                "Action: verify router name, external network availability, "
+                "and tenant routing permissions."
+              ).format(
+                router=config.OPENSTACK_ROUTER_NAME,
+                err=(router_res.msg | default(router_res.stderr | default('unknown error')))
+              )
+                  ]
+                )
+              })
+          }}
+
+- block:
+    - name: Add subnet interface to router (use subnet id)
+      openstack.cloud.router:
+        auth: "{{ os_auth.auth }}"
+        auth_type: "{{ os_auth.auth_type }}"
+        state: present
+        name: "{{ config.OPENSTACK_ROUTER_NAME }}"
+        interfaces:
+          - net: "{{ config.OPENSTACK_NETWORK_NAME }}"
+            subnet: "{{ config.OPENSTACK_SUBNET_NAME }}"
+      register: router_iface_res
+      when: (router_res.changed | default(false)) or (subnet_res.changed | default(false))
+
+    - name: Record success - router interface
+      when: router_iface_res is defined
+      set_fact:
+        success_messages: >-
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((success_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Subnet '{sub}' successfully attached to router '{router}'. "
+                "Internal routing between network and router is now active."
+              ).format(
+                sub=config.OPENSTACK_SUBNET_NAME,
+                router=config.OPENSTACK_ROUTER_NAME
+              )
+                  ]
+                )
+              })
+          }}
+
+  rescue:
+    - name: Record failure - router interface
+      set_fact:
+         failed_messages: >-
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((failed_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Failed to attach subnet '{sub}' to router '{router}'. "
+                "Interface binding unsuccessful. "
+                "Error details: {err}. "
+                "Action: check if subnet is already attached, "
+                "router state, and network ownership."
+              ).format(
+                sub=config.OPENSTACK_SUBNET_NAME,
+                router=config.OPENSTACK_ROUTER_NAME,
+                err=(router_iface_res.msg | default(router_iface_res.stderr | default('unknown error')))
+              )
+                  ]
+                )
+              })
+          }}

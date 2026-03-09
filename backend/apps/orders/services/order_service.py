@@ -40,9 +40,8 @@ class OrderService:
             if product is None:
                 raise ValidationError("Product is not active or does not exist")
 
-            duration_days = int(item["duration_days"])
-            if duration_days > product.max_duration_days:
-                raise ValidationError("duration_days exceeds product max_duration_days")
+            # Initial booking duration is fixed by product configuration.
+            duration_days = int(product.default_duration_days)
 
             start_time = item["start_time"]
             if start_time < min_start:

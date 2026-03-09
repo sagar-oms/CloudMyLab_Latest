@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "apps.awx",
     "apps.notifications",
     "apps.audit",
+    "apps.support",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -118,13 +119,17 @@ CELERY_TIMEZONE = TIME_ZONE
 REDIS_URL = config("REDIS_URL", default="redis://localhost:6379/0")
 PROVISIONING_LEAD_TIME_MINUTES = config("PROVISIONING_LEAD_TIME_MINUTES", default=120, cast=int)
 BOOKING_HORIZON_DAYS = config("BOOKING_HORIZON_DAYS", default=14, cast=int)
+DESTROY_MAX_ATTEMPTS = config("DESTROY_MAX_ATTEMPTS", default=3, cast=int)
+DESTROY_RETRY_INTERVAL_MINUTES = config("DESTROY_RETRY_INTERVAL_MINUTES", default=10, cast=int)
 
 STRIPE_MOCK_MODE = config("STRIPE_MOCK_MODE", default=True, cast=bool)
 STRIPE_SECRET_KEY = config("STRIPE_SECRET_KEY", default="")
 STRIPE_WEBHOOK_SECRET = config("STRIPE_WEBHOOK_SECRET", default="")
+PROVISIONER_BACKEND = config("PROVISIONER_BACKEND", default="awx")
 AWX_MOCK_MODE = config("AWX_MOCK_MODE", default=True, cast=bool)
 AWX_BASE_URL = config("AWX_BASE_URL", default="")
 AWX_TOKEN = config("AWX_TOKEN", default="")
+AWX_VERIFY_TLS = config("AWX_VERIFY_TLS", default=True, cast=bool)
 AWX_CALLBACK_URL = config("AWX_CALLBACK_URL", default="")
 AWX_CALLBACK_SECRET = config("AWX_CALLBACK_SECRET", default="")
 AWX_DEFAULT_PROVISION_TEMPLATE_ID = config(
@@ -133,6 +138,18 @@ AWX_DEFAULT_PROVISION_TEMPLATE_ID = config(
 AWX_DEFAULT_DESTROY_TEMPLATE_ID = config(
     "AWX_DEFAULT_DESTROY_TEMPLATE_ID", default=2, cast=int
 )
+ANSIBLE_QUEUE_NAME = config("ANSIBLE_QUEUE_NAME", default="ansible")
+ANSIBLE_PROJECTS_ROOT = config("ANSIBLE_PROJECTS_ROOT", default="/playbooks/projects")
+ANSIBLE_DEFAULT_PROJECT = config("ANSIBLE_DEFAULT_PROJECT", default="virtual-labs")
+ANSIBLE_DEFAULT_PROVISION_PLAYBOOK = config("ANSIBLE_DEFAULT_PROVISION_PLAYBOOK", default="provision.yml")
+ANSIBLE_DEFAULT_DESTROY_PLAYBOOK = config("ANSIBLE_DEFAULT_DESTROY_PLAYBOOK", default="destroy.yml")
+ANSIBLE_DEFAULT_INVENTORY = config("ANSIBLE_DEFAULT_INVENTORY", default="")
+ANSIBLE_PRIVATE_KEY_PATH = config("ANSIBLE_PRIVATE_KEY_PATH", default="")
+ANSIBLE_VAULT_PASSWORD_FILE = config("ANSIBLE_VAULT_PASSWORD_FILE", default="")
+ANSIBLE_VERBOSITY = config("ANSIBLE_VERBOSITY", default=0, cast=int)
+ANSIBLE_EXTRA_ARGS = config("ANSIBLE_EXTRA_ARGS", default="")
+ANSIBLE_JOB_TIMEOUT_SECONDS = config("ANSIBLE_JOB_TIMEOUT_SECONDS", default=5400, cast=int)
+ANSIBLE_LOG_DIR = config("ANSIBLE_LOG_DIR", default="/tmp/ansible-job-logs")
 ENABLE_ADMIN_DEV_ENDPOINTS = config("ENABLE_ADMIN_DEV_ENDPOINTS", default=False, cast=bool)
 DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="noreply@cloudmylab.local")
 
@@ -152,6 +169,7 @@ SPECTACULAR_SETTINGS = {
         {"name": "Products", "description": "Product catalog and scheduling endpoints."},
         {"name": "Orders", "description": "Customer order and extension endpoints."},
         {"name": "Billing", "description": "Stripe checkout and webhook endpoints."},
+        {"name": "Support", "description": "Customer support ticketing and conversations."},
         {"name": "AWX", "description": "AWX webhook integration endpoints."},
         {"name": "Notifications", "description": "Customer notification endpoints."},
         {"name": "Admin", "description": "Support/admin operations and observability endpoints."},

@@ -1,0 +1,39 @@
+---
+- name: Initiated the task superssas_lab_automation
+  debug:
+    msg: Initiated the task superssas_lab_automation
+
+- name: Get user details from API
+  include_role:
+    name: api
+    tasks_from: get_user_details
+
+# Sanitize safe_username from supersaas created_by parameter (Remove special chars and replace with _)
+- name: Sanitize safe_username (replace spaces/special chars with "_")
+  set_fact:
+    safe_username: "{{ api_username | regex_replace('[^a-zA-Z0-9_-]', '_') | lower }}"
+
+- name: Include Build
+  include_tasks: delete_eveng.yml
+
+- name: Include delete inuvika
+  include_tasks: delete_inuvika.yml
+  when: (lab_list.json.data.labs | default([])) | length == 0
+  
+- name: Include delete openstack
+  include_tasks: delete_openstack.yml
+  when: (lab_list.json.data.labs | default([])) | length == 0
+
+- name: Call delete_schedule API to cleanup user details
+  include_role:
+    name: api
+    tasks_from: delete_schedule
+
+- name: Print Success messages
+  debug:
+    var: success_messages
+
+- name: Print Failed messages
+  debug:
+    var: failed_messages
+  

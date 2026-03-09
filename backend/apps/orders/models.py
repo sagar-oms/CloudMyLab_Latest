@@ -18,6 +18,7 @@ class OrderState(models.TextChoices):
     READY_FOR_DELIVERY = "READY_FOR_DELIVERY", "Ready For Delivery"
     ACTIVE = "ACTIVE", "Active"
     EXTENDED = "EXTENDED", "Extended"
+    DESTROY_FAILED = "DESTROY_FAILED", "Destroy Failed"
     DESTROYED = "DESTROYED", "Destroyed"
     FAILED = "FAILED", "Failed"
     CANCELLED = "CANCELLED", "Cancelled"

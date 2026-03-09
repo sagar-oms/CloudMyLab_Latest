@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.utils import timezone
@@ -71,6 +72,35 @@ def test_products_list_returns_only_active_products(api_client: APIClient):
     assert body["results"][0]["id"] == str(active.id)
 
 
+def test_product_detail_returns_active_product(api_client: APIClient, product: Product):
+    response = api_client.get(f"/api/v1/products/{product.id}")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == str(product.id)
+    assert body["name"] == product.name
+
+
+def test_product_detail_returns_404_for_inactive_product(api_client: APIClient):
+    inactive = Product.objects.create(
+        name="Inactive Detail Lab",
+        description="",
+        product_type="network_lab",
+        lab_name="inactive_detail_lab",
+        per_day_cost_usd=Decimal("70.00"),
+        default_duration_days=1,
+        max_duration_days=7,
+        is_active=False,
+        awx_provision_template_id=1,
+        awx_destroy_template_id=2,
+        resource_metadata={},
+    )
+
+    response = api_client.get(f"/api/v1/products/{inactive.id}")
+
+    assert response.status_code == 404
+
+
 @freeze_time("2026-03-02 10:15:00")
 def test_schedule_slots_respects_lead_time_and_horizon(api_client: APIClient, product: Product, settings):
     settings.PROVISIONING_LEAD_TIME_MINUTES = 120
@@ -113,3 +143,43 @@ def test_schedule_slots_rejects_duration_above_product_max(api_client: APIClient
 
     assert response.status_code == 400
     assert "max_duration_days" in response.json()["detail"]
+
+
+@freeze_time("2026-03-02 00:00:00")
+def test_schedule_slots_use_two_hour_boundaries(api_client: APIClient, product: Product, settings):
+    settings.PROVISIONING_LEAD_TIME_MINUTES = 0
+    settings.BOOKING_HORIZON_DAYS = 2
+
+    response = api_client.get(
+        f"/api/v1/products/{product.id}/schedule-slots",
+        {"start_date": "2026-03-03", "duration_days": 1},
+    )
+
+    assert response.status_code == 200
+    slots = response.json()["slots"]
+    assert slots
+
+    parsed_slots = [datetime.fromisoformat(slot.replace("Z", "+00:00")) for slot in slots]
+    assert all(slot.minute == 0 for slot in parsed_slots)
+    assert all(slot.hour % 2 == 0 for slot in parsed_slots)
+
+
+@freeze_time("2026-03-02 00:00:00")
+def test_schedule_slots_respect_requested_timezone_boundaries(api_client: APIClient, product: Product, settings):
+    settings.PROVISIONING_LEAD_TIME_MINUTES = 0
+    settings.BOOKING_HORIZON_DAYS = 2
+
+    response = api_client.get(
+        f"/api/v1/products/{product.id}/schedule-slots",
+        {"start_date": "2026-03-03", "duration_days": 1, "timezone": "Asia/Kolkata"},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["timezone"] == "Asia/Kolkata"
+    slots = payload["slots"]
+    assert slots
+
+    local_slots = [datetime.fromisoformat(slot.replace("Z", "+00:00")).astimezone(ZoneInfo("Asia/Kolkata")) for slot in slots]
+    assert all(slot.minute == 0 for slot in local_slots)
+    assert all(slot.hour % 2 == 0 for slot in local_slots)

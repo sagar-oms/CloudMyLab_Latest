@@ -1,0 +1,727 @@
+---
+- block:
+    - name: Create Inuvika Tenant
+      uri:
+        url: "{{ inuvika_base_api }}/organization_add"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: false
+        body_format: json
+        body:
+          args:
+            - name: "{{ config.INUVIKA_TENANT_NAME }}"
+              domains: ["{{ api_pod_url }}"]
+              description: "{{ config.INUVIKA_TENANT_DESCRIPTION }}"
+      register: inuvika_create_tenant
+      retries: 3
+      delay: 5
+      until: inuvika_create_tenant.status in [200,201] or (inuvika_create_tenant.json is defined)
+
+    - name: Set organization_id
+      set_fact:
+        organization_id: "{{ inuvika_create_tenant.json }}"
+
+    - name: Record success - tenant creation
+      set_fact:
+        success_messages: >
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'inuvika': (
+                    ((success_messages | default({}) | from_yaml)['inuvika'] | default([]))
+                + [
+              (
+                "Inuvika tenant created successfully. "
+                "Tenant name: '{tenant}', Tenant ID: {id}, "
+                "Domain(s): {domain}, Description: '{desc}'."
+              ).format(
+                tenant=config.INUVIKA_TENANT_NAME | default('unknown'),
+                id=organization_id | default('unknown'),
+                domain=api_pod_url | default('unknown'),
+                desc=config.INUVIKA_TENANT_DESCRIPTION | default('n/a')
+              )
+                  ]
+                )
+              })
+          }}
+
+  rescue:
+    - name: Record failure - tenant creation
+      set_fact:
+        failed_messages: >
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'inuvika': (
+                    ((failed_messages | default({}) | from_yaml)['inuvika'] | default([]))
+                + [
+              (
+                "Failed to create Inuvika tenant '{tenant}'. "
+                "HTTP status: {status}. "
+                "Response payload: {resp}. "
+                "Action: verify tenant name uniqueness, domain validity, "
+                "and admin API credentials."
+              ).format(
+                tenant=config.INUVIKA_TENANT_NAME | default('unknown'),
+                status=(inuvika_create_tenant.status | default('unknown')),
+                resp=(inuvika_create_tenant.content
+                      | default(inuvika_create_tenant.json
+                      | default('no response')))
+              )
+                  ]
+                )
+              })
+          }}
+
+# Share Linux servers with tenant (loop) — handle per-item failures
+# -------------------------
+- block:
+    - name: Share Linux servers with tenant (only if configured)
+      when: config.INUVIKA_LINUX_SERVER_NAMES is defined
+      vars:
+        server_list: "{{ config.INUVIKA_LINUX_SERVER_NAMES }}"
+        server_id_map: "{{ config.INUVIKA_LINUX_SERVER_IDS }}"
+      uri:
+        url: "{{ inuvika_base_api }}/server_share"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: false
+        body_format: json
+        body:
+          args:
+            - "{{ server_id_map[item] }}"
+            - "{{ organization_id }}"
+      loop: "{{ server_list }}"
+      loop_control:
+        label: "{{ item }}"
+      when: server_id_map[item] is defined and server_id_map[item] != ''
+      register: share_results
+      failed_when: false   # collect per-item results first
+
+    - name: Inspect share results for failures
+      block:
+        - name: Build list of failed shares
+          set_fact:
+            share_failures: >-
+              {{ (share_results.results | default([]) 
+                  | selectattr('failed','==',true) 
+                  | map('extract', ['item','msg']) 
+                  | list) }}
+        - name: Debug if any share failed
+          debug:
+            msg: "One or more server_share calls failed"
+          when: (share_failures | length) > 0
+      when: share_results is defined
+
+    - name: Record success - shared Linux servers
+      set_fact:
+        success_messages: >
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'inuvika': (
+                    ((success_messages | default({}) | from_yaml)['inuvika'] | default([]))
+                + [
+              (
+                "Linux servers shared successfully with tenant '{tenant}'. "
+                "Servers: {servers}. "
+                "All eligible servers are now visible to the tenant."
+              ).format(
+                tenant=organization_id | default('unknown'),
+                servers=(config.INUVIKA_LINUX_SERVER_NAMES
+                        | join(', ')
+                        | default('none'))
+                )
+                  ]
+                )
+              })
+          }}
+
+  rescue:
+    - name: Record failure - share linux servers
+      set_fact:
+        failed_messages: >
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'inuvika': (
+                    ((failed_messages | default({}) | from_yaml)['inuvika'] | default([]))
+                + [
+              (
+                "Failed to share one or more Linux servers with tenant '{tenant}'. "
+                "Details: {details}. "
+                "Action: verify server IDs, tenant permissions, "
+                "and Inuvika server_share API availability."
+              ).format(
+                tenant=organization_id | default('unknown'),
+                details=share_results | default('no details')
+              )
+                  ]
+                )
+              })
+          }}
+
+# Switch/select to tenant
+# -------------------------
+- block:
+    - name: Switch/select to tenant
+      uri:
+        url: "{{ inuvika_base_api }}/organization_select"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: false
+        body_format: json
+        body:
+          args:
+            - "{{ organization_id }}"
+            - true
+      register: org_select
+      failed_when: not ((org_select.status in [200,201]) or (org_select.json is defined) or (org_select.content | default('') | length > 0))
+
+    - name: Log switched to tenant
+      ansible.builtin.debug:
+        msg: "Switched to tenant: {{ organization_id }}"
+
+    - name: Record success - switching tenant
+      set_fact:
+        success_messages: >
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'inuvika': (
+                    ((success_messages | default({}) | from_yaml)['inuvika'] | default([]))
+                + [
+              (
+                "Successfully switched API context to tenant '{tenant}'. "
+                "Subsequent operations will execute within this tenant scope."
+              ).format(
+                tenant=organization_id | default('unknown')
+              )
+                  ]
+                )
+              })
+          }}
+
+  rescue:
+    - name: Record failure - switch tenant
+      set_fact:
+         failed_messages: >
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'inuvika': (
+                    ((failed_messages | default({}) | from_yaml)['inuvika'] | default([]))
+                + [
+              (
+                "Failed to switch API context to tenant '{tenant}'. "
+                "Response: {resp}. "
+                "Action: verify tenant ID validity and admin permissions."
+              ).format(
+                tenant=organization_id | default('unknown'),
+                resp=org_select.content | default('No output')
+              )
+                  ]
+                )
+              })
+          }}
+
+    - name: Debug org_select
+      debug:
+        var: org_select
+
+# Build cookie pairs list from org_select.cookies (if any)
+- name: Init cookie_pairs
+  set_fact:
+    cookie_pairs: []
+
+- name: Build cookie_pairs from org_select.cookies
+  set_fact:
+    cookie_pairs: "{{ cookie_pairs + [ item.key ~ '=' ~ (item.value | string) ] }}"
+  loop: "{{ org_select.cookies | default({}) | dict2items }}"
+  when: org_select.cookies is defined and (org_select.cookies | length) > 0
+
+# Join into a single Cookie header string
+- name: Set cookie_header (joined 'k=v; k2=v2' string)
+  set_fact:
+    inuvika_cookie_header: "{{ cookie_pairs | default([]) | join('; ') }}"
+
+- name: Debug cookie header (short)
+  debug:
+    msg: "Cookie header to be used: '{{ inuvika_cookie_header | default('') }}'"
+  when: inuvika_cookie_header is defined and inuvika_cookie_header != ''
+
+
+# Create User and Group and add user to group
+# -------------------------
+- block:
+    - name: Create Inuvika user
+      uri:
+        url: "{{ inuvika_base_api }}/user_add"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: false
+        headers:
+          Cookie: "{{ inuvika_cookie_header | default('') }}"
+        body_format: json
+        body:
+          args:
+            - "{{ safe_username }}"
+            - "{{ safe_username }}"
+            - "{{ new_password }}"
+      register: user_add
+      retries: 2
+      delay: 3
+      until: (user_add.status | default(-1)) in [200,201] or (user_add.json is defined)
+      failed_when: not ((user_add.status | default(-1)) in [200,201] or (user_add.json is defined))
+      # when: not inuvika_user_exists
+
+    - name: Create users group
+      uri:
+        url: "{{ inuvika_base_api }}/users_group_add"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: false
+        headers:
+          Cookie: "{{ inuvika_cookie_header | default('') }}"
+        body_format: json
+        body:
+          args:
+            - "{{ config.INUVIKA_GROUP_NAME }}"
+            - "{{ config.INUVIKA_GROUP_DESCRIPTION }}"
+      register: group_add
+      failed_when: group_add.json is not defined
+
+    - name: Set group_id
+      set_fact:
+        group_id: "{{ group_add.json }}"
+
+    - name: Add user to group
+      uri:
+        url: "{{ inuvika_base_api }}/users_group_add_user"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: false
+        headers:
+          Cookie: "{{ inuvika_cookie_header | default('') }}"
+        body_format: json
+        body:
+          args:
+            - "{{ config.INUVIKA_USER_LOGIN }}"
+            - "{{ group_id }}"
+      register: add_to_group
+      failed_when: false
+
+    - name: Record success - user/group
+      set_fact:
+        success_messages: >-
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'inuvika': (
+                    ((success_messages | default({}) | from_yaml)['inuvika'] | default([]))
+                + [
+              (
+                "User and group provisioning completed successfully. "
+                "User: '{user}', Group: '{group}', Group ID: {gid}. "
+                "User has been added to the group."
+              ).format(
+                user=config.INUVIKA_USER_LOGIN | default('unknown'),
+                group=config.INUVIKA_GROUP_NAME | default('unknown'),
+                gid=group_id | default('unknown')
+              )
+                  ]
+                )
+              })
+          }}
+
+  rescue:
+    - name: Record failure - user/group
+      set_fact:
+        failed_messages: >
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'inuvika': (
+                    ((failed_messages | default({}) | from_yaml)['inuvika'] | default([]))
+                + [
+              (
+                "Failed to create Inuvika user '{user}' and/or group '{group}'. "
+                "Response details: {resp}. "
+                "Action: verify username uniqueness, password policy, "
+                "and group configuration."
+              ).format(
+                user=config.INUVIKA_USER_LOGIN | default('unknown'),
+                group=config.INUVIKA_GROUP_NAME | default('unknown'),
+                resp=user_add | default(group_add | default('No response'))
+              )
+                  ]
+                )
+              })
+          }}
+
+# -------------------------
+# Fetch server info directly by fqdn and register if unregistered
+# -------------------------
+- block:
+    - name: Wait for Inuvika server discovery to settle
+      ansible.builtin.pause:
+        seconds: "{{ inuvika_server_discovery_wait | default(90) }}"
+
+    - name: Fetch server info directly by fqdn
+      uri:
+        url: "{{ inuvika_base_api }}/server_info"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: false
+        headers:
+          Cookie: "{{ inuvika_cookie_header | default('') }}"
+        body_format: json
+        body:
+          args:
+            - "{{ shared_vm_ip }}"
+            - true
+      register: server_info_resp
+      retries: 5
+      delay: 15
+      until:
+        - server_info_resp.json is defined
+        - server_info_resp.json.id is defined
+
+    - name: Set server_id and state from server_info
+      set_fact:
+        server_id: "{{ server_info_resp.json.id }}"
+        server_state: >-
+          {{
+            'registered'
+            if (server_info_resp.json.registered | default(false))
+            else 'unregistered'
+          }}
+
+    - name: Debug server discovery result
+      ansible.builtin.debug:
+        msg: >
+          Server discovered via server_info.
+          ID={{ server_id }},
+          State={{ server_state }}
+
+    - name: Pause before registering (if unregistered)
+      when: server_state == 'unregistered'
+      ansible.builtin.pause:
+        seconds: 60
+
+    - name: Register the server (if unregistered)
+      when: server_state == 'unregistered'
+      uri:
+        url: "{{ inuvika_base_api }}/server_register"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: false
+        headers:
+          Cookie: "{{ inuvika_cookie_header | default('') }}"
+        body_format: json
+        body:
+          args:
+            - "{{ server_id }}"
+      register: register_resp
+      failed_when: false
+
+    - name: Warn if registration failed (non-fatal)
+      debug:
+        msg: "Server registration warning: {{ register_resp.content | default('no response') }}"
+      when:
+        - server_state == 'unregistered'
+        - register_resp is defined
+        - (register_resp.status | default(-1)) not in [200,201]
+        - "'already registered' not in (register_resp.content | default('') | lower)"
+
+    - name: Attempt to switch server out of maintenance
+      uri:
+        url: "{{ inuvika_base_api }}/server_switch_maintenance"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: false
+        headers:
+          Cookie: "{{ inuvika_cookie_header | default('') }}"
+        body_format: json
+        body:
+          args:
+            - "{{ server_id }}"
+            - false
+      register: switch_resp
+      failed_when: false
+      retries: 10
+      delay: 10
+      until: switch_resp.status in [200,201] or (switch_resp.json is defined and switch_resp.json | bool)
+
+    - name: Debug if couldn't switch to production
+      ansible.builtin.debug:
+        msg: "Failed to switch server {{ server_id }} to production mode: {{ switch_resp | to_nice_json }}"
+      when: not (switch_resp.status in [200,201] or (switch_resp.json is defined and switch_resp.json | bool))
+
+    - name: Record success - server register
+      set_fact:
+        success_messages: >
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'inuvika': (
+                    ((success_messages | default({}) | from_yaml)['inuvika'] | default([]))
+                + [
+              (
+                "Server registration completed successfully. "
+                "Server ID: {server}, State: registered, "
+                "Maintenance mode: disabled (production ready)."
+              ).format(
+                server=server_id | default('unknown')
+              )
+                  ]
+                )
+              })
+          }}
+
+  rescue:
+    - name: Record failure - register server
+      set_fact:
+        failed_messages: >
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'inuvika': (
+                    ((failed_messages | default({}) | from_yaml)['inuvika'] | default([]))
+                + [
+              (
+                "Failed to register server '{server}' or move it to production. "
+                "Response: {resp}. "
+                "Action: verify server connectivity, agent health, "
+                "and Inuvika registration services."
+              ).format(
+                server=server_id | default('unknown'),
+                resp=register_resp | default('No response')
+              )
+                  ]
+                )
+              })
+          }}
+
+# -------------------------
+# Create Application Group + add apps + publish
+# -------------------------
+- block:
+    - name: Create Inuvika Application Group
+      uri:
+        url: "{{ inuvika_base_api }}/applications_group_add"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: false
+        headers:
+          Cookie: "{{ inuvika_cookie_header | default('') }}"
+        body_format: json
+        body:
+          args:
+            - "{{ config.INUVIKA_APP_GROUP_NAME }}"
+            - "{{ config.INUVIKA_APP_GROUP_DESCRIPTION }}"
+      register: app_group_add
+      failed_when: app_group_add.json is not defined
+
+    - name: Set app_group_id
+      set_fact:
+        app_group_id: "{{ app_group_add.json }}"
+
+    - name: Add applications to Application Group
+      loop: "{{ config.INUVIKA_APP_LIST | default([]) }}"
+      uri:
+        url: "{{ inuvika_base_api }}/applications_group_add_application"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: false
+        headers:
+          Cookie: "{{ inuvika_cookie_header | default('') }}"
+        body_format: json
+        body:
+          args:
+            - "{{ item }}"
+            - "{{ app_group_id }}"
+      register: add_app_resps
+      failed_when: false
+
+    - name: Inspect add_app_resps for failures and debug if any
+      block:
+        - name: Build app_add_failures list
+          set_fact:
+            app_add_failures: >-
+              {{ (add_app_resps.results | default([]) | selectattr('failed','==',true) | list) }}
+        - name: Debug if any app add failed
+          debug:
+            msg: "One or more applications failed to be added to app group"
+          when: app_add_failures | length > 0
+
+    - name: Publish application group to user group
+      uri:
+        url: "{{ inuvika_base_api }}/publication_add"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: false
+        headers:
+          Cookie: "{{ inuvika_cookie_header | default('') }}"
+        body_format: json
+        body:
+          args:
+            - "{{ group_id }}"
+            - "{{ app_group_id }}"
+      register: publication_resp
+      failed_when: publication_resp.json is not defined and publication_resp.status not in [200,201]
+
+    - name: Record success - app group created/published
+      set_fact:
+        success_messages: >-
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'inuvika': (
+                    ((success_messages | default({}) | from_yaml)['inuvika'] | default([]))
+                + [
+              (
+                "Application group '{app_group}' created and published successfully. "
+                "Applications assigned and published to user group '{group}'."
+              ).format(
+                app_group=app_group_id | default('unknown'),
+                group=group_id | default('unknown')
+              )
+                  ]
+                )
+              })
+          }}
+
+  rescue:
+    - name: Record failure - app group / publish
+      set_fact:
+         failed_messages: >-
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'inuvika': (
+                    ((failed_messages | default({}) | from_yaml)['inuvika'] | default([]))
+                + [
+              (
+                "Failed during application group creation, app assignment, "
+                "or publication. Details: {details}. "
+                "Action: verify application IDs, group IDs, "
+                "and publication permissions."
+              ).format(
+                details=(
+                  app_group_add.content
+                  | default(add_app_resps.results | default('No details'))
+                )
+                  ]
+                )
+              })
+          }}
+      delegate_to: localhost
+      run_once: true
+
+    - name: Debug app group failure
+      debug:
+        var:
+          - app_group_add
+          - add_app_resps
+          - publication_resp
+
+    - name: Debug due to app group/publish error
+      debug:
+        msg: "App group creation/publish failed. See failed_messages.inuvika for details."
+
+# -------------------------
+# Final: Share server with tenant
+# -------------------------
+- block:
+    - name: Share openstack server with tenant
+      uri:
+        url: "{{ inuvika_base_api }}/server_share"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: false
+        headers:
+          Cookie: "{{ inuvika_cookie_header | default('') }}"
+        body_format: json
+        body:
+          args:
+            - "{{ server_id }}"
+            - "{{ organization_id }}"
+      register: final_share
+      failed_when: false
+
+    - name: Record success - openstack server share
+      set_fact:
+        success_messages: >
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'inuvika': (
+                    ((success_messages | default({}) | from_yaml)['inuvika'] | default([]))
+                + [
+              (
+                "OpenStack server share completed successfully. "
+                "Server '{server}' is now assigned to tenant '{tenant}'."
+              ).format(
+                server=server_id | default('unknown'),
+                tenant=organization_id | default('unknown')
+              )
+                  ]
+                )
+              })
+          }}
+
+  rescue:
+    - name: Record failure - final server share
+      set_fact:
+        failed_messages: >
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'inuvika': (
+                    ((failed_messages | default({}) | from_yaml)['inuvika'] | default([]))
+                + [
+              (
+                "Final server share failed for server '{server}' → tenant '{tenant}'. "
+                "Response: {resp}. "
+                "Action: verify server state, tenant access, "
+                "and Inuvika sharing permissions."
+              ).format(
+                server=server_id | default('unknown'),
+                tenant=organization_id | default('unknown'),
+                resp=final_share | default('No response')
+              )
+                  ]
+                )
+              })
+          }}
+
+- name: Finished
+  ansible.builtin.debug:
+    msg: "Inuvika setup completed successfully! Organization: {{ organization_id }} Server: {{ server_id }}"

@@ -1,0 +1,75 @@
+# ============================================================
+# CloudMyLab — Runtime Config
+# Generated from environment variables passed by backend/runner
+# Written to /tmp/cloudmylab_config_<order_item_id>.yml
+# ============================================================
+
+# ---- EVE-NG ----
+EVENG_HOST: "{{ EVENG_HOST | default('') }}"
+EVENG_USERNAME: "{{ EVENG_USERNAME | default('') }}"
+EVENG_PASSWORD: "{{ EVENG_PASSWORD | default('') }}"
+EVENG_BASE_URL: "{{ EVENG_BASE_URL | default('https://' ~ (EVENG_HOST | default(''))) }}"
+EVENG_VERIFY_TLS: {{ EVENG_CERT_VERIFY | default(false) | bool }}
+EVENG_SKIP_NODE_START: {{ EVENG_SKIP_NODE_START | default(true) | bool }}
+
+# ---- Inuvika ----
+INUVIKA_HOST: "{{ INUVIKA_HOST | default('') }}"
+INUVIKA_ADMIN_USER: "{{ INUVIKA_ADMIN_USER | default('') }}"
+INUVIKA_ADMIN_PASSWORD: "{{ INUVIKA_ADMIN_PASSWORD | default('') }}"
+INUVIKA_BASE_API: "{{ INUVIKA_BASE_API | default('https://' ~ (INUVIKA_HOST | default('')) ~ '/ovd/service/admin') }}"
+INUVIKA_CLIENT_BASE_URL: "{{ INUVIKA_CLIENT_BASE_URL | default('https://' ~ (INUVIKA_HOST | default(''))) }}"
+INUVIKA_VERIFY_TLS: {{ INUVIKA_CERT_VERIFY | default(false) | bool }}
+INUVIKA_TENANT_DOMAIN: "{{ INUVIKA_TENANT_DOMAIN | default('') }}"
+
+# Tenant / user names are derived from customer username (slugified)
+INUVIKA_TENANT_NAME: "{{ username | regex_replace('[^A-Za-z0-9_-]', '') }}-Tenant"
+INUVIKA_TENANT_DESCRIPTION: "Tenant for {{ lab_name | default('Unknown Lab') }}"
+INUVIKA_USER_LOGIN: "{{ username | regex_replace('[^A-Za-z0-9_-]', '') }}"
+INUVIKA_USER_NAME: "{{ username }}"
+INUVIKA_USER_PASSWORD: "{{ new_password | default('') }}"
+INUVIKA_GROUP_NAME: "{{ lab_name | regex_replace('[^A-Za-z0-9_-]', '') }}-UserGroup"
+INUVIKA_GROUP_DESCRIPTION: "User Group for {{ lab_name }}"
+INUVIKA_APP_GROUP_NAME: "{{ lab_name | regex_replace('[^A-Za-z0-9_-]', '') }}-AppGroup"
+INUVIKA_APP_GROUP_DESCRIPTION: "Applications for {{ lab_name }}"
+
+# Linux servers shared with all tenants (IDs can be overridden via env)
+INUVIKA_LINUX_SERVER_NAMES: ["ESG", "WAS", "FS"]
+INUVIKA_LINUX_SERVER_IDS:
+  ESG: "{{ INUVIKA_SERVER_ESG_ID | default('sou51s') }}"
+  WAS: "{{ INUVIKA_SERVER_WAS_ID | default('ssi19s') }}"
+  FS:  "{{ INUVIKA_SERVER_FS_ID  | default('su1n5p') }}"
+
+INUVIKA_APP_LIST: ["4", "16", "17", "70"]
+INUVIKA_SERVER_MODE: "production"
+INUVIKA_LOGOUT_MODE: "kill"
+
+# ---- OpenStack ----
+OPENSTACK_AUTH_URL: "{{ OPENSTACK_AUTH_URL | default('') }}"
+OPENSTACK_APP_CRED_ID: "{{ OPENSTACK_APP_CRED_ID | default('') }}"
+OPENSTACK_APP_CRED_SECRET: "{{ OPENSTACK_APP_CRED_SECRET | default('') }}"
+OPENSTACK_PROJECT_NAME: "{{ OPENSTACK_PROJECT_NAME | default('') }}"
+OPENSTACK_PROJECT_DOMAIN_NAME: "{{ OPENSTACK_PROJECT_DOMAIN_NAME | default('Default') }}"
+OPENSTACK_REGION_NAME: "{{ OPENSTACK_REGION_NAME | default('RegionOne') }}"
+
+# Network names are derived from username so they're unique per customer
+OPENSTACK_NETWORK_NAME: "{{ username | regex_replace('[^A-Za-z0-9_-]', '') | lower }}-network"
+OPENSTACK_SUBNET_NAME:  "{{ username | regex_replace('[^A-Za-z0-9_-]', '') | lower }}-subnet"
+OPENSTACK_ROUTER_NAME:  "{{ username | regex_replace('[^A-Za-z0-9_-]', '') | lower }}-router"
+OPENSTACK_SERVER_NAME:  "{{ username | regex_replace('[^A-Za-z0-9_-]', '') | lower }}-vm"
+
+OPENSTACK_SUBNET_CIDR: "{{ OPENSTACK_SUBNET_CIDR | default('172.16.14.0/24') }}"
+OPENSTACK_GATEWAY_IP: "{{ OPENSTACK_GATEWAY_IP | default('172.16.14.1') }}"
+OPENSTACK_IS_DHCP_ENABLED: {{ OPENSTACK_IS_DHCP_ENABLED | default(true) | bool }}
+OPENSTACK_ALLOCATION_POOLS:
+  - start: "{{ OPENSTACK_ALLOCATION_POOL_START | default('172.16.14.2') }}"
+    end: "{{ OPENSTACK_ALLOCATION_POOL_END | default('172.16.14.254') }}"
+OPENSTACK_DNS_NAMESERVERS: {{ (OPENSTACK_DNS_NAMESERVERS | default('1.1.1.1,8.8.8.8') | regex_replace('\s+', '')) | split(',') }}
+OPENSTACK_EXTERNAL_NETWORK_NAME: "{{ OPENSTACK_EXTERNAL_NETWORK_NAME | default(OPENSTACK_EXTERNAL_NETWORK_ID | default('27fa4f88-c81c-4b20-9f78-29ce400be914')) }}"
+
+# VM image + flavor
+OPENSTACK_IMAGE_NAME: "{{ OPENSTACK_IMAGE_NAME | default('CloudinitOVD-RAW') }}"
+OPENSTACK_FLAVOR_NAME: "{{ OPENSTACK_FLAVOR_NAME | default('c04m08') }}"
+OPENSTACK_FIND_NETWORK: "{{ OPENSTACK_FIND_NETWORK | default('OVD-Network') }}"
+
+# VM boot timeout (seconds)
+wait_for_server_timeout: 600

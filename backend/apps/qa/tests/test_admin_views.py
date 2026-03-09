@@ -11,7 +11,7 @@ from apps.accounts.models import User, UserRole
 from apps.audit.models import AuditLog
 from apps.awx.models import AWXJob, AWXJobStatus, AWXJobType
 from apps.orders.models import Order, OrderItem, OrderState
-from apps.products.models import Product
+from apps.products.models import Product, QAChecklistTemplate
 from apps.qa.models import QAChecklistItem, QAItemStatus
 
 pytestmark = pytest.mark.django_db
@@ -141,8 +141,173 @@ def test_admin_order_detail_includes_qa_and_awx_and_audit(api_client: APIClient,
     payload = response.json()
     assert payload["id"] == str(order.id)
     assert len(payload["qa_items"]) == 1
+    assert "checked_by_name" in payload["qa_items"][0]
+    assert payload["qa_items"][0]["checked_by_name"] is None
+    assert payload["qa_items_initialized"] is True
+    assert payload["qa_template_preview"] == []
     assert len(payload["awx_jobs"]) == 1
     assert len(payload["audit_entries"]) >= 1
+
+
+def test_admin_order_detail_falls_back_to_awx_launch_payload_access_data(
+    api_client: APIClient,
+    qa_order,
+):
+    order, _qa_item = qa_order
+    item = order.items.first()
+    assert item is not None
+    item.lab_access_url = ""
+    item.lab_credentials = {}
+    item.save(update_fields=["lab_access_url", "lab_credentials", "updated_at"])
+
+    awx_job = AWXJob.objects.filter(order_item=item).first()
+    assert awx_job is not None
+    awx_job.launch_payload = {
+        "EVENG_BASE_URL": "https://172.16.15.2",
+        "username": "qa-user",
+        "new_password": "qa-pass-123",
+    }
+    awx_job.callback_payload = {}
+    awx_job.status = AWXJobStatus.SUCCESS
+    awx_job.save(update_fields=["launch_payload", "callback_payload", "status", "updated_at"])
+
+    response = api_client.get(f"/api/v1/admin/orders/{order.id}")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["items"][0]["lab_access_url"] == "https://172.16.15.2"
+    assert payload["items"][0]["lab_credentials"]["username"] == "qa-user"
+    assert payload["items"][0]["lab_credentials"]["password"] == "qa-pass-123"
+    assert payload["items"][0]["access_details"]["lab"]["access_url"] == "https://172.16.15.2"
+    assert payload["items"][0]["access_details"]["eveng"]["username"] == "qa-user"
+    assert payload["items"][0]["access_details"]["eveng"]["password"] == "qa-pass-123"
+
+
+def test_admin_order_detail_does_not_expose_env_service_credentials_without_job_data(
+    api_client: APIClient,
+    customer_user: User,
+    monkeypatch,
+):
+    monkeypatch.setenv("EVENG_BASE_URL", "https://env-service-console")
+    monkeypatch.setenv("EVENG_API_USER", "monitoring")
+    monkeypatch.setenv("EVENG_API_PASS", "monitoring-pass")
+
+    product = Product.objects.create(
+        name="Env Leak Product",
+        description="",
+        product_type="network_lab",
+        lab_name="env-leak-lab",
+        per_day_cost_usd=Decimal("100.00"),
+        default_duration_days=1,
+        max_duration_days=7,
+        is_active=True,
+        awx_provision_template_id=1,
+        awx_destroy_template_id=2,
+        resource_metadata={},
+    )
+    order = Order.objects.create(
+        customer=customer_user,
+        state=OrderState.PROVISIONING_SCHEDULED,
+        total_amount_usd=Decimal("100.00"),
+    )
+    OrderItem.objects.create(
+        order=order,
+        product=product,
+        start_time=timezone.now() + timedelta(hours=2),
+        end_time=timezone.now() + timedelta(days=1, hours=2),
+        duration_days=1,
+        provision_trigger_time=timezone.now() + timedelta(hours=1),
+        unit_price_usd=Decimal("100.00"),
+        state=OrderState.PROVISIONING_SCHEDULED,
+        lab_access_url="",
+        lab_credentials={},
+    )
+
+    response = api_client.get(f"/api/v1/admin/orders/{order.id}")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["items"][0]["lab_access_url"] == ""
+    assert payload["items"][0]["lab_credentials"] == {}
+    assert payload["items"][0]["access_details"] == {}
+
+
+def test_admin_access_guide_regenerate_supports_docx_and_pdf(api_client: APIClient, qa_order):
+    import base64
+
+    order, _qa_item = qa_order
+
+    response_docx = api_client.post(
+        f"/api/v1/admin/orders/{order.id}/access-guide/regenerate",
+        {"output_format": "docx"},
+        format="json",
+    )
+    assert response_docx.status_code == 200
+    docx_payload = response_docx.json()
+    assert docx_payload["filename"].endswith(".docx")
+    assert docx_payload["mime_type"] == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    assert base64.b64decode(docx_payload["content_base64"])[:2] == b"PK"
+
+    response_pdf = api_client.post(
+        f"/api/v1/admin/orders/{order.id}/access-guide/regenerate",
+        {"output_format": "pdf"},
+        format="json",
+    )
+    assert response_pdf.status_code == 200
+    pdf_payload = response_pdf.json()
+    assert pdf_payload["filename"].endswith(".pdf")
+    assert pdf_payload["mime_type"] == "application/pdf"
+    assert base64.b64decode(pdf_payload["content_base64"]).startswith(b"%PDF")
+
+
+def test_admin_order_detail_includes_template_preview_before_support_qa(
+    api_client: APIClient,
+    customer_user: User,
+):
+    product = Product.objects.create(
+        name="Preview Product",
+        description="",
+        product_type="network_lab",
+        lab_name="preview-lab",
+        per_day_cost_usd=Decimal("120.00"),
+        default_duration_days=1,
+        max_duration_days=7,
+        is_active=True,
+        awx_provision_template_id=11,
+        awx_destroy_template_id=12,
+        resource_metadata={},
+    )
+    QAChecklistTemplate.objects.create(
+        product=product,
+        checklist_key="verify_access",
+        label="Verify access",
+        description="Template preview item",
+        is_required=True,
+        order=1,
+    )
+    order = Order.objects.create(
+        customer=customer_user,
+        state=OrderState.PROVISIONING,
+        total_amount_usd=Decimal("120.00"),
+    )
+    OrderItem.objects.create(
+        order=order,
+        product=product,
+        start_time=timezone.now() + timedelta(hours=2),
+        end_time=timezone.now() + timedelta(days=1, hours=2),
+        duration_days=1,
+        provision_trigger_time=timezone.now() - timedelta(hours=1),
+        unit_price_usd=Decimal("120.00"),
+        state=OrderState.PROVISIONING,
+    )
+
+    response = api_client.get(f"/api/v1/admin/orders/{order.id}")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["qa_items"] == []
+    assert payload["qa_items_initialized"] is False
+    assert len(payload["qa_template_preview"]) == 1
+    assert payload["qa_template_preview"][0]["checklist_key"] == "verify_access"
+    assert payload["qa_template_preview"][0]["display_order"] == 1
 
 
 def test_complete_item_auto_transitions_to_ready_for_delivery(api_client: APIClient, qa_order):

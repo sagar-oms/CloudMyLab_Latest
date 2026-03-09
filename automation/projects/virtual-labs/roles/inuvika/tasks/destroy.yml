@@ -1,0 +1,224 @@
+---
+# ============================================================
+# Role: inuvika — tasks/destroy.yml
+# ============================================================
+# Uses /ovd/service/admin endpoint family (Basic auth + org context cookie)
+# ============================================================
+
+- name: "[Inuvika] Destroy VDI resources"
+  block:
+    - name: Inuvika — set API defaults
+      ansible.builtin.set_fact:
+        inuvika_base_api: "{{ config.INUVIKA_BASE_API | default('https://' ~ config.INUVIKA_HOST ~ '/ovd/service/admin') }}"
+        inuvika_validate_certs: "{{ config.INUVIKA_VERIFY_TLS | default(false) | bool }}"
+
+    - name: Inuvika — list organizations
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/organizations_list"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        body_format: json
+        body: {}
+        return_content: true
+        status_code: 200
+      register: inuvika_org_list
+
+    - name: Inuvika — resolve tenant ID
+      ansible.builtin.set_fact:
+        inuvika_tenant_id: >-
+          {{
+            (
+              inuvika_org_list.json
+              | default({})
+              | dict2items
+              | selectattr('value.name', 'equalto', config.INUVIKA_TENANT_NAME)
+              | map(attribute='key')
+              | list
+              | first
+            )
+            | default('', true)
+            | string
+            | trim
+            | regex_replace('^None$', '')
+          }}
+
+    - name: Inuvika — switch to tenant context
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/organization_select"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        body_format: json
+        body:
+          args:
+            - "{{ inuvika_tenant_id }}"
+            - true
+        return_content: true
+        status_code: [200, 201]
+      register: inuvika_org_select
+      when: inuvika_tenant_id | length > 0
+
+    - name: Inuvika — init cookie pairs
+      ansible.builtin.set_fact:
+        inuvika_cookie_pairs: []
+      when: inuvika_tenant_id | length > 0
+
+    - name: Inuvika — collect org cookie pairs
+      ansible.builtin.set_fact:
+        inuvika_cookie_pairs: "{{ inuvika_cookie_pairs + [ item.key ~ '=' ~ (item.value | string) ] }}"
+      loop: "{{ inuvika_org_select.cookies | default({}) | dict2items }}"
+      when:
+        - inuvika_tenant_id | length > 0
+        - inuvika_org_select.cookies is defined
+        - (inuvika_org_select.cookies | length) > 0
+
+    - name: Inuvika — build org cookie header
+      ansible.builtin.set_fact:
+        inuvika_cookie_header: "{{ inuvika_cookie_pairs | default([]) | join('; ') }}"
+      when: inuvika_tenant_id | length > 0
+
+    - name: Inuvika — fetch user info for active sessions
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/user_info"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        headers: "{{ {'Cookie': inuvika_cookie_header} if (inuvika_cookie_header | default('') | length > 0) else {} }}"
+        body_format: json
+        body:
+          args:
+            - "{{ config.INUVIKA_USER_LOGIN }}"
+        return_content: true
+        status_code: [200, 404]
+      register: inuvika_user_info
+      when: inuvika_tenant_id | length > 0
+      failed_when: false
+
+    - name: Inuvika — collect active session IDs
+      ansible.builtin.set_fact:
+        inuvika_user_session_ids: >-
+          {{
+            (
+              inuvika_user_info.json.sessions
+              | default({})
+              | dict2items
+              | map(attribute='key')
+              | list
+            )
+          }}
+      when:
+        - inuvika_tenant_id | length > 0
+        - inuvika_user_info is defined
+
+    - name: Inuvika — terminate active sessions
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/session_{{ config.INUVIKA_LOGOUT_MODE | default('kill') }}"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        headers: "{{ {'Cookie': inuvika_cookie_header} if (inuvika_cookie_header | default('') | length > 0) else {} }}"
+        body_format: json
+        body:
+          args:
+            - "{{ item }}"
+        return_content: true
+        status_code: [200, 201, 404]
+      loop: "{{ inuvika_user_session_ids | default([]) }}"
+      when:
+        - inuvika_tenant_id | length > 0
+        - (inuvika_user_session_ids | default([]) | length) > 0
+      failed_when: false
+
+    - name: Inuvika — wait for sessions to drain
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/user_info"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        headers: "{{ {'Cookie': inuvika_cookie_header} if (inuvika_cookie_header | default('') | length > 0) else {} }}"
+        body_format: json
+        body:
+          args:
+            - "{{ config.INUVIKA_USER_LOGIN }}"
+        return_content: true
+        status_code: [200, 404]
+      register: inuvika_user_info_check
+      until: >-
+        inuvika_user_info_check.json is not defined
+        or inuvika_user_info_check.json.sessions is not defined
+        or (inuvika_user_info_check.json.sessions | length) == 0
+      retries: 10
+      delay: 6
+      when: inuvika_tenant_id | length > 0
+      failed_when: false
+
+    - name: Inuvika — switch context back to admin/default org
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/organization_select"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        body_format: json
+        body:
+          args:
+            - ~
+            - true
+        return_content: true
+        status_code: [200, 201]
+      when: inuvika_tenant_id | length > 0
+
+    - name: Inuvika — remove tenant organization
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/organization_remove"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        headers: "{{ {'Cookie': inuvika_cookie_header} if (inuvika_cookie_header | default('') | length > 0) else {} }}"
+        body_format: json
+        body:
+          args:
+            - "{{ inuvika_tenant_id }}"
+        return_content: true
+        status_code: [200, 201, 404]
+      when: inuvika_tenant_id | length > 0
+      failed_when: false
+
+    - name: Inuvika — record destroy success
+      ansible.builtin.set_fact:
+        steps: >-
+          {{
+            steps
+            | combine({
+              'inuvika': {
+                'status': 'success',
+                'message': (
+                  'Inuvika tenant and user removed for ' ~ username
+                  if (inuvika_tenant_id | length > 0)
+                  else 'Inuvika tenant not found; nothing to destroy for ' ~ username
+                )
+              }
+            }, recursive=True)
+          }}
+
+  rescue:
+    - name: Inuvika — record destroy failure
+      ansible.builtin.set_fact:
+        provisioning_failed: true
+        failure_step: "inuvika"
+        failure_message: "Inuvika destroy failed for user {{ username }}"
+        steps: "{{ steps | combine({'inuvika': {'status': 'failed', 'message': failure_message}}, recursive=True) }}"

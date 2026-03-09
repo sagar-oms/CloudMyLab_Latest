@@ -48,6 +48,33 @@ def test_register_creates_customer_and_verification_token(_send_email_mock):
     assert EmailVerificationToken.objects.filter(user=user).exists()
 
 
+@patch("apps.accounts.services.AuthService._send_verification_email")
+def test_register_rejects_duplicate_email(_send_email_mock):
+    client = APIClient()
+    create_user(
+        email="existing@example.com",
+        password="StrongPass123",
+        role=UserRole.CUSTOMER,
+        verified=False,
+    )
+
+    response = client.post(
+        "/api/v1/auth/register",
+        {
+            "email": "existing@example.com",
+            "password": "StrongPass123",
+            "first_name": "Existing",
+            "last_name": "User",
+            "phone": "",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert "email" in response.json()
+    assert response.json()["email"][0] == "An account with this email already exists."
+
+
 def test_verify_email_marks_user_verified_and_token_used():
     client = APIClient()
     user = create_user(

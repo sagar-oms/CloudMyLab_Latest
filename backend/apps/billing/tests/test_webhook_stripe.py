@@ -109,3 +109,30 @@ def test_stripe_webhook_duplicate_event_is_idempotent(order: Order):
     assert first.status_code == 200
     assert second.status_code == 200
     assert StripeWebhookLog.objects.filter(stripe_event_id="evt_test_2").count() == 1
+
+
+def test_stripe_checkout_session_completed_transitions_order(order: Order):
+    client = APIClient()
+
+    payload = {
+        "id": "evt_test_3",
+        "type": "checkout.session.completed",
+        "data": {
+            "object": {
+                "id": "cs_test_3",
+                "payment_intent": "pi_test_3",
+                "metadata": {
+                    "payment_scope": "order",
+                    "order_id": str(order.id),
+                },
+            }
+        },
+    }
+
+    response = client.post("/api/v1/webhooks/stripe", payload, format="json")
+
+    assert response.status_code == 200
+    order.refresh_from_db()
+    assert order.state == OrderState.PROVISIONING_SCHEDULED
+    assert order.stripe_payment_intent_id == "pi_test_3"
+    assert StripeWebhookLog.objects.filter(stripe_event_id="evt_test_3").exists()

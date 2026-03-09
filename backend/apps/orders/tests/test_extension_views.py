@@ -34,7 +34,7 @@ def active_order(customer: User) -> Order:
         product_type="network_lab",
         lab_name="extension-lab",
         per_day_cost_usd=Decimal("75.00"),
-        default_duration_days=1,
+        default_duration_days=7,
         max_duration_days=7,
         is_active=True,
         awx_provision_template_id=1,
@@ -79,3 +79,21 @@ def test_order_extend_creates_extension_checkout(customer: User, active_order: O
     assert extension.extension_days == 2
     assert extension.cost_usd == Decimal("150.00")
     assert extension.stripe_session_id.startswith("cs_test_")
+
+
+def test_order_extend_rejects_when_requested_days_exceed_default_duration_cap(customer: User, active_order: Order):
+    client = APIClient()
+    client.force_authenticate(user=customer)
+
+    response = client.post(
+        f"/api/v1/orders/{active_order.id}/extend",
+        {
+            "extension_days": 8,
+            "success_url": "https://example.com/extended",
+            "cancel_url": "https://example.com/cancel",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert "remaining allowance" in response.json()["detail"]

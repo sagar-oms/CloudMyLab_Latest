@@ -43,6 +43,7 @@ services:
              python manage.py runserver 0.0.0.0:8000"
     volumes:
       - ./backend:/app
+      - ./runner/logs:/tmp/ansible-job-logs
     ports:
       - "8000:8000"
     environment:
@@ -86,6 +87,29 @@ services:
         --scheduler django_celery_beat.schedulers:DatabaseScheduler
     volumes:
       - ./backend:/app
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.development
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # ── Ansible Worker (Direct CLI Executor) ──────────────────
+  ansible_worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.ansible
+    restart: unless-stopped
+    command: >
+      sh -c "ansible-galaxy collection install -r /playbooks/projects/virtual-labs/collections/requirements.yml &&
+             celery -A config worker --loglevel=info --concurrency=1 -Q ansible"
+    volumes:
+      - ./backend:/app
+      - ./automation/projects:/playbooks/projects
+      - ./runner/logs:/tmp/ansible-job-logs
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.development
     env_file:

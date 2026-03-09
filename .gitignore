@@ -49,3 +49,7 @@ Thumbs.db
 *.pem
 *.key
 *.cert
+
+# Runner artifacts
+runner/logs/
+runner/inventory/

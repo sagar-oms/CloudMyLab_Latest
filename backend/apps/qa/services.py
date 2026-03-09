@@ -254,9 +254,25 @@ def cancel_order(*, order, actor, reason: str) -> tuple[object, int]:
 
 
 @transaction.atomic
-def retry_provisioning(*, order, actor, notes: str = "") -> tuple[object, list[int]]:
+def retry_provisioning(*, order, actor, notes: str = "", strategy: str = "FULL_RETRY") -> tuple[object, list[int], dict]:
     if order.state != OrderState.FAILED:
         raise ValidationError("Order must be in FAILED")
+    if strategy not in {"FULL_RETRY", "FAILED_STEP"}:
+        raise ValidationError("Invalid retry strategy")
+
+    failed_steps = [step for step in order.items.values_list("failure_step", flat=True) if step]
+    failed_step_context = ""
+    if failed_steps:
+        failed_step_context = sorted(set(failed_steps), key=failed_steps.index)[0]
+
+    scope_behavior = (
+        "logical_failed_step_context"
+        if strategy == "FAILED_STEP"
+        else "full_workflow"
+    )
+    retry_notes = notes or "Admin retry requested"
+    if strategy == "FAILED_STEP" and failed_step_context:
+        retry_notes = f"{retry_notes} (target_failed_step={failed_step_context})"
 
     from apps.orders.services import OrderStateMachine
 
@@ -264,7 +280,7 @@ def retry_provisioning(*, order, actor, notes: str = "") -> tuple[object, list[i
     sm.transition(
         OrderState.PROVISIONING_SCHEDULED,
         triggered_by=TriggeredBy.STAFF,
-        notes=notes or "Admin retry requested",
+        notes=retry_notes,
     )
     order.items.update(state=OrderState.PROVISIONING_SCHEDULED, updated_at=timezone.now())
 
@@ -287,6 +303,16 @@ def retry_provisioning(*, order, actor, notes: str = "") -> tuple[object, list[i
         triggered_by=TriggeredBy.STAFF,
         before_state=OrderState.FAILED,
         after_state=OrderState.PROVISIONING,
-        metadata={"awx_job_ids": launched_job_ids, "notes": notes},
+        metadata={
+            "awx_job_ids": launched_job_ids,
+            "notes": notes,
+            "retry_strategy": strategy,
+            "failed_step_context": failed_step_context,
+            "scope_behavior": scope_behavior,
+        },
     )
-    return order, launched_job_ids
+    return order, launched_job_ids, {
+        "retry_strategy": strategy,
+        "failed_step_context": failed_step_context,
+        "scope_behavior": scope_behavior,
+    }

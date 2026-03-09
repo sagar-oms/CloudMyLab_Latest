@@ -1,0 +1,93 @@
+---
+- name: SuperSaas Automation
+  hosts: localhost
+  gather_facts: false
+  
+  vars:
+    success_messages:
+      eveng_user: []
+      eveng_lab: []
+      inuvika: []
+      openstack: []
+      user_details: []
+      delete_schedule: []
+      lab_created: []
+      order_failed: []
+ 
+    failed_messages:
+      eveng_user: []
+      eveng_lab: []
+      inuvika: []
+      openstack: []
+      user_details: []
+      delete_schedule: []
+      lab_created: []
+      order_failed: []
+      
+  tasks:
+    - name: Render dynamic config file
+      template:
+        src: files/config.yml.j2
+        dest: /tmp/config.yml
+        mode: '0600'
+      delegate_to: localhost
+      run_once: true
+      when: action != "smoke"
+
+    # 2. Load config.yml into Ansible variables
+    - name: Load rendered config file
+      include_vars:
+        file: /tmp/config.yml
+        name: config     # All vars now available under config.*
+      when: action != "smoke"
+
+    # 3. Validate OpenStack auth vars (AFTER loading them)
+    - name: Validate OpenStack auth vars are present
+      assert:
+        that:
+          - config.OPENSTACK_AUTH_URL != ""
+          - config.OPENSTACK_APP_CRED_ID != ""
+          - config.OPENSTACK_APP_CRED_SECRET != ""
+          - config.OPENSTACK_PROJECT_NAME != ""
+        fail_msg: "Missing required OpenStack variables in config.yml"
+      when: action != "smoke"
+
+    # 4. Build OpenStack auth dict
+    - name: Set OpenStack auth
+      set_fact:
+        os_auth:
+          auth:
+            auth_url: "{{ config.OPENSTACK_AUTH_URL }}"
+            application_credential_id: "{{ config.OPENSTACK_APP_CRED_ID }}"
+            application_credential_secret: "{{ config.OPENSTACK_APP_CRED_SECRET }}"
+          auth_type: "v3applicationcredential"
+          region_name: "{{ config.OPENSTACK_REGION_NAME }}"
+          validate_certs: false
+      when: action != "smoke"
+
+    - name: Print supersaas_payload variables
+      debug:
+        msg:
+          - "lab_name: {{ lab_name | default('null', true) }}"
+          - "id: {{ order_id | default('null', true) }}"
+          - "created_by: {{ username | default('null', true) }}"
+          - "email: {{ email | default('null', true) }}"
+          - "event: {{ action | default('null', true) }}"
+    
+    - name: set fact for supersaas_payload variables
+      set_fact:
+        lab_name: "{{ lab_name | default('null', true) }}"
+        id: "{{ order_id | default('null', true) }}"
+        created_by: "{{ username | default('null', true) }}"
+        email: "{{ email | default('null', true) }}"
+        event: "{{ action | default('null', true) }}"
+
+    - name: Import event role dynamically
+      import_role:
+        name: "{{ action }}"
+      # when: status is defined and status != "null"
+    
+    - name: send_mail
+      import_role:
+        name: send_mail
+      when: action != "smoke"

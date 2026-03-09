@@ -31,10 +31,21 @@ class OrderStateMachine:
         OrderState.SUPPORT_QA: {OrderState.QA_FAILED, OrderState.READY_FOR_DELIVERY, OrderState.CANCELLED},
         OrderState.QA_FAILED: {OrderState.SUPPORT_QA, OrderState.CANCELLED},
         OrderState.READY_FOR_DELIVERY: {OrderState.ACTIVE, OrderState.CANCELLED},
-        OrderState.ACTIVE: {OrderState.EXTENDED, OrderState.DESTROYED, OrderState.CANCELLED},
-        OrderState.EXTENDED: {OrderState.EXTENDED, OrderState.DESTROYED, OrderState.CANCELLED},
+        OrderState.ACTIVE: {
+            OrderState.EXTENDED,
+            OrderState.DESTROYED,
+            OrderState.DESTROY_FAILED,
+            OrderState.CANCELLED,
+        },
+        OrderState.EXTENDED: {
+            OrderState.EXTENDED,
+            OrderState.DESTROYED,
+            OrderState.DESTROY_FAILED,
+            OrderState.CANCELLED,
+        },
         OrderState.FAILED: {OrderState.PROVISIONING_SCHEDULED, OrderState.CANCELLED},
-        OrderState.CANCELLED: {OrderState.DESTROYED},
+        OrderState.CANCELLED: {OrderState.DESTROYED, OrderState.DESTROY_FAILED},
+        OrderState.DESTROY_FAILED: {OrderState.DESTROYED},
     }
 
     def __init__(self, order: Order, actor=None):
@@ -90,6 +101,11 @@ class OrderStateMachine:
         if new_state == OrderState.CANCELLED:
             self.order.items.exclude(state=OrderState.DESTROYED).update(
                 state=OrderState.CANCELLED,
+                updated_at=timezone.now(),
+            )
+        if new_state == OrderState.DESTROY_FAILED:
+            self.order.items.exclude(state=OrderState.DESTROYED).update(
+                state=OrderState.DESTROY_FAILED,
                 updated_at=timezone.now(),
             )
         if new_state == OrderState.DESTROYED:

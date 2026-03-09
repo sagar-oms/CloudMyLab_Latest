@@ -1,0 +1,565 @@
+---
+
+# Set lab file paths safely
+- name: Set lab file paths safely
+  set_fact:
+    lab_folder: "{{ lab_name_prod.get(lab_name, {}).get('dir', 'general') }}"
+    lab_zip_file: "{{ lab_name_prod.get(lab_name, {}).get('zip', 'unknown.zip') }}"
+    lab_unl_file: "{{ lab_name_prod.get(lab_name, {}).get('unl', 'unknown.unl') }}"
+
+- block:
+    # Check if lab directory already exists
+    - name: Check if lab already exists
+      stat:
+        path: "/opt/unetlab/labs/Users/{{ safe_username }}/{{ lab_unl_file }}"
+      register: lab_file
+      delegate_to: eve-ng
+
+    - set_fact:
+        lab_exists: "{{ lab_file.stat.exists | default(false) }}"
+
+    # Fail if exists
+    - name: Debug if lab already exists
+      debug:
+        msg: "Lab {{ lab_unl_file }} already exists"
+      when: lab_exists
+      delegate_to: eve-ng
+
+    - name: Record lab already exists (skip)
+      set_fact:
+        success_messages: >-
+          {{
+            (success_messages | default({}) | from_yaml)
+            | combine({
+                'eveng_lab': (
+                  ((success_messages | default({}) | from_yaml)['eveng_lab'] | default([]))
+                  + [
+                    (
+                      "Lab '{lab}' already exists for user '{user}'. "
+                      "Skipping lab creation."
+                    ).format(
+                      lab=lab_unl_file,
+                      user=safe_username
+                    )
+                  ]
+                )
+              })
+          }}
+      when: lab_exists
+      delegate_to: localhost
+      run_once: true
+
+  rescue:
+    - name: Record lab existence check failure
+      set_fact:
+        failed_messages: >-
+          {{
+            (failed_messages | default({}) | from_yaml)
+            | combine({
+                'eveng_lab': (
+                  ((failed_messages | default({}) | from_yaml)['eveng_lab'] | default([]))
+                  + [
+                    (
+                      "Failed to verify whether lab '{lab}' exists for user '{user}'. "
+                      "Action: check EVE-NG connectivity, permissions, and filesystem access."
+                    ).format(
+                      lab=lab_unl_file | default('unknown'),
+                      user=safe_username | default('unknown')
+                    )
+                  ]
+                )
+              })
+          }}
+      delegate_to: localhost
+      run_once: true  
+
+- block:
+    # # Ensure tmp dir exists
+    # - name: Ensure tmp directory exists
+    #   file:
+    #     path: "{{ playbook_dir }}/tmp/{{ lab_folder }}"
+    #     state: directory
+    #     mode: '0755'
+
+    # # Copy ZIP into AWX runner
+    # - name: Copy ZIP into runner
+    #   copy:
+    #     src: "{{ lab_folder }}/{{ lab_zip_file }}"
+    #     dest: "{{ playbook_dir }}/tmp/{{ lab_folder }}/{{ lab_zip_file }}"
+
+    # # Unzip ZIP file inside AWX runner
+    # - name: Unzip lab ZIP to tmp directory
+    #   unarchive:
+    #     src: "{{ playbook_dir }}/tmp/{{ lab_folder }}/{{ lab_zip_file }}"
+    #     dest: "{{ playbook_dir }}/tmp/{{ lab_folder }}"
+    #     remote_src: yes
+    #   register: unzip_result
+
+    # # Show contents of tmp directory
+    # - name: Show contents of tmp directory
+    #   command: ls -R {{ playbook_dir }}/tmp
+    #   register: dir_output
+
+    # - debug:
+    #     var: dir_output.stdout
+
+    - name: Prepare temp folder
+      file:
+        path: "{{ playbook_dir }}/tmp/{{ lab_folder }}"
+        state: directory
+        mode: '0755'
+
+    - name: Unpack lab
+      unarchive:
+        src: "{{ lab_folder }}/{{ lab_zip_file }}"
+        dest: "{{ playbook_dir }}/tmp/{{ lab_folder }}"
+
+
+    - name: Record success - lab prep completed
+      set_fact:
+        success_messages: >-
+             {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'eveng_lab': (
+                    ((success_messages | default({}) | from_yaml)['eveng_lab'] | default([]))
+                + [
+                  (
+                    "Lab preparation completed successfully for lab '{lab}'. "
+                    "Artifacts validated, ZIP extracted, and UNL ready for processing. "
+                    "User: '{user}', Temp folder: {tmp_path}"
+                  ).format(
+                    lab=lab_unl_file,
+                    user=safe_username,
+                    tmp_path=playbook_dir ~ '/tmp/' ~ lab_folder
+                      )
+                    ]
+                    )
+                  })
+              }}
+
+  when: not lab_exists
+
+  rescue:
+    - name: Record lab preparation failure
+      set_fact:
+        failed_messages: >-
+          {{
+            (failed_messages | default({}))
+            | combine({
+                'eveng_lab': (
+                  (failed_messages.eveng_lab | default([]))
+                  + [
+                      "Lab preparation failed for lab '"
+                      ~ lab_unl_file
+                      ~ "' (user '"
+                      ~ safe_username
+                      ~ "'). "
+                      ~ "Reason: "
+                      ~ (
+                          copy_zip_result.msg
+                          | default(unzip_result.msg
+                          | default('Unknown error during ZIP copy/unzip'))
+                        )
+                      ~ ". Action: verify ZIP file exists, permissions, and disk space."
+                    ]
+                )
+              })
+          }}
+
+- block:
+    # Install dependencies
+    - name: Install required Python libraries
+      ansible.builtin.pip:
+        name:
+          - pymongo
+        executable: pip3
+
+    # Ensure output dir exists
+    - name: Ensure output directory exists
+      file:
+        path: "{{ playbook_dir }}/tmp/{{ lab_folder }}"
+        state: directory
+        mode: '0777'
+        
+    - name: Count needed PNets
+      manage_pnets:
+        state: count_needed
+        unl_path: "{{ playbook_dir }}/tmp/{{ lab_folder }}/{{ lab_unl_file }}"
+      register: pnet_count_result
+
+    - name: Call API to allocate PNets
+      uri:
+        url: "{{ mongodb_url }}/orders/{{ order_id | urlencode }}/pnet_allocate"
+        method: POST
+        headers:
+          X-API-Token: "{{ api_token }}"
+          Content-Type: "application/json"
+        body_format: json
+        body: >
+          {"count": {{ pnet_count_result.needed | int }}}
+        validate_certs: no
+        return_content: yes
+        status_code: 200, 201
+        timeout: 30
+      register: api_allocation_result
+      when:
+        - pnet_count_result is defined
+        - (pnet_count_result.needed | int) > 0
+      
+    - name: 3. Apply allocation to UNL
+      manage_pnets:
+        state: apply_allocation
+        unl_path: "{{ playbook_dir }}/tmp/{{ lab_folder }}/{{ lab_unl_file }}"
+        out_path: "{{ playbook_dir }}/tmp/{{ lab_folder }}/modified_{{ lab_unl_file }}"
+        allocated_pnets: "{{ api_allocation_result.json.allocated_pnets | default([]) }}"
+      register: pnet_result
+
+    - name: Copy original if no pnets (modified with original pnets)
+      copy:
+        src: "{{ playbook_dir }}/tmp/{{ lab_folder }}/{{ lab_unl_file }}"
+        dest: "{{ playbook_dir }}/tmp/{{ lab_folder }}/modified_{{ lab_unl_file }}"
+      when: pnet_count_result.needed == 0
+
+    - name: Debug manage_pnets result
+      debug:
+        var: pnet_result
+
+    # Fail immediately if allocation failed
+    - name: Fail if pnet application failed
+      debug:
+        msg: "PNet application failed: {{ pnet_result.msg }}"
+      when: pnet_result is defined and (pnet_result.failed is defined and pnet_result.failed)
+
+    # Show tmp folder after successful pnet allocation (run on controller)
+    - name: Show tmp folder after pnet allocation
+      command: ls -lR {{ playbook_dir }}/tmp/{{ lab_folder }}
+      register: after_pnet_ls
+      delegate_to: localhost
+      run_once: true
+      when: 
+        - pnet_result is defined 
+        - (pnet_result.failed is not defined or pnet_result.failed == false)
+
+    - name: Debug tmp folder after pnet allocation
+      debug:
+        var: after_pnet_ls.stdout
+      when: after_pnet_ls is defined
+      delegate_to: localhost
+      run_once: true
+
+  # record success for pnet allocation
+    - name: Record success - PNet allocation succeeded
+      set_fact:
+        success_messages: >-
+           {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'eveng_lab': (
+                    ((success_messages | default({}) | from_yaml)['eveng_lab'] | default([]))
+                + [
+                (
+                  "PNet allocation completed successfully for lab '{lab}'. "
+                  "Network mappings injected and modified UNL generated. "
+                  "User: '{user}', Output file: modified_{lab}"
+                ).format(
+                  lab=lab_unl_file,
+                  user=safe_username
+                )
+                  ]
+                  )
+                })
+            }}
+
+  when: not lab_exists
+            
+  rescue:
+    # If allocation failed → record message on controller (so final debug can see it)
+    - name: Record EVENG PNet allocation failure before stopping
+      set_fact:
+        failed_messages: >-
+            {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'eveng_lab': (
+                    ((failed_messages | default({}) | from_yaml)['eveng_lab'] | default([]))
+                + [
+                (
+                  "PNet allocation failed for lab '{lab}' (user '{user}'). "
+                  "Reason: {reason}. "
+                  "Action: verify PNet availability, config.yml correctness, "
+                  "and UNL file integrity."
+                ).format(
+                  lab=lab_unl_file,
+                  user=safe_username,
+                  reason=(pnet_result.msg | default(pnet_result.stderr | default('No error details returned')))
+                )
+                    ]
+                    )
+                  })
+              }}
+
+- block:
+    # Create dir in EVE-NG
+    - name: Ensure user lab folder exists on EVE-NG
+      file:
+        path: "/opt/unetlab/labs/Users/{{ safe_username }}"
+        state: directory
+        mode: '0755'
+      delegate_to: eve-ng
+
+    # Copy modified UNL back to EVE-NG
+    - name: Copy modified UNL to EVE-NG user directory
+      copy:
+        src: "{{ playbook_dir }}/tmp/{{ lab_folder }}/modified_{{ lab_unl_file }}"
+        dest: "/opt/unetlab/labs/Users/{{ safe_username }}/{{ lab_unl_file }}"
+      delegate_to: eve-ng
+      register: copy_modified_unl_result
+      when: pnet_result.skipped_existing is not defined
+
+    # Stop play if copy failed
+    - name: Debug if copy modified UNL failed
+      debug:
+        msg: "Failed to copy modified UNL to EVE-NG"
+      when:
+        - copy_modified_unl_result is defined
+        - copy_modified_unl_result.failed is defined
+        - copy_modified_unl_result.failed
+      delegate_to: eve-ng
+
+    # Import modified UNL using EVE-NG API
+    # - name: Import modified UNL using EVE-NG API
+    #   command: >
+    #     curl -k -X POST "{{ eve_api_base }}/import"
+    #     -H "Cookie: {{ session_cookie }}"
+    #     -F "path=/opt/unetlab/labs/Users/{{ safe_username }}"
+    #     -F "name={{ lab_unl_file }}"
+    #     -F "file=@/opt/unetlab/labs/Users/{{ safe_username }}/{{ lab_unl_file }}"
+    #   register: import_result
+    #   delegate_to: eve-ng
+
+    # - name: Debug if import failed
+    #   debug:
+    #     msg: "Failed to import lab {{ lab_unl_file }} into EVE-NG"
+    #   when:
+    #     - import_result is defined
+    #     - import_result.rc is defined
+    #     - import_result.rc != 0
+    #   delegate_to: eve-ng
+
+    - name: Check if user Shared folder exists
+      stat:
+        path: "/opt/unetlab/labs/Users/{{ safe_username }}/Shared"
+      register: shared_dir_stat
+      delegate_to: eve-ng
+
+    - name: Cleanup shared folder contents
+      file:
+        path: "/opt/unetlab/labs/Users/{{ safe_username }}/Shared"
+        state: absent
+      delegate_to: eve-ng
+      when: 
+        - shared_dir_stat.stat.exists
+
+    # record success for copy/import
+    - name: Record success - copy/import succeeded
+      set_fact:
+        success_messages: >-
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'eveng_lab': (
+                    ((success_messages | default({}) | from_yaml)['eveng_lab'] | default([]))
+                + [
+              (
+                "Lab '{lab}' copied and imported successfully into EVE-NG. "
+                "User directory validated and API import completed. "
+                "User: '{user}', Destination: /opt/unetlab/labs/Users/{user}/"
+              ).format(
+                lab=lab_unl_file,
+                user=safe_username
+              )
+                  ]
+                  )
+                })
+            }}
+
+  when: not lab_exists
+
+  rescue:
+    # Record failure if copy failed (store on controller)
+    - name: Record EVENG copy modified UNL failure
+      set_fact:
+       failed_messages: >-
+            {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'eveng_lab': (
+                    ((failed_messages | default({}) | from_yaml)['eveng_lab'] | default([]))
+                + [
+                (
+                  "Lab import failed for '{lab}' (user '{user}'). "
+                  "EVE-NG API import did not complete successfully. "
+                  "Return code: {rc}. Output/Error: {stderr}. "
+                  "Action: verify file permissions, API session cookie, "
+                  "and EVE-NG disk space."
+                ).format(
+                  lab=lab_unl_file,
+                  user=safe_username,
+                  rc=(import_result.rc | default('unknown')),
+                  stderr=(import_result.stderr | default(import_result.stdout | default('No output')))
+               )
+                  ]
+                  )
+                })
+            }}
+
+- block:
+    # URL Encode lab name
+    - name: URL-encode lab name
+      set_fact:
+        lab_name_encoded: "{{ lab_unl_file | urlencode }}"
+    
+    - name: Login (Pro) - POST /api/auth/login
+      uri:
+        url: "{{ eve_api_base }}/auth/login"
+        method: POST
+        body_format: json
+        body:
+          username: "{{ safe_username }}"
+          password: "{{ new_password }}"
+          html5: "0"
+        validate_certs: "{{ cert_verify }}"
+        return_content: yes
+        status_code: 200
+      register: user_login_resp
+      retries: 5
+      delay: 20
+      until: user_login_resp.status == 200
+
+    - name: Extract session cookie (CORRECT)
+      set_fact:
+        user_session_cookie: >-
+          {{
+            user_login_resp.cookies
+            | dict2items
+            | map(attribute='key')
+            | zip(user_login_resp.cookies | dict2items | map(attribute='value'))
+            | map('join', '=')
+            | join('; ')
+          }}
+
+    - name: Debug login success
+      debug:
+        msg: "Login successful. Cookie extracted."
+
+    # Get all the nodes
+    - name: Get all nodes from {{ lab_unl_file }}
+      changed_when: false
+      uri:
+        url: "{{ eve_api_base }}/labs/{{ lab_name_encoded }}/nodes"
+        method: GET
+        body_format: json
+        headers:
+          Content-type: application/json
+          Cookie: "{{ user_session_cookie }}"
+        validate_certs: "{{ cert_verify }}"
+      register: all_nodes
+
+    # Start all nodes in sequence from {{ lab_unl_file }} topology in eve-ng
+    - name: Start all nodes from {{ lab_unl_file }} topology in eve-ng
+      changed_when: false
+      uri:
+        url: "{{ eve_api_base }}/labs/{{ lab_name_encoded }}/nodes/{{ item.key }}/start"
+        method: GET
+        body_format: json
+        headers:
+          Content-type: application/json
+          Cookie: "{{ user_session_cookie }}"
+        timeout: 120
+        validate_certs: "{{ cert_verify }}"
+      register: start_node
+      loop: "{{ all_nodes.json.data | dict2items }}"
+      failed_when: false
+      changed_when: false
+
+    # Get running status of nodes
+    - name: Get status of all nodes from {{ lab_unl_file }} to verify running status
+      changed_when: false
+      uri:
+        url: "{{ eve_api_base }}/labs/{{ lab_name_encoded }}/nodes/status"
+        method: GET
+        body_format: json
+        headers:
+          Content-type: application/json
+          Cookie: "{{ user_session_cookie }}"
+        timeout: 120
+        validate_certs: "{{ cert_verify }}"
+      retries: 5
+      delay: 20
+      register: node_status
+
+    # Print status (safe print)
+    - name: Print the {{ lab_unl_file }} status
+      debug:
+        msg: "{{ node_status.json.message | default('No status returned') }}"
+        verbosity: 3
+      delegate_to: localhost
+      run_once: true
+
+    - name: Record success - node operations attempted
+      set_fact:
+        success_messages: >-
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'eveng_lab': (
+                    ((success_messages | default({}) | from_yaml)['eveng_lab'] | default([]))
+                + [
+              (
+                "Node startup workflow completed for lab '{lab}'. "
+                "Login successful, node start requests issued, "
+                "and runtime status checked. "
+                "User: '{user}'. Review node status for final verification."
+              ).format(
+                lab=lab_unl_file,
+                user=safe_username
+              )
+                  ]
+                  )
+                })
+            }}
+
+  rescue:
+    # Record per-node start failures (if any) to failed_messages on controller
+    - name: Record any node start failures
+      set_fact:
+        failed_messages: >-
+            {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'eveng_lab': (
+                    ((failed_messages | default({}) | from_yaml)['eveng_lab'] | default([]))
+                + [
+                (
+                  "Node start failed in lab '{lab}'. "
+                  "Node ID: {node}, User: '{user}'. "
+                  "Response/Error: {resp}. "
+                  "Action: verify node image availability, compute resources, "
+                  "and EVE-NG node logs."
+                ).format(
+                  node=(item.item.key | default('unknown')),
+                  lab=lab_unl_file,
+                  user=safe_username,
+                  resp=(item.stderr | default(item.stdout | default('No output')))
+                )
+                  ]
+                  )
+                })
+            }}
+
+
+
+  
+
+

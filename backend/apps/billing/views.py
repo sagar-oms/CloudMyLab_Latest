@@ -6,6 +6,7 @@ from datetime import timedelta
 import stripe
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
@@ -130,6 +131,8 @@ class StripeWebhookView(APIView):
 
         if event_type == "payment_intent.succeeded":
             self._handle_payment_intent_succeeded(event)
+        if event_type == "checkout.session.completed":
+            self._handle_checkout_session_completed(event)
 
         return Response({"received": True}, status=status.HTTP_200_OK)
 
@@ -165,6 +168,30 @@ class StripeWebhookView(APIView):
             return
         if payment_scope == "extension":
             StripeWebhookView._handle_extension_payment_succeeded(data_object, metadata)
+            return
+
+    @staticmethod
+    def _handle_checkout_session_completed(event: dict) -> None:
+        data_object = event.get("data", {}).get("object", {})
+        metadata = data_object.get("metadata", {})
+        if not isinstance(metadata, dict):
+            return
+
+        payment_scope = metadata.get("payment_scope")
+        payment_intent_id = data_object.get("payment_intent")
+        normalized_payment_intent_id = (
+            payment_intent_id if isinstance(payment_intent_id, str) else data_object.get("id", "")
+        )
+        normalized_data_object = {
+            "id": normalized_payment_intent_id,
+            "metadata": metadata,
+        }
+
+        if payment_scope == "order":
+            StripeWebhookView._handle_order_payment_succeeded(normalized_data_object, metadata)
+            return
+        if payment_scope == "extension":
+            StripeWebhookView._handle_extension_payment_succeeded(normalized_data_object, metadata)
             return
 
     @staticmethod
@@ -211,6 +238,21 @@ class StripeWebhookView(APIView):
 
         order = extension.order
         if order.state not in {OrderState.ACTIVE, OrderState.EXTENDED}:
+            return
+
+        items = list(order.items.select_related("product").all())
+        if not items:
+            return
+
+        max_extension_days = min(item.product.default_duration_days for item in items)
+        already_extended_days = (
+            order.extensions.filter(paid_at__isnull=False)
+            .exclude(id=extension.id)
+            .aggregate(total=Sum("extension_days"))
+            .get("total")
+            or 0
+        )
+        if int(already_extended_days) + int(extension.extension_days) > int(max_extension_days):
             return
 
         extension.stripe_payment_intent_id = data_object.get("id", "")

@@ -1,0 +1,395 @@
+---
+- block:
+    - name: Login to EVE-NG
+      uri:
+        url: "{{ eve_api_base }}/auth/login"
+        method: POST
+        body_format: json
+        body:
+          username: "{{ eveng_api_user }}"
+          password: "{{ eveng_api_pass }}"
+          html5: "0"
+        validate_certs: "{{ cert_verify }}"
+        return_content: yes
+        status_code: 200
+      register: login_resp
+
+    # Extract session cookie
+    - name: Extract session cookie from headers
+      set_fact:
+        session_cookie: "{{ login_resp.set_cookie | default('') }}"
+
+    - name: Record EVE-NG admin login success
+      set_fact:
+        success_messages: >-
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'eveng_user': (
+                    ((success_messages | default({}) | from_yaml)['eveng_user'] | default([]))
+                + [
+              (
+                "EVE-NG API authentication successful. "
+                "Admin user '{user}' logged in to {proto}://{host}:{port}. "
+                "Session cookie acquired and ready for API operations."
+              ).format(
+                user=eveng_api_user,
+                proto=protocol,
+                host=eveng_ip,
+                port=eveng_port
+                  )
+                  ]
+                )
+              })
+          }}
+
+  rescue:
+    # Login failed — update failed_messages.eveng_user list
+    - name: Add login failure message to failed_messages.eveng_user
+      set_fact:
+        failed_messages: >-
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'eveng_user': (
+                    ((failed_messages | default({}) | from_yaml)['eveng_user'] | default([]))
+                + [
+              (
+                "EVE-NG API authentication failed for admin user '{user}'. "
+                "Endpoint: {proto}://{host}:{port}/api/auth/login. "
+                "Error: {err}. "
+                "Action: verify credentials, API availability, and SSL settings."
+              ).format(
+                user=eveng_api_user,
+                proto=protocol,
+                host=eveng_ip,
+                port=eveng_port,
+                err=(login_resp.msg | default('Unknown error'))
+                  )
+                  ]
+                )
+              })
+          }}
+
+
+- name: Install required Python libraries
+  ansible.builtin.pip:
+    name:
+      - pymongo
+    executable: pip3
+
+- name: Delete EVE-NG lab
+  vars:
+    lab_folder: "{{ lab_name_prod.get(lab_name, {}).get('dir', 'general') }}"
+    lab_zip_file: "{{ lab_name_prod.get(lab_name, {}).get('zip', 'unknown.zip') }}"
+    lab_unl_file: "{{ lab_name_prod.get(lab_name, {}).get('unl', 'unknown.unl') }}"
+
+  block:
+    - name: URL-encode lab name
+      set_fact:
+        lab_name_encoded: "{{ lab_unl_file | urlencode }}"
+
+    - name: Get running labs
+      uri:
+        url: "{{ eve_api_base }}/runninglabs"
+        method: GET
+        headers:
+          Cookie: "{{ session_cookie }}"
+        validate_certs: "{{ cert_verify }}"
+      register: running_labs
+
+    - name: Extract lab base name
+      set_fact:
+        lab_base_name: "{{ lab_unl_file | regex_replace('\\.unl$', '') }}"
+
+    - name: Find matching running lab for this user
+      set_fact:
+        running_lab: >-
+          {{
+            running_labs.json.data
+            | selectattr('username', 'equalto', safe_username)
+            | selectattr('labname', 'search',
+                '/Users/' ~ safe_username ~ '/' ~ lab_base_name)
+            | list
+            | first
+          }}
+        
+    - name: Record running lab found
+      set_fact:
+        success_messages: >-
+          {{
+            (success_messages | default({}) | from_yaml)
+            | combine({
+                'eveng_lab': (
+                  ((success_messages | default({}) | from_yaml)['eveng_lab'] | default([]))
+                  + [
+                    (
+                      "Running lab detected for user '{user}'. "
+                      "Lab ID: {labid}. Proceeding with graceful node shutdown."
+                    ).format(
+                      user=safe_username,
+                      labid=running_lab.labid
+                    )
+                  ]
+                )
+              })
+          }}
+      when: running_lab is defined
+
+    - name: Get all nodes from running lab
+      uri:
+        url: "{{ eve_api_base }}/labs/Users/{{ safe_username }}/{{ lab_name_encoded }}/nodes"
+        method: GET
+        headers:
+          Content-type: application/json
+          Cookie: "{{ session_cookie }}"
+        validate_certs: "{{ cert_verify }}"
+      register: all_nodes
+      when: running_lab is defined
+
+    - name: Login as lab user (only if running)
+      uri:
+        url: "{{ eve_api_base }}/auth/login"
+        method: POST
+        body_format: json
+        body:
+          username: "{{ api_username }}"
+          password: "{{ api_password }}"
+          html5: "0"
+        validate_certs: "{{ cert_verify }}"
+        return_content: yes
+        status_code: 200
+      register: login_resp
+      when: running_lab is defined
+
+    # Extract session cookie
+    - name: Extract session cookie from headers
+      set_fact:
+        session_cookie: "{{ login_resp.set_cookie | default('') }}"
+
+    - name: Stop all nodes gracefully
+      uri:
+        url: "{{ eve_api_base }}/labs/{{ lab_name_encoded }}/nodes/{{ item.key }}/stop/stopmode=3"
+        method: GET
+        headers:
+          Content-type: application/json
+          Cookie: "{{ session_cookie }}"
+        validate_certs: "{{ cert_verify }}"
+      loop: "{{ all_nodes.json.data | dict2items }}"
+      register: stop_node
+      ignore_errors: true
+      when: running_lab is defined
+
+    - name: Wait for EVE-NG to settle after stopping nodes
+      pause:
+        seconds: 60
+      when: running_lab is defined
+
+    - name: Record node shutdown completion
+      set_fact:
+        success_messages: >-
+          {{
+            (success_messages | default({}) | from_yaml)
+            | combine({
+                'eveng_lab': (
+                  ((success_messages | default({}) | from_yaml)['eveng_lab'] | default([]))
+                  + [
+                    (
+                      "Graceful shutdown completed for lab '{lab}'. "
+                      "All nodes stop requests issued successfully."
+                    ).format(
+                      lab=lab_unl_file
+                    )
+                  ]
+                )
+              })
+          }}
+      when: running_lab is defined
+
+    - name: Record no running lab found
+      set_fact:
+        success_messages: >-
+          {{
+            (success_messages | default({}) | from_yaml)
+            | combine({
+                'eveng_lab': (
+                  ((success_messages | default({}) | from_yaml)['eveng_lab'] | default([]))
+                  + [
+                    (
+                      "No running lab found for user '{user}' and lab '{lab}'. "
+                      "Node shutdown skipped."
+                    ).format(
+                      user=safe_username,
+                      lab=lab_unl_file
+                    )
+                  ]
+                )
+              })
+          }}
+      when: running_lab is not defined
+      
+    - name: Login to EVE-NG
+      uri:
+        url: "{{ eve_api_base }}/auth/login"
+        method: POST
+        body_format: json
+        body:
+          username: "{{ eveng_api_user }}"
+          password: "{{ eveng_api_pass }}"
+          html5: "0"
+        validate_certs: "{{ cert_verify }}"
+        return_content: yes
+        status_code: 200
+      register: login_resp
+
+    # Extract session cookie
+    - name: Extract session cookie from headers
+      set_fact:
+        session_cookie: "{{ login_resp.set_cookie | default('') }}"
+
+    - name: Destroy the {{ lab_name }} topology in eve-ng
+      changed_when: false
+      uri:
+        url: "{{ eve_api_base }}/labs/Users/{{ safe_username }}/{{ lab_name_encoded }}"
+        method: DELETE
+        # body_format: json
+        headers:
+          Content-type: application/json
+          Cookie: "{{ session_cookie }}"
+        validate_certs: "{{ cert_verify }}"
+        timeout: 120
+      register: result
+      retries: 3
+      delay: 20
+      until: result.status in [200, 404]
+      changed_when: result.status == 200
+      failed_when: false
+
+    - name: Record lab deletion success
+      set_fact:
+        success_messages: >-
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'eveng_lab': (
+                    ((success_messages | default({}) | from_yaml)['eveng_lab'] | default([]))
+                + [
+              (
+                "Lab deletion completed successfully. "
+                "User: '{user}', Lab: '{lab}'. "
+                "Topology removed from EVE-NG filesystem and API index."
+              ).format(
+                user=safe_username,
+                lab=lab_unl_file
+                  )
+                  ]
+                )
+              })
+          }}
+
+    - name: Print the {{ lab_name }} status
+      debug:
+        msg: "{{ result.json.message }}"
+        verbosity: 3
+
+  rescue:
+    - name: Update failed_messages.eveng_lab if any EVE-NG lab shutdown step fails
+      set_fact:
+        failed_messages: >-
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'eveng_lab: (
+                    ((failed_messages | default({}) | from_yaml)['eveng_lab'] | default([]))
+                + [
+              (
+                "EVE-NG lab shutdown or deletion failed. "
+                "User: '{user}', Lab: '{lab}'. "
+                "Error: {err}. "
+                "Action: verify running lab state, API connectivity, "
+                "and filesystem permissions."
+              ).format(
+                user=safe_username,
+                lab=lab_unl_file,
+                err=(result.msg | default('Unknown error'))
+                  )
+                  ]
+                )
+              })
+          }}
+
+- name: Delete EVE-NG user safely
+  block:
+    - name: Get lab list
+      changed_when: false
+      uri:
+        url: "{{ eve_api_base }}/folders/Users/{{ safe_username }}/"
+        method: GET
+        # body_format: json
+        headers:
+          Content-type: application/json
+          Cookie: "{{ session_cookie }}"
+        validate_certs: "{{ cert_verify }}"
+      register: lab_list
+  
+    - name: Delete EVE-NG folder + user
+      uri:
+        url: "{{ item }}"
+        method: DELETE
+        headers:
+          Cookie: "{{ session_cookie }}"
+        status_code: [200,201,404]
+        validate_certs: "{{ cert_verify }}"
+      loop:
+        - "{{ eve_api_base }}/folders/Users/{{ safe_username }}"
+        - "{{ eve_api_base }}/users/{{ safe_username }}"
+      when: (lab_list.json.data.labs | default([])) | length == 0
+
+    - name: Record user deletion success
+      set_fact:
+        success_messages: >-
+          {{
+            (success_messages | default({}))
+            | combine({
+                'eveng_user': (
+                  (success_messages.eveng_user | default([]))
+                  + [
+                      "EVE-NG user '{ safe_username }' had no remaining labs and was removed successfully."
+                    ]
+                )
+              })
+          }}
+      when: (lab_list.json.data.labs | default([])) | length == 0
+
+    - name: Record skip - user not deleted (labs exist)
+      set_fact:
+        success_messages: >-
+          {{
+            (success_messages | default({}))
+            | combine({
+                'eveng_user': (
+                  (success_messages.eveng_user | default([]))
+                  + [
+                      "User '{ safe_username }' was NOT deleted because active labs still exist."
+                    ]
+                )
+              })
+          }}
+      when: (lab_list.json.data.labs | default([])) | length > 0
+
+  rescue:
+    - name: Record user deletion failure
+      set_fact:
+        failed_messages: >-
+          {{
+            (failed_messages | default({}))
+            | combine({
+                'eveng_user': (
+                  (failed_messages.eveng_user | default([]))
+                  + [
+                      "EVE-NG user deletion failed for '{ safe_username }'. "
+                      ~ "Action: verify active labs, session status, and admin permissions."
+                    ]
+                )
+              })
+          }}

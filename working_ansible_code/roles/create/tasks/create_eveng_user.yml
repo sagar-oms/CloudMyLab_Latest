@@ -1,0 +1,277 @@
+---    
+- block:
+    - name: Login (Pro) - POST /api/auth/login
+      uri:
+        url: "{{ eve_api_base }}/auth/login"
+        method: POST
+        body_format: json
+        body:
+          username: "{{ eveng_api_user }}"
+          password: "{{ eveng_api_pass }}"
+          html5: "0"
+        validate_certs: "{{ cert_verify }}"
+        return_content: yes
+        status_code: 200
+      register: login_resp
+      retries: 5
+      delay: 20
+      until: login_resp is succeeded
+
+    - name: Extract session cookie from headers
+      set_fact:
+        session_cookie: "{{ login_resp.set_cookie | default('') }}"
+
+    - name: Debug login success
+      debug:
+        msg: >-
+          EVE-NG API login successful.
+          User: {{ eveng_api_user }},
+          Host: {{ eveng_ip }},
+          Session cookie extracted: {{ session_cookie | length > 0 }}
+
+    - name: Record EVE-NG login success
+      set_fact:
+        success_messages: >-
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'eveng_user': (
+                    ((success_messages | default({}) | from_yaml)['eveng_user'] | default([]))
+                + [
+              (
+                "EVE-NG API login successful for user '{user}' on host '{host}'. "
+                "Session cookie obtained and ready for authenticated API calls."
+              ).format(
+                user=eveng_api_user,
+                host=eveng_ip
+              )
+                  ]
+                )
+              })
+          }}
+      delegate_to: localhost
+      run_once: true
+
+  rescue:
+    - name: Debug login failure
+      debug:
+        msg: >-
+          EVE-NG API login failed after retries.
+          User: {{ eveng_api_user }},
+          Host: {{ eveng_ip }},
+          HTTP status: {{ login_resp.status | default('unknown') }}
+
+    - name: Record EVE-NG login failure
+      set_fact:
+        failed_messages: >-
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'eveng_user': (
+                    ((failed_messages | default({}) | from_yaml)['eveng_user'] | default([]))
+                + [
+              (
+                "EVE-NG API login failed for user '{user}' on host '{host}' "
+                "after multiple retries. Possible causes: invalid credentials, "
+                "API service unavailable, or certificate/SSL issues."
+              ).format(
+                user=eveng_api_user,
+                host=eveng_ip
+              )
+                  ]
+                )
+              })
+          }}
+      delegate_to: localhost
+      run_once: true
+
+# Set user facts
+- name: Set_fact user data
+  set_fact:
+    new_extauth: "internal"
+    new_email: "{{ api_email }}"
+    new_password: "{{ api_password }}"
+    new_name: "{{ api_username }}"
+    new_role: "user"
+    new_cpu: -1
+    new_ram: -1
+    new_html5: "0"
+    new_sat: -1
+    new_expiration: -1
+    new_datestart:  -1
+
+# Sanitize safe_username from supersaas created_by parameter (Remove special chars and replace with _)
+- name: Sanitize safe_username (replace spaces/special chars with "_")
+  set_fact:
+    safe_username: "{{ new_name | regex_replace('[^a-zA-Z0-9_-]', '_') | lower }}"
+
+- block:
+    - name: Set lab file paths safely
+      set_fact:
+        lab_unl_file: "{{ lab_name_prod.get(lab_name, {}).get('unl', 'unknown.unl') }}"
+
+    # Create user
+    - name: Create EVE-NG user (manual cookie)
+      uri:
+        url: "{{ eve_api_base }}/users"
+        method: POST
+        headers:
+          Cookie: "{{ session_cookie }}"
+          Content-Type: "application/json"
+        body_format: json
+        body:
+          username: "{{ safe_username }}"
+          extauth: "{{ new_extauth }}"
+          email: "{{ new_email }}"
+          name: "{{ new_name }}"
+          role: "{{ new_role }}"
+          cpu: "{{ new_cpu }}"
+          ram: "{{ new_ram }}"
+          html5: "{{ new_html5 }}"
+          lab: "{{ lab_unl_file }}"
+          sat: "{{ new_sat }}"
+          expiration: "{{ new_expiration }}"
+          datestart: "{{ new_datestart }}"
+          password: "{{ new_password }}"
+        validate_certs: "{{ cert_verify }}"
+        return_content: yes
+        status_code: [200, 201, 409, 500]
+      register: create_user_resp
+
+    - set_fact:
+        user_exists: create_user_resp.status is defined and create_user_resp.status == 500 and (create_user_resp.json.message is defined and create_user_resp.json.message is search('already exists'))
+
+    # If user already exists (API returns message containing "already exists")
+    - name: Log existing user
+      debug:
+        msg: "User {{ safe_username }} already exists. Switching to update/password-sync flow."
+      when: user_exists
+    
+    - name: Get lab list if user exists
+      changed_when: false
+      uri:
+        url: "{{ eve_api_base }}/folders/Users/{{ safe_username }}/"
+        method: GET
+        # body_format: json
+        headers:
+          Content-type: application/json
+          Cookie: "{{ session_cookie }}"
+        validate_certs: "{{ cert_verify }}"
+      register: lab_list
+      when: user_exists
+
+    - name: Set skip flags
+      set_fact:
+        skip_openstack: true
+        skip_inuvika: true
+      when:
+        - user_exists
+        - (lab_list.json.data.labs | default([])) | length > 0
+
+    - name: Record OpenStack and Inuvika skip reason
+      set_fact:
+        success_messages: >-
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'eveng_user': (
+                    ((success_messages | default({}) | from_yaml)['eveng_user'] | default([]))
+                + [
+              (
+                "Skipping OpenStack provisioning and Inuvika synchronization "
+                "because there are active or assigned labs."
+              ).format(user=safe_username)
+                  ]
+                )
+              })
+          }}
+      when:
+        - skip_openstack | default(false)
+        - skip_inuvika | default(false)
+      delegate_to: localhost
+      run_once: true
+
+    - name: Record existing user as success
+      set_fact:
+        success_messages: >-
+            {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'eveng_user': (
+                    ((success_messages | default({}) | from_yaml)['eveng_user'] | default([]))
+                + [
+                (
+                  "EVE-NG user '{user}' already exists. "
+                  "Account detected successfully; proceeding with validation"
+                ).format(user=safe_username)
+                    ]
+                  )
+                })
+            }}
+      when: user_exists
+      delegate_to: localhost
+      run_once: true
+
+    # If user created successfully (201 or 200)
+    - name: Record user creation success
+      set_fact:
+        success_messages: >-
+            {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'eveng_user': (
+                    ((success_messages | default({}) | from_yaml)['eveng_user'] | default([]))
+                + [
+                (
+                  "EVE-NG user '{user}' created successfully. "
+                  "Account is active and ready for lab access."
+                ).format(user=safe_username)
+                    ]
+                  )
+                })
+            }}
+      when: create_user_resp.status is defined and (create_user_resp.status == 201 or create_user_resp.status == 200)
+      delegate_to: localhost
+      run_once: true
+
+    # Show API response always when block succeeds
+    - name: Show API response for user creation
+      debug:
+        var: create_user_resp.json
+
+  rescue:
+    - name: Debug failure in user creation block
+      debug:
+        msg: >-
+          EVE-NG user creation/update failed.
+          User: {{ safe_username }},
+          HTTP status: {{ create_user_resp.status | default('unknown') }},
+          Error message: {{ create_user_resp.json.message | default('no message') }}
+
+    - name: Record user creation failure to failed_messages
+      set_fact:
+        failed_messages: >-
+           {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'eveng_user': (
+                    ((failed_messages | default({}) | from_yaml)['eveng_user'] | default([]))
+                + [
+                (
+                  "EVE-NG user operation failed for '{user}'. "
+                  "API status: {status}. Error: {error}. "
+                  "Action required: verify API permissions, session cookie validity, "
+                  "and EVE-NG server health."
+                ).format(
+                  user=safe_username,
+                  status=create_user_resp.status | default('unknown'),
+                  error=create_user_resp.json.message | default('no error message')
+                )
+                    ]
+                  )
+                })
+            }}
+
+
+
+

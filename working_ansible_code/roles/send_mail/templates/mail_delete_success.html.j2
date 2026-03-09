@@ -1,0 +1,32 @@
+<h2>Lab Session Completed</h2>
+
+<p>
+    Your allocated lab session
+    {% if lab_name is defined %}
+        (<strong>{{ lab_name }}</strong>)
+    {% endif %}
+    has now ended.
+</p>
+
+{% if (lab_list.json.data.labs | default([])) | length == 0 %}
+<p>
+    Your access to the Inuvika OVD environment has been removed.
+</p>
+
+<p>
+    You will no longer be able to access the previous OVD login URL:
+    <br>
+    <strong>https://{{ api_pod_url }}</strong>
+</p>
+{% endif %}
+
+<p>If you wish to book another session, please use the following link:</p>
+
+<p>
+    <strong>Lab Booking URL:</strong><br>
+    <strong>https://cloudmylab.com</strong>
+</p>
+
+<p>If you have any questions or need assistance, feel free to contact support.</p>
+
+<p>Thank you for using our lab environment.</p>

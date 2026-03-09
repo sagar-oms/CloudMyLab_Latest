@@ -34,7 +34,7 @@ def extension_context(customer: User):
         product_type="network_lab",
         lab_name="extension-webhook-lab",
         per_day_cost_usd=Decimal("80.00"),
-        default_duration_days=1,
+        default_duration_days=7,
         max_duration_days=7,
         is_active=True,
         awx_provision_template_id=1,

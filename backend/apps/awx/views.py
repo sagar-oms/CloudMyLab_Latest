@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 
 from apps.awx.models import AWXJob, AWXJobStatus, AWXJobType, AWXWebhookLog
 from apps.orders.models import OrderState, TriggeredBy
+from apps.orders.access import resolve_access_details
 from apps.orders.services import InvalidStateTransitionError, OrderStateMachine
 
 AWXWebhookPayloadSerializer = inline_serializer(
@@ -110,8 +111,14 @@ class AWXWebhookView(APIView):
 
         if job_type == AWXJobType.PROVISION:
             infrastructure = payload.get("infrastructure") or {}
-            order_item.lab_access_url = payload.get("lab_access_url", "") or ""
-            order_item.lab_credentials = payload.get("lab_credentials")
+            resolved_url, resolved_credentials = resolve_access_details(
+                stored_url=order_item.lab_access_url,
+                stored_credentials=order_item.lab_credentials,
+                callback_payload=payload,
+                launch_payload=awx_job.launch_payload,
+            )
+            order_item.lab_access_url = resolved_url
+            order_item.lab_credentials = resolved_credentials
             order_item.vm_id = infrastructure.get("vm_id", "") or ""
             order_item.network_id = infrastructure.get("network_id", "") or ""
             order_item.router_id = infrastructure.get("router_id", "") or ""

@@ -1,0 +1,199 @@
+---
+# ============================================================
+# CloudMyLab — Provision Lab
+# ============================================================
+# Called by Django when an OrderItem is due for provisioning.
+#
+# Required extra_vars (passed by Django via AWX API):
+#   order_item_id   : UUID of the OrderItem (Django PK)
+#   username        : EVE-NG / Inuvika username (slugified customer username)
+#   email           : Customer email address
+#   lab_name        : Lab product identifier (e.g. "cice_ei_bgp")
+#   new_password    : Generated password for EVE-NG + Inuvika user
+#   duration_days   : Booked duration (informational, passed to callback)
+#   start_time      : ISO8601 start time (informational)
+#   end_time        : ISO8601 end time (informational)
+#   callback_url    : Django webhook URL to POST result to
+#   callback_secret : Shared secret — sent as X-AWX-Token header
+#
+# AWX Credential Store must provide:
+#   EVENG_HOST, EVENG_USERNAME, EVENG_PASSWORD
+#   OPENSTACK_AUTH_URL, OPENSTACK_APP_CRED_ID, OPENSTACK_APP_CRED_SECRET
+#   OPENSTACK_PROJECT_NAME, OPENSTACK_PROJECT_DOMAIN_NAME, OPENSTACK_REGION_NAME
+#   INUVIKA_HOST, INUVIKA_ADMIN_USER, INUVIKA_ADMIN_PASSWORD
+# ============================================================
+
+- name: CloudMyLab — Provision Lab
+  hosts: localhost
+  gather_facts: false
+
+  vars:
+    # Step-level result tracking — each role writes into these dicts
+    steps: {}
+    # Will be populated as:
+    # steps.eveng_user:    {status: success|failed, message: "..."}
+    # steps.eveng_lab:     {status: success|failed, message: "..."}
+    # steps.openstack:     {status: success|failed, message: "..."}
+    # steps.inuvika:       {status: success|failed, message: "..."}
+
+    # Resource facts — populated by roles, consumed by callback
+    vm_id: ""
+    vm_ip: ""
+    shared_vm_ip: ""
+    network_id: ""
+    router_id: ""
+    lab_access_url: ""
+    vdi_session_url: ""
+    provision_skip_openstack: "{{ (PROVISION_SKIP_OPENSTACK | default(false)) | bool }}"
+    provision_skip_inuvika: "{{ (PROVISION_SKIP_INUVIKA | default(false)) | bool }}"
+
+    # Internal: set to true by any role rescue block
+    provisioning_failed: false
+    failure_step: ""
+    failure_message: ""
+
+  tasks:
+    - name: Provision workflow (with guaranteed callback)
+      block:
+        # --------------------------------------------------------
+        # 0. Render config from AWX credential vars
+        # --------------------------------------------------------
+        - name: Render config from credential store vars
+          ansible.builtin.template:
+            src: files/config.yml.j2
+            dest: /tmp/cloudmylab_config_{{ order_item_id }}.yml
+            mode: '0600'
+          delegate_to: localhost
+
+        - name: Load rendered config
+          ansible.builtin.include_vars:
+            file: /tmp/cloudmylab_config_{{ order_item_id }}.yml
+            name: config
+
+        - name: Validate required extra_vars
+          ansible.builtin.assert:
+            that:
+              - order_item_id is defined and order_item_id | length > 0
+              - username is defined and username | length > 0
+              - email is defined and email | length > 0
+              - lab_name is defined and lab_name | length > 0
+              - new_password is defined and new_password | length > 0
+              - callback_url is defined and callback_url | length > 0
+              - callback_secret is defined and callback_secret | length > 0
+            fail_msg: "Missing required extra_vars. Check Django AWXService.launch_provision_job()."
+
+        - name: Validate rendered credential config
+          ansible.builtin.assert:
+            that:
+              - config.EVENG_HOST is defined and config.EVENG_HOST | length > 0
+              - config.EVENG_USERNAME is defined and config.EVENG_USERNAME | length > 0
+              - config.EVENG_PASSWORD is defined and config.EVENG_PASSWORD | length > 0
+              - provision_skip_openstack or (config.OPENSTACK_AUTH_URL is defined and config.OPENSTACK_AUTH_URL | length > 0)
+              - provision_skip_openstack or (config.OPENSTACK_APP_CRED_ID is defined and config.OPENSTACK_APP_CRED_ID | length > 0)
+              - provision_skip_openstack or (config.OPENSTACK_APP_CRED_SECRET is defined and config.OPENSTACK_APP_CRED_SECRET | length > 0)
+              - provision_skip_inuvika or (config.INUVIKA_HOST is defined and config.INUVIKA_HOST | length > 0)
+              - provision_skip_inuvika or (config.INUVIKA_ADMIN_USER is defined and config.INUVIKA_ADMIN_USER | length > 0)
+              - provision_skip_inuvika or (config.INUVIKA_ADMIN_PASSWORD is defined and config.INUVIKA_ADMIN_PASSWORD | length > 0)
+            fail_msg: "Missing required AWX credential values. Check AWX credential binding on template."
+
+        # --------------------------------------------------------
+        # 1. EVE-NG: Create user + upload lab topology
+        # --------------------------------------------------------
+        - name: EVE-NG — create user and provision lab
+          ansible.builtin.include_role:
+            name: eveng
+
+        # --------------------------------------------------------
+        # 2. OpenStack: Provision Windows jumphost + network
+        # --------------------------------------------------------
+        - name: OpenStack — provision jumphost VM
+          ansible.builtin.include_role:
+            name: openstack
+          when:
+            - not provisioning_failed
+            - not provision_skip_openstack
+
+        # --------------------------------------------------------
+        # 3. Inuvika: Create tenant, user, map VDI
+        # --------------------------------------------------------
+        - name: Inuvika — configure VDI access
+          ansible.builtin.include_role:
+            name: inuvika
+          when:
+            - not provisioning_failed
+            - not provision_skip_inuvika
+
+        - name: Mark OpenStack skipped (test mode)
+          ansible.builtin.set_fact:
+            steps: >-
+              {{
+                steps
+                | combine({
+                  'openstack': {
+                    'status': 'skipped',
+                    'message': 'Skipped by PROVISION_SKIP_OPENSTACK flag'
+                  }
+                }, recursive=True)
+              }}
+          when: provision_skip_openstack
+
+        - name: Mark Inuvika skipped (test mode)
+          ansible.builtin.set_fact:
+            steps: >-
+              {{
+                steps
+                | combine({
+                  'inuvika': {
+                    'status': 'skipped',
+                    'message': 'Skipped by PROVISION_SKIP_INUVIKA flag'
+                  }
+                }, recursive=True)
+              }}
+          when: provision_skip_inuvika
+      rescue:
+        - name: Record top-level provisioning failure before callback
+          ansible.builtin.set_fact:
+            provisioning_failed: true
+            failure_step: "{{ failure_step if (failure_step | default('') | length > 0) else 'bootstrap' }}"
+            failure_message: >-
+              {{
+                failure_message
+                if (failure_message | default('') | length > 0)
+                else (ansible_failed_result.msg | default('Provisioning play failed before callback execution'))
+              }}
+            steps: >-
+              {{
+                steps
+                | combine({
+                  'bootstrap': {
+                    'status': 'failed',
+                    'message': (ansible_failed_result.msg | default('Provisioning play failed before callback execution'))
+                  }
+                }, recursive=True)
+              }}
+      always:
+        - name: Compute callback readiness
+          ansible.builtin.set_fact:
+            callback_ready: >-
+              {{
+                (order_item_id is defined and order_item_id | string | length > 0)
+                and (callback_url is defined and callback_url | string | length > 0)
+                and (callback_secret is defined and callback_secret | string | length > 0)
+              }}
+
+        # --------------------------------------------------------
+        # 4. POST callback to Django (always)
+        # --------------------------------------------------------
+        - name: Send result callback to Django
+          ansible.builtin.include_role:
+            name: callback
+          when: callback_ready
+
+        - name: Log callback skip reason
+          ansible.builtin.debug:
+            msg:
+              - "Callback skipped due to missing callback fields."
+              - "order_item_id_present={{ order_item_id is defined and order_item_id | string | length > 0 }}"
+              - "callback_url_present={{ callback_url is defined and callback_url | string | length > 0 }}"
+              - "callback_secret_present={{ callback_secret is defined and callback_secret | string | length > 0 }}"
+          when: not callback_ready

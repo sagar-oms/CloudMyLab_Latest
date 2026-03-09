@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
 
-from apps.core.views import HealthCheckView, IntegrationsStatusView
+from apps.core.views import HealthCheckView, IntegrationsStatusView, OpsRunHealthChecksView, OpsWatchdogView
 
 urlpatterns = [
     path("django-admin/", admin.site.urls),
@@ -16,6 +16,9 @@ urlpatterns = [
     path("api/v1/", include("apps.orders.urls")),
     path("api/v1/", include("apps.products.urls")),
     path("api/v1/", include("apps.qa.urls")),
+    path("api/v1/", include("apps.support.urls")),
     path("api/v1/health", HealthCheckView.as_view(), name="health"),
     path("api/v1/integrations/status", IntegrationsStatusView.as_view(), name="integrations-status"),
+    path("api/v1/admin/ops/watchdog", OpsWatchdogView.as_view(), name="admin-ops-watchdog"),
+    path("api/v1/admin/ops/health-checks/run", OpsRunHealthChecksView.as_view(), name="admin-ops-health-checks-run"),
 ]

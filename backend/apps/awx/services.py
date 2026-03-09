@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import os
 import secrets
 from datetime import datetime
 from uuid import uuid4
 
+from celery import current_app
 import requests
 from django.conf import settings
 from django.utils import timezone
@@ -21,7 +23,12 @@ class AWXService:
 
     def launch_provision_job(self, order_item) -> AWXJob:
         payload = self._build_provision_extra_vars(order_item)
-        awx_job_id = self._launch_template(order_item.product.awx_provision_template_id, payload)
+        awx_job_id = self._launch_template(
+            order_item.product.awx_provision_template_id,
+            payload,
+            AWXJobType.PROVISION,
+        )
+        payload = {**payload, "awx_job_id": awx_job_id, "tower_job_id": awx_job_id}
 
         awx_job = AWXJob.objects.create(
             order_item=order_item,
@@ -33,11 +40,25 @@ class AWXService:
         order_item.current_awx_job_id = awx_job.id
         order_item.state = OrderState.PROVISIONING
         order_item.save(update_fields=["current_awx_job_id", "state", "updated_at"])
+        if self._provisioner_backend() == "ansible":
+            try:
+                self._dispatch_ansible_job(awx_job)
+            except AWXLaunchError as exc:
+                awx_job.status = AWXJobStatus.FAILURE
+                awx_job.error_message = str(exc)
+                awx_job.completed_at = timezone.now()
+                awx_job.save(update_fields=["status", "error_message", "completed_at", "updated_at"])
+                raise
         return awx_job
 
     def launch_destroy_job(self, order_item) -> AWXJob:
         payload = self._build_destroy_extra_vars(order_item)
-        awx_job_id = self._launch_template(order_item.product.awx_destroy_template_id, payload)
+        awx_job_id = self._launch_template(
+            order_item.product.awx_destroy_template_id,
+            payload,
+            AWXJobType.DESTROY,
+        )
+        payload = {**payload, "awx_job_id": awx_job_id, "tower_job_id": awx_job_id}
 
         awx_job = AWXJob.objects.create(
             order_item=order_item,
@@ -48,11 +69,30 @@ class AWXService:
         )
         order_item.current_awx_job_id = awx_job.id
         order_item.save(update_fields=["current_awx_job_id", "updated_at"])
+        if self._provisioner_backend() == "ansible":
+            try:
+                self._dispatch_ansible_job(awx_job)
+            except AWXLaunchError as exc:
+                awx_job.status = AWXJobStatus.FAILURE
+                awx_job.error_message = str(exc)
+                awx_job.completed_at = timezone.now()
+                awx_job.save(update_fields=["status", "error_message", "completed_at", "updated_at"])
+                raise
         return awx_job
 
     def cancel_job(self, awx_job: AWXJob) -> bool:
         if awx_job.status in {AWXJobStatus.SUCCESS, AWXJobStatus.FAILURE, AWXJobStatus.CANCELLED}:
             return False
+
+        backend = self._provisioner_backend()
+        if backend == "ansible":
+            task_id = str((awx_job.callback_payload or {}).get("celery_task_id", "")).strip()
+            if task_id:
+                current_app.control.revoke(task_id, terminate=True, signal="SIGTERM")
+            awx_job.status = AWXJobStatus.CANCELLED
+            awx_job.completed_at = timezone.now()
+            awx_job.save(update_fields=["status", "completed_at", "updated_at"])
+            return True
 
         if settings.AWX_MOCK_MODE:
             awx_job.status = AWXJobStatus.CANCELLED
@@ -64,6 +104,7 @@ class AWXService:
             f"{settings.AWX_BASE_URL}/api/v2/jobs/{awx_job.awx_job_id}/cancel/",
             headers=self._headers(),
             timeout=self.timeout_seconds,
+            verify=settings.AWX_VERIFY_TLS,
         )
         if response.status_code not in {202, 204}:
             return False
@@ -74,6 +115,13 @@ class AWXService:
         return True
 
     def get_job_templates(self) -> list[dict]:
+        backend = self._provisioner_backend()
+        if backend == "ansible":
+            return [
+                {"id": settings.AWX_DEFAULT_PROVISION_TEMPLATE_ID, "name": "Local Provision Playbook"},
+                {"id": settings.AWX_DEFAULT_DESTROY_TEMPLATE_ID, "name": "Local Destroy Playbook"},
+            ]
+
         if settings.AWX_MOCK_MODE:
             return [
                 {"id": settings.AWX_DEFAULT_PROVISION_TEMPLATE_ID, "name": "Mock Provision Template"},
@@ -84,12 +132,17 @@ class AWXService:
             f"{settings.AWX_BASE_URL}/api/v2/job_templates/",
             headers=self._headers(),
             timeout=self.timeout_seconds,
+            verify=settings.AWX_VERIFY_TLS,
         )
         response.raise_for_status()
         data = response.json()
         return data.get("results", [])
 
-    def _launch_template(self, template_id: int, extra_vars: dict) -> int:
+    def _launch_template(self, template_id: int, extra_vars: dict, job_type: AWXJobType) -> int:
+        backend = self._provisioner_backend()
+        if backend == "ansible":
+            return int(datetime.now().timestamp()) + (uuid4().int % 1000)
+
         if settings.AWX_MOCK_MODE:
             return int(datetime.now().timestamp()) + (uuid4().int % 1000)
 
@@ -98,6 +151,7 @@ class AWXService:
             json={"extra_vars": extra_vars},
             headers=self._headers(),
             timeout=self.timeout_seconds,
+            verify=settings.AWX_VERIFY_TLS,
         )
         if response.status_code not in {200, 201, 202}:
             raise AWXLaunchError(f"AWX launch failed with status {response.status_code}")
@@ -116,6 +170,29 @@ class AWXService:
         }
 
     @staticmethod
+    def _provisioner_backend() -> str:
+        backend = str(getattr(settings, "PROVISIONER_BACKEND", "awx")).strip().lower()
+        if backend == "runner":
+            return "ansible"
+        if backend not in {"awx", "ansible"}:
+            return "awx"
+        return backend
+
+    @staticmethod
+    def _dispatch_ansible_job(awx_job: AWXJob) -> None:
+        from apps.awx.tasks import run_ansible_job
+
+        try:
+            async_result = run_ansible_job.apply_async(args=[str(awx_job.id)], queue=settings.ANSIBLE_QUEUE_NAME)
+        except Exception as exc:
+            raise AWXLaunchError(f"Failed to enqueue ansible job: {exc}") from exc
+
+        callback_payload = awx_job.callback_payload or {}
+        callback_payload["celery_task_id"] = async_result.id
+        awx_job.callback_payload = callback_payload
+        awx_job.save(update_fields=["callback_payload", "updated_at"])
+
+    @staticmethod
     def _build_provision_extra_vars(order_item) -> dict:
         customer = order_item.order.customer
         payload = {
@@ -130,13 +207,14 @@ class AWXService:
             "callback_url": settings.AWX_CALLBACK_URL,
             "callback_secret": settings.AWX_CALLBACK_SECRET,
         }
+        payload.update(AWXService._runtime_credential_vars())
         payload.update(order_item.product.resource_metadata or {})
         return payload
 
     @staticmethod
     def _build_destroy_extra_vars(order_item) -> dict:
         customer = order_item.order.customer
-        return {
+        payload = {
             "order_item_id": str(order_item.id),
             "username": customer.email.split("@")[0],
             "lab_name": order_item.product.lab_name,
@@ -146,3 +224,56 @@ class AWXService:
             "callback_url": settings.AWX_CALLBACK_URL,
             "callback_secret": settings.AWX_CALLBACK_SECRET,
         }
+        payload.update(AWXService._runtime_credential_vars())
+        payload.update(order_item.product.resource_metadata or {})
+        return payload
+
+    @staticmethod
+    def _runtime_credential_vars() -> dict[str, str]:
+        keys = [
+            "EVENG_HOST",
+            "EVENG_USERNAME",
+            "EVENG_PASSWORD",
+            "EVENG_BASE_URL",
+            "EVENG_CERT_VERIFY",
+            "EVENG_SKIP_NODE_START",
+            "INUVIKA_HOST",
+            "INUVIKA_ADMIN_USER",
+            "INUVIKA_ADMIN_PASSWORD",
+            "INUVIKA_BASE_API",
+            "INUVIKA_CLIENT_BASE_URL",
+            "INUVIKA_CERT_VERIFY",
+            "INUVIKA_TENANT_DOMAIN",
+            "INUVIKA_SERVER_ESG_ID",
+            "INUVIKA_SERVER_WAS_ID",
+            "INUVIKA_SERVER_FS_ID",
+            "OPENSTACK_AUTH_URL",
+            "OPENSTACK_APP_CRED_ID",
+            "OPENSTACK_APP_CRED_SECRET",
+            "OPENSTACK_PROJECT_NAME",
+            "OPENSTACK_PROJECT_DOMAIN_NAME",
+            "OPENSTACK_REGION_NAME",
+            "OPENSTACK_EXTERNAL_NETWORK_ID",
+            "OPENSTACK_EXTERNAL_NETWORK_NAME",
+            "OPENSTACK_IMAGE_NAME",
+            "OPENSTACK_FLAVOR_NAME",
+            "OPENSTACK_FIND_NETWORK",
+            "OPENSTACK_SUBNET_CIDR",
+            "OPENSTACK_GATEWAY_IP",
+            "OPENSTACK_IS_DHCP_ENABLED",
+            "OPENSTACK_ALLOCATION_POOL_START",
+            "OPENSTACK_ALLOCATION_POOL_END",
+            "OPENSTACK_DNS_NAMESERVERS",
+            "PROVISION_SKIP_OPENSTACK",
+            "PROVISION_SKIP_INUVIKA",
+        ]
+        values: dict[str, str] = {}
+        for key in keys:
+            value = os.getenv(key)
+            if value is None:
+                continue
+            cleaned = str(value).strip()
+            if not cleaned:
+                continue
+            values[key] = cleaned
+        return values

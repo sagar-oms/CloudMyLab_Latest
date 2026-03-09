@@ -32,6 +32,12 @@ class StripeService:
                     "quantity": 1,
                 }
             ],
+            payment_intent_data={
+                "metadata": {
+                    "order_id": str(order.id),
+                    "payment_scope": "order",
+                }
+            },
             metadata={
                 "order_id": str(order.id),
                 "payment_scope": "order",
@@ -64,6 +70,13 @@ class StripeService:
                     "quantity": 1,
                 }
             ],
+            payment_intent_data={
+                "metadata": {
+                    "order_id": str(order.id),
+                    "extension_id": str(extension.id),
+                    "payment_scope": "extension",
+                }
+            },
             metadata={
                 "order_id": str(order.id),
                 "extension_id": str(extension.id),

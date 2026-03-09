@@ -1,0 +1,99 @@
+---
+# ============================================================
+# Role: callback — tasks/main.yml
+# ============================================================
+# Always runs — posts structured result to Django webhook.
+# Django uses this to drive the order state machine.
+#
+# On success: PROVISIONING_COMPLETE → SUPPORT_QA
+# On failure: → FAILED
+#
+# The `steps` dict gives Django step-level visibility so
+# the QA checklist can pre-flag which steps had issues.
+# ============================================================
+
+- name: "[Callback] Determine overall job status"
+  ansible.builtin.set_fact:
+    callback_status: "{{ 'failure' if provisioning_failed else 'success' }}"
+    # AWX job type inferred from the playbook name (provision or destroy)
+    callback_job_type: "{{ 'destroy' if 'destroy' in (awx_job_template_name | default('provision')) else 'provision' }}"
+
+- name: "[Callback] Build success payload"
+  ansible.builtin.set_fact:
+    callback_payload:
+      order_item_id: "{{ order_item_id }}"
+      awx_job_id: "{{ tower_job_id | default(awx_job_id | default(0)) | int }}"
+      job_type: "{{ callback_job_type }}"
+      status: "{{ callback_status }}"
+      steps_completed: "{{ steps }}"
+      # Lab access details (populated by eveng + inuvika roles on success)
+      lab_access_url: "{{ eveng_lab_url | default('') }}"
+      vdi_session_url: "{{ vdi_session_url | default('') }}"
+      lab_credentials:
+        eveng_username: "{{ username | default('') }}"
+        eveng_password: "{{ new_password | default('') }}"
+        eveng_lab_url: "{{ eveng_lab_url | default('') }}"
+        inuvika_username: "{{ config.INUVIKA_USER_LOGIN | default('') }}"
+        inuvika_password: "{{ config.INUVIKA_USER_PASSWORD | default('') }}"
+        vdi_session_url: "{{ vdi_session_url | default('') }}"
+        jumphost_ip: "{{ vm_ip | default('') }}"
+      # OpenStack resource IDs for Django to store (needed for destroy job)
+      infrastructure:
+        vm_id: "{{ vm_id | default('') }}"
+        vm_ip: "{{ vm_ip | default('') }}"
+        shared_vm_ip: "{{ shared_vm_ip | default('') }}"
+        network_id: "{{ network_id | default('') }}"
+        router_id: "{{ router_id | default('') }}"
+      # Failure info (only relevant when status=failure)
+      error_message: "{{ failure_message | default('') }}"
+      failure_step: "{{ failure_step | default('') }}"
+  when: callback_status == 'success'
+
+- name: "[Callback] Build failure payload"
+  ansible.builtin.set_fact:
+    callback_payload:
+      order_item_id: "{{ order_item_id }}"
+      awx_job_id: "{{ tower_job_id | default(awx_job_id | default(0)) | int }}"
+      job_type: "{{ callback_job_type }}"
+      status: "failure"
+      steps_completed: "{{ steps }}"
+      lab_access_url: ""
+      vdi_session_url: ""
+      lab_credentials: {}
+      infrastructure: {}
+      error_message: "{{ failure_message | default('Provisioning failed — see steps_completed for details') }}"
+      failure_step: "{{ failure_step | default('unknown') }}"
+  when: callback_status == 'failure'
+
+- name: "[Callback] POST result to Django"
+  ansible.builtin.uri:
+    url: "{{ callback_url }}"
+    method: POST
+    headers:
+      Content-Type: "application/json"
+      X-AWX-Token: "{{ callback_secret }}"
+    body_format: json
+    body: "{{ callback_payload }}"
+    return_content: true
+    validate_certs: false
+    status_code: 200
+    timeout: 30
+  register: django_callback_response
+  retries: 3
+  delay: 10
+  until: django_callback_response.status == 200
+
+- name: "[Callback] Log callback response"
+  ansible.builtin.debug:
+    msg:
+      - "Callback status: {{ django_callback_response.status }}"
+      - "Job type: {{ callback_job_type }}"
+      - "Result: {{ callback_status }}"
+      - "Order item: {{ order_item_id }}"
+      - "Failure step: {{ failure_step | default('none') }}"
+
+- name: "[Callback] Cleanup temp config file"
+  ansible.builtin.file:
+    path: "/tmp/cloudmylab_config_{{ order_item_id }}.yml"
+    state: absent
+  ignore_errors: true

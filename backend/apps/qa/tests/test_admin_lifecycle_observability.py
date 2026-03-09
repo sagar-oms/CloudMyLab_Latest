@@ -9,7 +9,8 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import User, UserRole
 from apps.audit.models import AuditLog
-from apps.awx.models import AWXJob, AWXJobStatus, AWXJobType
+from apps.awx.models import AWXJob, AWXJobStatus, AWXJobType, AWXWebhookLog
+from apps.billing.models import StripeWebhookLog
 from apps.orders.models import Order, OrderItem, OrderState
 from apps.products.models import Product
 
@@ -156,19 +157,53 @@ def test_admin_cancel_order_rejects_destroyed(admin_client: APIClient, customer_
     assert response.status_code == 400
 
 
-def test_admin_retry_provisioning_from_failed(admin_client: APIClient, customer_user: User, product: Product):
+def test_admin_retry_provisioning_from_failed(
+    admin_client: APIClient,
+    customer_user: User,
+    product: Product,
+    monkeypatch,
+):
     order = _make_order(customer=customer_user, product=product, state=OrderState.FAILED, with_infra=False)
+    item = order.items.first()
+    assert item is not None
+    item.failure_step = "openstack"
+    item.provisioning_error = "No valid host was found."
+    item.save(update_fields=["failure_step", "provisioning_error", "updated_at"])
+
+    def _fake_launch(self, order_item):
+        return AWXJob.objects.create(
+            order_item=order_item,
+            awx_job_id=9921,
+            job_type=AWXJobType.PROVISION,
+            status=AWXJobStatus.PENDING,
+            launch_payload={},
+        )
+
+    monkeypatch.setattr("apps.awx.services.AWXService.launch_provision_job", _fake_launch)
 
     response = admin_client.post(
         f"/api/v1/admin/orders/{order.id}/retry-provisioning",
-        {"notes": "retry now"},
+        {"notes": "retry now", "strategy": "FAILED_STEP"},
         format="json",
     )
 
     assert response.status_code == 200
+    payload = response.json()
+    assert payload["retry_strategy"] == "FAILED_STEP"
+    assert payload["failed_step_context"] == "openstack"
+    assert payload["scope_behavior"] == "logical_failed_step_context"
     order.refresh_from_db()
     assert order.state == OrderState.PROVISIONING
     assert AWXJob.objects.filter(order_item__order=order, job_type=AWXJobType.PROVISION).exists()
+
+    retry_audit = (
+        AuditLog.objects.filter(order=order, event_type="provisioning_retry_triggered")
+        .order_by("-created_at")
+        .first()
+    )
+    assert retry_audit is not None
+    assert retry_audit.metadata["retry_strategy"] == "FAILED_STEP"
+    assert retry_audit.metadata["failed_step_context"] == "openstack"
 
 
 def test_admin_awx_jobs_endpoint_lists_order_jobs(staff_client: APIClient, customer_user: User, product: Product):
@@ -180,6 +215,114 @@ def test_admin_awx_jobs_endpoint_lists_order_jobs(staff_client: APIClient, custo
     payload = response.json()
     assert len(payload) >= 1
     assert payload[0]["awx_job_id"] == 9991
+
+
+def test_admin_order_detail_exposes_failure_recovery_context(staff_client: APIClient, customer_user: User, product: Product):
+    order = _make_order(customer=customer_user, product=product, state=OrderState.FAILED, with_infra=False)
+    item = order.items.first()
+    assert item is not None
+    item.failure_step = "inuvika"
+    item.provisioning_error = "Inuvika auth failed"
+    item.save(update_fields=["failure_step", "provisioning_error", "updated_at"])
+
+    response = staff_client.get(f"/api/v1/admin/orders/{order.id}")
+
+    assert response.status_code == 200
+    payload = response.json()
+    recovery = payload["failure_recovery"]
+    assert recovery["can_retry"] is True
+    assert recovery["default_strategy"] == "FAILED_STEP"
+    assert "FAILED_STEP" in recovery["available_strategies"]
+    assert recovery["last_failure_step"] == "inuvika"
+    assert recovery["last_error_message"] == "Inuvika auth failed"
+    assert "Inuvika" in recovery["recommended_action"]
+
+
+def test_admin_order_logs_endpoint_returns_correlated_channels(staff_client: APIClient, customer_user: User, product: Product):
+    order = _make_order(customer=customer_user, product=product, state=OrderState.PROVISIONING, with_infra=False)
+    item = order.items.first()
+    assert item is not None
+
+    AWXWebhookLog.objects.create(
+        awx_job_id=9991,
+        order_item_id=item.id,
+        status="success",
+    )
+    StripeWebhookLog.objects.create(
+        stripe_event_id="evt_ops_1",
+        event_type="payment_intent.succeeded",
+        payload={
+            "id": "evt_ops_1",
+            "type": "payment_intent.succeeded",
+            "data": {
+                "object": {
+                    "id": "pi_ops_1",
+                    "metadata": {"payment_scope": "order", "order_id": str(order.id)},
+                }
+            },
+        },
+    )
+    AuditLog.objects.create(
+        order=order,
+        actor=customer_user,
+        event_type="state_transitioned",
+        triggered_by="system",
+        before_state=OrderState.PROVISIONING_SCHEDULED,
+        after_state=OrderState.PROVISIONING,
+        metadata={"notes": "workflow started"},
+    )
+
+    response = staff_client.get(f"/api/v1/admin/orders/{order.id}/logs")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload["awx"]) >= 1
+    assert len(payload["stripe"]) >= 1
+    assert len(payload["api"]) >= 1
+    assert len(payload["system"]) >= 1
+    assert "container_runtime_stdout" in payload["unavailable_sources"]
+    assert payload["awx"][0]["channel"] == "awx"
+    assert payload["stripe"][0]["channel"] == "stripe"
+
+
+def test_admin_awx_raw_log_endpoint_returns_runner_file(
+    staff_client: APIClient,
+    customer_user: User,
+    product: Product,
+    settings,
+    tmp_path,
+):
+    order = _make_order(customer=customer_user, product=product, state=OrderState.PROVISIONING, with_infra=False)
+    job = AWXJob.objects.filter(order_item__order=order).first()
+    assert job is not None
+
+    log_dir = tmp_path / "ansible-logs"
+    log_dir.mkdir(parents=True)
+    log_path = log_dir / f"{job.awx_job_id}.log"
+    log_path.write_text("TASK [bootstrap]\nok: [localhost]\n", encoding="utf-8")
+    settings.ANSIBLE_LOG_DIR = str(log_dir)
+
+    response = staff_client.get(
+        f"/api/v1/admin/orders/{order.id}/awx-jobs/{job.id}/raw-log",
+        {"lines": 200},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["source"] == "runner_file"
+    assert payload["awx_job_id"] == job.awx_job_id
+    assert "TASK [bootstrap]" in payload["content"]
+    assert payload["line_count"] >= 1
+
+
+def test_admin_awx_raw_log_endpoint_scoped_to_order(staff_client: APIClient, customer_user: User, product: Product):
+    order_a = _make_order(customer=customer_user, product=product, state=OrderState.PROVISIONING, with_infra=False)
+    order_b = _make_order(customer=customer_user, product=product, state=OrderState.PROVISIONING, with_infra=False)
+    job_b = AWXJob.objects.filter(order_item__order=order_b).first()
+    assert job_b is not None
+
+    response = staff_client.get(f"/api/v1/admin/orders/{order_a.id}/awx-jobs/{job_b.id}/raw-log")
+    assert response.status_code == 404
 
 
 def test_admin_audit_filters_by_event_type(admin_client: APIClient, customer_user: User, product: Product):

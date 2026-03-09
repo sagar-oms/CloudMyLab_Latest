@@ -1,0 +1,62 @@
+- block:
+    - name: Call API for deleting schedule
+      uri:
+        url: "{{ mongodb_url }}/orders/{{ id }}/deleted"
+        method: POST
+        body_format: json
+        body:
+          username: "{{ created_by }}"
+          delete_job_id: "{{ id }}"
+        headers:
+          X-API-Token: "{{ api_token }}"
+          Content-Type: "application/json"
+        return_content: yes
+        validate_certs: no
+        status_code:
+          - 200
+          - 500
+      register: delete_schedule_resp
+
+    - name: Record schedule cleanup success
+      set_fact:
+        success_messages: >-
+          {{
+            (success_messages | default({}) | from_yaml)
+            | combine({
+                'delete_schedule': (
+                  ((success_messages | default({}) | from_yaml)['delete_schedule'] | default([]))
+                  + [
+                    (
+                      "Schedule cleanup successful for user '{user}' "
+                      "with order ID '{order_id}'."
+                    ).format(
+                      user=created_by | default('unknown'),
+                      order_id=id | default('unknown')
+                    )
+                  ]
+                )
+              })
+          }}
+
+
+  rescue:
+    - name: Record schedule cleanup failure
+      set_fact:
+        failed_messages: >-
+          {{
+            (failed_messages | default({}) | from_yaml)
+            | combine({
+                'delete_schedule': (
+                  ((failed_messages | default({}) | from_yaml)['delete_schedule'] | default([]))
+                  + [
+                    (
+                      "Schedule cleanup FAILED for user '{user}' "
+                      "with order ID '{order_id}'."
+                    ).format(
+                      user=created_by | default('unknown'),
+                      order_id=id | default('unknown')
+                    )
+                  ]
+                )
+              })
+          }}

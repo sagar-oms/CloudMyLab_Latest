@@ -19,6 +19,22 @@ class Command(BaseCommand):
         self._seed_test_users()
 
     def _seed_products(self) -> None:
+        default_provision_template_id = int(
+            os.getenv(
+                "DEMO_PRODUCT_DEFAULT_PROVISION_TEMPLATE_ID",
+                settings.AWX_DEFAULT_PROVISION_TEMPLATE_ID,
+            )
+        )
+        default_destroy_template_id = int(
+            os.getenv(
+                "DEMO_PRODUCT_DEFAULT_DESTROY_TEMPLATE_ID",
+                settings.AWX_DEFAULT_DESTROY_TEMPLATE_ID,
+            )
+        )
+
+        def daily_cost(total_price: str, duration_days: int) -> Decimal:
+            return (Decimal(total_price) / Decimal(duration_days)).quantize(Decimal("0.01"))
+
         demo_products = [
             {
                 "name": "Demo Network Lab",
@@ -27,19 +43,12 @@ class Command(BaseCommand):
                 "per_day_cost_usd": Decimal("99.00"),
                 "default_duration_days": 1,
                 "max_duration_days": 7,
-                "awx_provision_template_id": int(
-                    os.getenv(
-                        "DEMO_PRODUCT_1_PROVISION_TEMPLATE_ID",
-                        settings.AWX_DEFAULT_PROVISION_TEMPLATE_ID,
-                    )
-                ),
-                "awx_destroy_template_id": int(
-                    os.getenv(
-                        "DEMO_PRODUCT_1_DESTROY_TEMPLATE_ID",
-                        settings.AWX_DEFAULT_DESTROY_TEMPLATE_ID,
-                    )
-                ),
-                "resource_metadata": {"lab_type": "network"},
+                "awx_provision_template_id": default_provision_template_id,
+                "awx_destroy_template_id": default_destroy_template_id,
+                "resource_metadata": {
+                    "lab_type": "network",
+                    "image_url": "https://images.unsplash.com/photo-1581092919535-7146ff1a5901?auto=format&fit=crop&w=1200&q=80",
+                },
                 "qa_items": [
                     ("eveng_user", "Verify EVE-NG user created", True, 1),
                     ("eveng_lab", "Verify lab uploaded and accessible", True, 2),
@@ -54,22 +63,177 @@ class Command(BaseCommand):
                 "per_day_cost_usd": Decimal("129.00"),
                 "default_duration_days": 1,
                 "max_duration_days": 7,
-                "awx_provision_template_id": int(
-                    os.getenv(
-                        "DEMO_PRODUCT_2_PROVISION_TEMPLATE_ID",
-                        settings.AWX_DEFAULT_PROVISION_TEMPLATE_ID,
-                    )
-                ),
-                "awx_destroy_template_id": int(
-                    os.getenv(
-                        "DEMO_PRODUCT_2_DESTROY_TEMPLATE_ID",
-                        settings.AWX_DEFAULT_DESTROY_TEMPLATE_ID,
-                    )
-                ),
-                "resource_metadata": {"lab_type": "cloud"},
+                "awx_provision_template_id": default_provision_template_id,
+                "awx_destroy_template_id": default_destroy_template_id,
+                "resource_metadata": {
+                    "lab_type": "cloud",
+                    "image_url": "https://images.unsplash.com/photo-1534723328310-e82dad3ee43f?auto=format&fit=crop&w=1200&q=80",
+                },
                 "qa_items": [
                     ("openstack", "Verify OpenStack resources active", True, 1),
                     ("inuvika", "Verify desktop access works", True, 2),
+                ],
+            },
+            {
+                "name": "Cisco Nexus 9000 Virtual Lab",
+                "product_type": "data_center",
+                "lab_name": "Cisco Nexus 9000 Virtual Lab",
+                "per_day_cost_usd": daily_cost("275", 5),
+                "default_duration_days": 5,
+                "max_duration_days": 14,
+                "awx_provision_template_id": default_provision_template_id,
+                "awx_destroy_template_id": default_destroy_template_id,
+                "resource_metadata": {
+                    "lab_type": "data_center",
+                    "image_url": "https://images.unsplash.com/photo-1581092921461-eab10380b2e8?auto=format&fit=crop&w=1200&q=80",
+                },
+                "qa_items": [
+                    ("dc_fabric", "Validate Nexus EVPN/VXLAN fabric baseline", True, 1),
+                    ("dc_access", "Validate lab access and jump-host connectivity", True, 2),
+                ],
+            },
+            {
+                "name": "Cisco HyperFlex Lab",
+                "product_type": "data_center",
+                "lab_name": "Cisco HyperFlex Lab",
+                "per_day_cost_usd": daily_cost("375", 2),
+                "default_duration_days": 2,
+                "max_duration_days": 10,
+                "awx_provision_template_id": default_provision_template_id,
+                "awx_destroy_template_id": default_destroy_template_id,
+                "resource_metadata": {
+                    "lab_type": "data_center",
+                    "image_url": "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=1200&q=80",
+                },
+                "qa_items": [
+                    ("hx_cluster", "Validate HyperFlex cluster control plane", True, 1),
+                    ("hx_storage", "Validate storage policy baseline", True, 2),
+                ],
+            },
+            {
+                "name": "Cisco Nexus Lab",
+                "product_type": "data_center",
+                "lab_name": "Cisco Nexus Lab",
+                "per_day_cost_usd": daily_cost("450", 5),
+                "default_duration_days": 5,
+                "max_duration_days": 14,
+                "awx_provision_template_id": default_provision_template_id,
+                "awx_destroy_template_id": default_destroy_template_id,
+                "resource_metadata": {
+                    "lab_type": "data_center",
+                    "image_url": "https://images.unsplash.com/photo-1520869562399-e772f042f422?auto=format&fit=crop&w=1200&q=80",
+                },
+                "qa_items": [
+                    ("nexus_l2", "Validate Nexus L2/L3 baseline", True, 1),
+                    ("nexus_telemetry", "Validate telemetry exporters", True, 2),
+                ],
+            },
+            {
+                "name": "Cisco UCS LAB",
+                "product_type": "data_center",
+                "lab_name": "Cisco UCS LAB",
+                "per_day_cost_usd": daily_cost("450", 5),
+                "default_duration_days": 5,
+                "max_duration_days": 14,
+                "awx_provision_template_id": default_provision_template_id,
+                "awx_destroy_template_id": default_destroy_template_id,
+                "resource_metadata": {
+                    "lab_type": "data_center",
+                    "image_url": "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1200&q=80",
+                },
+                "qa_items": [
+                    ("ucs_profiles", "Validate UCS service profile template", True, 1),
+                    ("ucs_networking", "Validate UCS fabric interconnect paths", True, 2),
+                ],
+            },
+            {
+                "name": "Cisco MDS Lab",
+                "product_type": "data_center",
+                "lab_name": "Cisco MDS Lab",
+                "per_day_cost_usd": daily_cost("500", 5),
+                "default_duration_days": 5,
+                "max_duration_days": 14,
+                "awx_provision_template_id": default_provision_template_id,
+                "awx_destroy_template_id": default_destroy_template_id,
+                "resource_metadata": {
+                    "lab_type": "data_center",
+                    "image_url": "https://images.unsplash.com/photo-1510751007277-36932aac9ebd?auto=format&fit=crop&w=1200&q=80",
+                },
+                "qa_items": [
+                    ("mds_zoning", "Validate SAN zoning and VSAN mapping", True, 1),
+                    ("mds_monitoring", "Validate SAN health telemetry", True, 2),
+                ],
+            },
+            {
+                "name": "Cisco ACI V2 Lab",
+                "product_type": "data_center",
+                "lab_name": "Cisco ACI V2 Lab",
+                "per_day_cost_usd": daily_cost("625", 6),
+                "default_duration_days": 6,
+                "max_duration_days": 21,
+                "awx_provision_template_id": default_provision_template_id,
+                "awx_destroy_template_id": default_destroy_template_id,
+                "resource_metadata": {
+                    "lab_type": "data_center",
+                    "image_url": "https://images.unsplash.com/photo-1516321497487-e288fb19713f?auto=format&fit=crop&w=1200&q=80",
+                },
+                "qa_items": [
+                    ("aci_fabric", "Validate ACI fabric bring-up state", True, 1),
+                    ("aci_tenant", "Validate tenant and EPG policy", True, 2),
+                ],
+            },
+            {
+                "name": "Cisco ACI-MULTISITE-MultiPOD",
+                "product_type": "data_center",
+                "lab_name": "Cisco ACI-MULTISITE-MultiPOD",
+                "per_day_cost_usd": daily_cost("1000", 6),
+                "default_duration_days": 6,
+                "max_duration_days": 21,
+                "awx_provision_template_id": default_provision_template_id,
+                "awx_destroy_template_id": default_destroy_template_id,
+                "resource_metadata": {
+                    "lab_type": "data_center",
+                    "image_url": "https://images.unsplash.com/photo-1461749280684-dccba630e2f6?auto=format&fit=crop&w=1200&q=80",
+                },
+                "qa_items": [
+                    ("aci_ms_ctrl", "Validate Multi-Site control-plane health", True, 1),
+                    ("aci_ms_policy", "Validate inter-site policy sync", True, 2),
+                ],
+            },
+            {
+                "name": "CCIE Data Center Lab (7 Days)",
+                "product_type": "data_center",
+                "lab_name": "CCIE Data Center Lab",
+                "per_day_cost_usd": daily_cost("1500", 7),
+                "default_duration_days": 7,
+                "max_duration_days": 21,
+                "awx_provision_template_id": default_provision_template_id,
+                "awx_destroy_template_id": default_destroy_template_id,
+                "resource_metadata": {
+                    "lab_type": "data_center",
+                    "image_url": "https://images.unsplash.com/photo-1573164574230-db1d5e960238?auto=format&fit=crop&w=1200&q=80",
+                },
+                "qa_items": [
+                    ("ccie_topology", "Validate CCIE DC topology baseline", True, 1),
+                    ("ccie_services", "Validate core services (DHCP/DNS/NTP)", True, 2),
+                ],
+            },
+            {
+                "name": "CCIE Data Center Lab (30 Days)",
+                "product_type": "data_center",
+                "lab_name": "CCIE Data Center Lab",
+                "per_day_cost_usd": daily_cost("4500", 30),
+                "default_duration_days": 30,
+                "max_duration_days": 30,
+                "awx_provision_template_id": default_provision_template_id,
+                "awx_destroy_template_id": default_destroy_template_id,
+                "resource_metadata": {
+                    "lab_type": "data_center",
+                    "image_url": "https://images.unsplash.com/photo-1551808525-51a94da548ce?auto=format&fit=crop&w=1200&q=80",
+                },
+                "qa_items": [
+                    ("ccie_longrun", "Validate long-duration stability checks", True, 1),
+                    ("ccie_access", "Validate persistent remote-access credentials", True, 2),
                 ],
             },
         ]

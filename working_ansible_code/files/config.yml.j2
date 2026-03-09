@@ -1,0 +1,70 @@
+# Inuvika Configuration
+# ================================
+INUVIKA_HOST: "{{ INUVIKA_HOST }}"
+INUVIKA_ADMIN_USER: "{{ INUVIKA_ADMIN_USER }}"
+INUVIKA_ADMIN_PASSWORD: "{{ INUVIKA_ADMIN_PASSWORD }}"
+
+# Tenant details
+INUVIKA_TENANT_NAME: "{{ username | default('TestLab') | regex_replace('[^A-Za-z0-9_-]', '') }}-Tenant"
+# INUVIKA_TENANT_DOMAIN: "pod{{ order_id }}.nnj-labs.cloudmylab.com"
+INUVIKA_TENANT_DESCRIPTION: "Tenant organization for {{ lab_name | default('Unknown Lab') }}"
+
+# Linux servers shared with tenant
+INUVIKA_LINUX_SERVER_NAMES: ["ESG", "WAS", "FS"]
+INUVIKA_LINUX_SERVER_IDS:
+  ESG: "sou51s"
+  WAS: "ssi19s"
+  FS: "su1n5p"
+
+# User details
+INUVIKA_USER_LOGIN: "{{ username | default('Unknown User') }}"
+INUVIKA_USER_NAME: "{{ username | default('Unknown User') }}"
+INUVIKA_USER_PASSWORD: "{{ new_password | default('Temp@123') }}"
+
+# User group
+INUVIKA_GROUP_NAME: "{{ lab_name | default('TestLab') | regex_replace('[^A-Za-z0-9_-]', '') }}-UserGroup"
+INUVIKA_GROUP_DESCRIPTION: "User Group for {{ lab_name | default('TestLab') }}"
+
+# Server mode
+INUVIKA_SERVER_MODE: "production"
+
+# Logout mode (kill or disconnect)
+INUVIKA_LOGOUT_MODE: "kill"
+
+# Application group
+INUVIKA_APP_GROUP_NAME: "{{ lab_name | default('TestLab') | regex_replace('[^A-Za-z0-9_-]', '') }}-AppGroup"
+INUVIKA_APP_GROUP_DESCRIPTION: "Applications for {{ lab_name | default('TestLab') }}"
+INUVIKA_APP_LIST: ["4", "16", "17", "70"]
+
+# ================================
+# OpenStack Configuration
+# ================================
+OPENSTACK_AUTH_URL: "{{ OPENSTACK_AUTH_URL }}"
+OPENSTACK_APP_CRED_ID: "{{ OPENSTACK_APP_CRED_ID }}"
+OPENSTACK_APP_CRED_SECRET: "{{ OPENSTACK_APP_CRED_SECRET }}"
+OPENSTACK_PROJECT_NAME: "{{ OPENSTACK_PROJECT_NAME }}"
+OPENSTACK_PROJECT_DOMAIN_NAME: "{{ OPENSTACK_PROJECT_DOMAIN_NAME }}"
+OPENSTACK_REGION_NAME: "{{ OPENSTACK_REGION_NAME }}"
+
+# Network details
+OPENSTACK_NETWORK_NAME: "{{ username | default('TestLab') | regex_replace('[^A-Za-z0-9_-]', '') | lower }}-network"
+OPENSTACK_SUBNET_NAME: "{{ username | default('TestLab') | regex_replace('[^A-Za-z0-9_-]', '') | lower }}-subnet"
+OPENSTACK_ROUTER_NAME: "{{ username | default('TestLab') | regex_replace('[^A-Za-z0-9_-]', '') | lower }}-router"
+OPENSTACK_SUBNET_CIDR: "172.16.14.0/24"
+OPENSTACK_EXTERNAL_NETWORK_NAME: "27fa4f88-c81c-4b20-9f78-29ce400be914"
+OPENSTACK_GATEWAY_IP: "172.16.14.1"
+OPENSTACK_IS_DHCP_ENABLED: true
+OPENSTACK_ALLOCATION_POOLS: [{"start": "172.16.14.2", "end": "172.16.14.254"}]
+OPENSTACK_DNS_NAMESERVERS: ["1.1.1.1", "8.8.8.8"]
+
+# VM details
+OPENSTACK_IMAGE_NAME: "CloudinitOVD-RAW"
+OPENSTACK_FLAVOR_NAME: "c04m08"
+OPENSTACK_FIND_NETWORK: "OVD-Network"
+OPENSTACK_SERVER_NAME: "{{ username | default('TestLab') | regex_replace('[^A-Za-z0-9_-]', '') | lower }}-vm"
+OPENSTACK_ADMIN_PASSWORD: "Password@123"
+
+# MongoDB Host
+MONGO_URI: "mongodb://192.168.68.141:27017"
+
+wait_for_server_timeout: 600

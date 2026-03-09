@@ -1,0 +1,48 @@
+"use client";
+
+import { Sidebar } from "./Sidebar";
+import { Header } from "./Header";
+import React, { useEffect, useState } from "react";
+import { AuthUser, isUserRole, UserRole } from "@/lib/types";
+
+export function DashboardLayout({
+    children,
+    role = "CUSTOMER"
+}: {
+    children: React.ReactNode,
+    role?: UserRole
+}) {
+    const [resolvedRole, setResolvedRole] = useState<UserRole>(role);
+
+    useEffect(() => {
+        const rawUser = localStorage.getItem("user");
+        if (!rawUser) {
+            setResolvedRole(role);
+            return;
+        }
+
+        try {
+            const parsed = JSON.parse(rawUser) as Partial<AuthUser>;
+            if (isUserRole(parsed.role)) {
+                setResolvedRole(parsed.role);
+                return;
+            }
+        } catch {
+            // Keep fallback role when local user parsing fails.
+        }
+
+        setResolvedRole(role);
+    }, [role]);
+
+    return (
+        <div className="flex h-screen overflow-hidden bg-[#040b1f] text-slate-50">
+            <Sidebar role={resolvedRole} />
+            <div className="flex flex-col flex-1 min-w-0">
+                <Header />
+                <main className="flex-1 overflow-y-auto bg-[radial-gradient(80%_120%_at_50%_-10%,#0d1f44_0%,#040b1f_55%)] p-4 lg:p-8">
+                    {children}
+                </main>
+            </div>
+        </div>
+    );
+}

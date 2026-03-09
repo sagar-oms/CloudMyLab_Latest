@@ -1,0 +1,57 @@
+---
+# ----------------------------------------------------------
+# Determine if any failures (only for create event)
+# ----------------------------------------------------------
+- name: Determine if any failure occurred
+  set_fact:
+    any_failure: >-
+      {{ (failed_messages.eveng_user | length > 0) or
+         (failed_messages.eveng_lab | length > 0) or
+         (failed_messages.inuvika | length > 0) or
+         (failed_messages.openstack | length > 0) }}
+  when: action | lower in ['create', 'delete']
+
+- name: Mark an order as failed
+  include_tasks: mark_failed.yml
+  when:
+    - any_failure == true
+
+- name: Send failure report to support team
+  community.general.mail:
+    host: "{{ smtp_host }}"               # Specified in vars/main.yml
+    port: "{{ smtp_port }}"               # Specified in vars/main.yml
+    secure: starttls
+    username: "{{ smtp_email }}"          # Specified in AWX credential
+    password: "{{ smtp_password }}"       # Specified in AWX credential
+    from: "{{ smtp_from }}"
+    to:
+      - "{{ smtp_failure_to }}"   
+    cc:
+      - "{{ smtp_failure_cc }}"             
+    subject: "⚠️ Automation Failure Report – Issues Detected"
+    subtype: html
+    body: "{{ lookup('template', 'mail_create_failure.html.j2') }}"
+  when:
+  - action | lower == 'create'
+  - any_failure == true
+  run_once: true
+
+- name: Send failure report to support team
+  community.general.mail:
+    host: "{{ smtp_host }}"               # Specified in vars/main.yml
+    port: "{{ smtp_port }}"               # Specified in vars/main.yml
+    secure: starttls
+    username: "{{ smtp_email }}"          # Specified in AWX credential
+    password: "{{ smtp_password }}"       # Specified in AWX credential
+    from: "{{ smtp_from }}"
+    to:
+      - "{{ smtp_failure_to }}"     
+    cc:
+      - "{{ smtp_failure_cc }}"             
+    subject: "⚠️ Automation Failure Report – Issues Detected while Deletion."
+    subtype: html
+    body: "{{ lookup('template', 'mail_delete_failure.html.j2') }}"
+  when: 
+  - action | lower == 'delete'
+  - any_failure == true
+  run_once: true

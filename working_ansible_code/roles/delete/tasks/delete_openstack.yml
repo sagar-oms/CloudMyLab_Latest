@@ -1,0 +1,326 @@
+---
+#########################################################################
+# OPENSTACK AUTH SETUP
+#########################################################################
+- name: Set OpenStack auth
+  set_fact:
+    os_auth:
+      auth:
+        auth_url: "{{ config.OPENSTACK_AUTH_URL }}"
+        application_credential_id: "{{ config.OPENSTACK_APP_CRED_ID }}"
+        application_credential_secret: "{{ config.OPENSTACK_APP_CRED_SECRET }}"
+      auth_type: "v3applicationcredential"
+      region_name: "{{ config.OPENSTACK_REGION_NAME }}"
+      validate_certs: false
+
+- name: Record success — OpenStack auth context prepared
+  set_fact:
+    success_messages: >-
+      {{
+          (success_messages | default({}) | from_yaml)
+          | combine({
+              'openstack': (
+                ((success_messages | default({}) | from_yaml)['openstack'] | default([]))
+            + [
+          (
+            "OpenStack authentication context initialized successfully. "
+            "Auth URL: {url}, Region: {region}, Auth type: application credential."
+          ).format(
+            url=config.OPENSTACK_AUTH_URL,
+            region=config.OPENSTACK_REGION_NAME
+          )
+                  ]
+                )
+              })
+          }}
+
+#########################################################################
+# DELETE OPENSTACK SERVER
+#########################################################################
+- block:
+  - name: Find OpenStack server
+    openstack.cloud.server_info:
+      auth: "{{ os_auth.auth }}"
+      auth_type: "{{ os_auth.auth_type }}"
+      name: "{{ config.OPENSTACK_SERVER_NAME }}"
+    register: srv_info
+
+  - name: Delete VM if found
+    openstack.cloud.server:
+      state: absent
+      auth: "{{ os_auth.auth }}"
+      auth_type: "{{ os_auth.auth_type }}"
+      name: "{{ config.OPENSTACK_SERVER_NAME }}"
+      wait: yes
+      timeout: 600
+    when: srv_info.servers | length > 0
+
+  - name: Record success — VM deleted
+    set_fact:
+      success_messages: >-
+        {{
+            (success_messages | default({}) | from_yaml)
+            | combine({
+                'openstack': (
+                  ((success_messages | default({}) | from_yaml)['openstack'] | default([]))
+              + [
+            (
+              "Compute instance '{vm}' deleted successfully. "
+              "Deletion confirmed and resources released."
+            ).format(
+              vm=config.OPENSTACK_SERVER_NAME
+            )
+                  ]
+                )
+              })
+          }}
+
+  - name: Record success — VM not found (no deletion needed)
+    set_fact:
+      success_messages: >-
+        {{
+            (success_messages | default({}) | from_yaml)
+            | combine({
+                'openstack': (
+                  ((success_messages | default({}) | from_yaml)['openstack'] | default([]))
+              + [
+            (
+              "Compute instance '{vm}' not found. "
+              "No deletion required; environment already clean."
+            ).format(
+              vm=config.OPENSTACK_SERVER_NAME
+            )
+                  ]
+                )
+              })
+          }}
+    when: srv_info.servers | length == 0
+
+  rescue:
+    - name: Record failure — VM deletion failed
+      set_fact:
+        failed_messages: >-
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((failed_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Failed to delete compute instance '{vm}'. "
+                "Possible causes: instance busy, permission issue, or API error. "
+                "Details: {err}. "
+                "Action: verify instance state and Nova service health."
+              ).format(
+                vm=config.OPENSTACK_SERVER_NAME,
+                err=(
+                  delete_vm_resp.msg
+                  if delete_vm_resp is defined
+                  else "Unknown OpenStack error"
+                )
+                  ]
+                )
+              })
+          }}
+
+#########################################################################
+# DETACH AND DELETE ROUTER
+#########################################################################
+- block:
+  - name: Get router info
+    openstack.cloud.routers_info:
+      auth: "{{ os_auth.auth }}"
+      auth_type: "{{ os_auth.auth_type }}"
+      name: "{{ config.OPENSTACK_ROUTER_NAME }}"
+    register: router_info
+
+  - name: Get subnet info
+    openstack.cloud.subnets_info:
+      auth: "{{ os_auth.auth }}"
+      auth_type: "{{ os_auth.auth_type }}"
+      name: "{{ config.OPENSTACK_SUBNET_NAME }}"
+    register: subnet_info
+
+  - name: Delete router and its subnet
+    openstack.cloud.router:
+      state: absent
+      auth: "{{ os_auth.auth }}"
+      auth_type: "{{ os_auth.auth_type }}"
+      name: "{{ config.OPENSTACK_ROUTER_NAME }}"
+      interfaces:
+        - "{{ subnet_info.subnets[0].id }}"
+    when:
+      - router_info.routers | length > 0
+      - subnet_info.subnets | length > 0
+
+  - name: Record success — router deleted
+    set_fact:
+      success_messages: >-
+        {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((success_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+            (
+              "Router '{router}' deleted successfully. "
+              "Associated subnet interface detached and routing resources cleaned up."
+            ).format(
+              router=config.OPENSTACK_ROUTER_NAME
+            )
+                  ]
+                )
+              })
+          }}
+    when: router_info.routers | length > 0
+
+  - name: Record success — router not found
+    set_fact:
+      success_messages: >-
+        {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((success_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+            (
+              "Router '{router}' not found. "
+              "No routing resources required cleanup."
+            ).format(
+              router=config.OPENSTACK_ROUTER_NAME
+            )
+                  ]
+                )
+              })
+          }}
+    when: router_info.routers | length == 0
+
+  rescue:
+    - name: Record failure — router deletion failed
+      set_fact:
+        failed_messages: >-
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((failed_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Failed to delete router '{router}'. "
+                "Possible causes: attached interfaces still present, "
+                "external gateway not removed, or API permission issues. "
+                "Action: verify subnet detachment and Neutron router state."
+              ).format(
+                router=config.OPENSTACK_ROUTER_NAME
+              )
+                  ]
+                )
+              })
+          }}
+
+#########################################################################
+# DELETE SUBNET
+#########################################################################
+- block:
+  - name: Delete subnet
+    openstack.cloud.subnet:
+      state: absent
+      auth: "{{ os_auth.auth }}"
+      auth_type: "{{ os_auth.auth_type }}"
+      name: "{{ config.OPENSTACK_SUBNET_NAME }}"
+
+  - name: Record success — subnet deleted
+    set_fact:
+      success_messages: >-
+        {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((success_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+            (
+              "Subnet '{subnet}' deleted successfully. "
+              "IP allocation pools and DHCP configuration removed."
+            ).format(
+              subnet=config.OPENSTACK_SUBNET_NAME
+            )
+                  ]
+                )
+              })
+          }}
+
+  rescue:
+    - name: Record failure — subnet deletion failed
+      set_fact:
+        failed_messages: >-
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((failed_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Failed to delete subnet '{subnet}'. "
+                "Possible causes: subnet still attached to a router "
+                "or in use by active ports. "
+                "Action: verify no router interfaces or ports remain."
+              ).format(
+                subnet=config.OPENSTACK_SUBNET_NAME
+              )
+                  ]
+                )
+              })
+          }}
+
+#########################################################################
+# DELETE NETWORK
+#########################################################################
+- block:
+  - name: Delete network
+    openstack.cloud.network:
+      state: absent
+      auth: "{{ os_auth.auth }}"
+      auth_type: "{{ os_auth.auth_type }}"
+      name: "{{ config.OPENSTACK_NETWORK_NAME }}"
+
+  - name: Record success — network deleted
+    set_fact:
+       success_messages: >-
+           {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((success_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Network '{net}' deleted successfully. "
+                "All associated Neutron resources have been cleaned up."
+              ).format(
+                net=config.OPENSTACK_NETWORK_NAME
+                )
+                    ]
+                  )
+                })
+            }}
+
+  rescue:
+    - name: Record failure — network deletion failed
+      set_fact:
+        failed_messages: >-
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((failed_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Failed to delete network '{net}'. "
+                "Possible causes: dependent subnets, ports, or routers still exist. "
+                "Action: ensure all child resources are removed before retrying."
+              ).format(
+                net=config.OPENSTACK_NETWORK_NAME
+              )
+                  ]
+                )
+              })
+          }}

@@ -1,0 +1,452 @@
+---
+- block:
+    - name: Ensure image exists
+      openstack.cloud.image_info:
+        auth: "{{ os_auth.auth }}"
+        auth_type: "{{ os_auth.auth_type }}"
+        image: "{{ config.OPENSTACK_IMAGE_NAME }}"
+      register: image_info
+      run_once: true
+
+    - name: Debug if image not found (within success path)
+      debug:
+        msg: "OpenStack image '{{ config.OPENSTACK_IMAGE_NAME }}' not found."
+      when: (image_info.images | default([]) | length) == 0
+      run_once: true
+
+    - name: Record success - image found
+      set_fact:
+        success_messages: >-
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((success_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "OpenStack image '{img}' located successfully. "
+                "Image is available for instance provisioning."
+              ).format(
+                img=config.OPENSTACK_IMAGE_NAME
+              )
+                  ]
+                )
+              })
+          }}
+      run_once: true
+
+  rescue:
+    - name: Record failure - image
+      set_fact:
+        failed_messages: >-
+            {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((failed_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "OpenStack image '{img}' could not be located. "
+                "Instance creation cannot proceed without a valid image. "
+                "Error details: {err}. "
+                "Action: verify image name, project visibility, "
+                "and Glance service health."
+              ).format(
+                img=config.OPENSTACK_IMAGE_NAME,
+                err=(image_info.msg | default(image_info.stderr | default('No message')))
+                )
+                    ]
+                  )
+                })
+            }}
+      run_once: true
+
+#####################
+# Flavor lookup block
+#####################
+- block:
+    - name: Ensure flavor exists
+      openstack.cloud.compute_flavor_info:
+        auth: "{{ os_auth.auth }}"
+        auth_type: "{{ os_auth.auth_type }}"
+        name: "{{ config.OPENSTACK_FLAVOR_NAME }}"
+      register: flavor_info
+      run_once: true
+
+    - name: Debug if flavor not found (within success path)
+      debug:
+        msg: "OpenStack flavor '{{ config.OPENSTACK_FLAVOR_NAME }}' not found."
+      when: (flavor_info.flavors | default([]) | length) == 0
+      run_once: true
+
+    - name: Record success - flavor found
+      set_fact:
+        success_messages: >-
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((success_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Compute flavor '{fl}' found and validated. "
+                "Flavor is available for server sizing."
+              ).format(
+                fl=config.OPENSTACK_FLAVOR_NAME
+              )
+                  ]
+                )
+              })
+          }}
+      run_once: true
+
+  rescue:
+    - name: Record failure - flavor
+      set_fact:
+        failed_messages: >-
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((failed_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Compute flavor '{fl}' could not be found. "
+                "Server provisioning cannot continue. "
+                "Error details: {err}. "
+                "Action: verify flavor name, quota limits, "
+                "and project permissions."
+              ).format(
+                fl=config.OPENSTACK_FLAVOR_NAME,
+                err=(flavor_info.msg | default(flavor_info.stderr | default('No message')))
+              )
+                  ]
+                )
+              })
+          }}
+      run_once: true
+
+#####################
+# OVD network lookup
+#####################
+- block:
+    - name: Find OVD network
+      openstack.cloud.networks_info:
+        auth: "{{ os_auth.auth }}"
+        auth_type: "{{ os_auth.auth_type }}"
+        filters:
+          name: "{{ config.OPENSTACK_FIND_NETWORK }}"
+      register: ovd_net_info
+      run_once: true
+
+    - name: Debug if OVD network not found (within success path)
+      debug:
+        msg: "OVD network '{{ config.OPENSTACK_FIND_NETWORK }}' not found."
+      when: (ovd_net_info.networks | default([]) | length) == 0
+      run_once: true
+
+    - name: Record success - OVD network found
+      set_fact:
+        success_messages: >-
+          {{ success_messages | combine({
+            'openstack': (success_messages['openstack'] | default([])) + [
+              (
+                "Secondary network '{net}' located successfully. "
+                "Network will be attached as an additional NIC."
+              ).format(
+                net=config.OPENSTACK_FIND_NETWORK
+                )
+                ]
+              })
+          }}
+      run_once: true
+
+  rescue:
+    - name: Record failure - OVD network
+      set_fact:
+        failed_messages: >-
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((failed_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Secondary network '{net}' could not be found. "
+                "Multi-NIC server configuration cannot proceed. "
+                "Error details: {err}. "
+                "Action: verify network name, project access, "
+                "and network visibility."
+              ).format(
+                net=config.OPENSTACK_FIND_NETWORK,
+                err=(ovd_net_info.msg | default(ovd_net_info.stderr | default('No message')))
+              )
+                  ]
+                )
+              })
+          }}
+      run_once: true
+
+#####################
+# Create / update server
+#####################
+- block:
+    - name: Create or update server
+      openstack.cloud.server:
+        auth: "{{ os_auth.auth }}"
+        auth_type: "{{ os_auth.auth_type }}"
+        state: present
+        name: "{{ config.OPENSTACK_SERVER_NAME }}"
+        image: "{{ config.OPENSTACK_IMAGE_NAME }}"
+        flavor: "{{ config.OPENSTACK_FLAVOR_NAME }}"
+        nics:
+          - net-id: "{{ network_res.network.id | default(network_res.openstack_network_id | default(config.OPENSTACK_NETWORK_NAME)) }}"
+          - net-name: "{{ ovd_net_info.networks[0].name }}"
+        config_drive: true
+        userdata: files/windows_cloud_init.ps1
+        wait: yes
+        timeout: "{{ config.wait_for_server_timeout | default(600) }}"
+      register: server_res
+      run_once: true
+
+    - name: Record success - server create/update
+      set_fact:
+        success_messages: >-
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((success_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Server '{name}' successfully ensured. "
+                "State: present, Image: '{img}', Flavor: '{fl}', "
+                "Configuration changed: {chg}."
+              ).format(
+                name=config.OPENSTACK_SERVER_NAME,
+                img=config.OPENSTACK_IMAGE_NAME,
+                fl=config.OPENSTACK_FLAVOR_NAME,
+                chg=(server_res.changed | default(false))
+              )
+                  ]
+                )
+              })
+          }}
+      run_once: true
+
+  rescue:
+    - name: Debug server_res on failure
+      debug:
+        var: server_res
+      run_once: true
+
+    - name: Record failure - server create/update
+      set_fact:
+        failed_messages: >-
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((failed_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Failed to create or update server '{name}'. "
+                "Provisioning did not complete successfully. "
+                "Error details: {err}. "
+                "Action: verify quotas, network availability, "
+                "image/flavor compatibility, and Nova service health."
+              ).format(
+                name=config.OPENSTACK_SERVER_NAME,
+                err=(server_res.msg | default(server_res.stderr | default('No message')))
+              )
+                  ]
+                )
+              })
+          }}
+      run_once: true
+
+#####################
+# Get server details
+#####################
+- block:
+    - name: Get server details
+      openstack.cloud.server_info:
+        auth: "{{ os_auth.auth }}"
+        auth_type: "{{ os_auth.auth_type }}"
+        name: "{{ config.OPENSTACK_SERVER_NAME }}"
+      register: server_info_res
+      retries: 3
+      delay: 5
+      until: server_info_res.servers is defined and server_info_res.servers | length > 0
+      run_once: true
+
+    - name: Record success - server info retrieved
+      set_fact:
+       success_messages: >-
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((success_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Server details retrieved for '{name}'. "
+                "Attached networks and IP assignments are available."
+              ).format(
+                name=config.OPENSTACK_SERVER_NAME
+              )
+                  ]
+                )
+              })
+          }}
+      run_once: true
+
+  rescue:
+    - name: Debug server_info_res on failure
+      debug:
+        var: server_info_res
+      run_once: true
+
+    - name: Record failure - server info
+      set_fact:
+        failed_messages: >-
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((failed_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Unable to retrieve server details for '{name}'. "
+                "Server may not exist or API query failed. "
+                "Error details: {err}. "
+                "Action: confirm server creation status "
+                "and OpenStack API availability."
+              ).format(
+                name=config.OPENSTACK_SERVER_NAME,
+                err=(server_info_res.msg | default(server_info_res.stderr | default('No message')))
+              )
+                  ]
+                )
+              })
+          }}
+      run_once: true
+
+#####################
+# Extract VM IP (preferred then fallback)
+#####################
+- block:
+    - name: Initialize shared_vm_ip and vm_id
+      set_fact:
+        vm_id: ""
+        vm_ip: ""
+        shared_vm_ip: ""
+      run_once: true
+
+    - name: Extract VM IP and ID from preferred network (if present)
+      set_fact:
+        vm_id: "{{ server_info_res.servers[0].id }}"
+        vm_ip: >-
+          {{
+            (
+              server_info_res.servers[0].addresses[new_name ~ '-network']
+              | selectattr('OS-EXT-IPS:type', 'equalto', 'fixed')
+              | selectattr('version', 'equalto', 4)
+              | list
+              | first
+            ).addr | default(vm_ip, true)
+          }}
+        shared_vm_ip: >-
+          {{ (server_info_res.servers[0].addresses[config.OPENSTACK_FIND_NETWORK]
+              | selectattr('OS-EXT-IPS:type','equalto','fixed')
+              | selectattr('version','equalto',4)
+              | list
+              | first).addr | default(shared_vm_ip, true) }}
+      when:
+        - server_info_res is defined
+        - server_info_res.servers is defined
+        - server_info_res.servers | length > 0
+        - server_info_res.servers[0].addresses is defined
+        - config.OPENSTACK_FIND_NETWORK is defined
+        - server_info_res.servers[0].addresses[config.OPENSTACK_FIND_NETWORK] is defined
+      run_once: true
+
+    - name: Fallback - scan addresses and pick first fixed IPv4
+      set_fact:
+        shared_vm_ip: "{{ addr.addr }}"
+      vars:
+        addr: >-
+          {{ (
+              server_info_res.servers[0].addresses
+              | dict2items
+              | map(attribute='value')
+              | sum(start=[])
+              | selectattr('OS-EXT-IPS:type','equalto','fixed')
+              | selectattr('version','equalto',4)
+              | list
+            ) | first | default({}) }}
+      when:
+        - (shared_vm_ip | default('')) == ""
+        - server_info_res is defined
+        - server_info_res.servers is defined
+        - server_info_res.servers | length > 0
+        - server_info_res.servers[0].addresses is defined
+      run_once: true
+
+    - name: Fail if VM IP could not be determined
+      debug:
+        msg: "Failed to determine VM IP for {{ config.OPENSTACK_SERVER_NAME }}. Inspect server_info_res.servers[0].addresses output."
+      when: shared_vm_ip == ""
+      run_once: true
+
+    - name: Record success - shared_vm_ip determined
+      set_fact:
+        success_messages: >-
+          {{
+              (success_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((success_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Virtual machine '{name}' successfully provisioned. "
+                "Primary IPv4 address resolved: {ip}. "
+                "Instance is ready for post-deployment configuration."
+              ).format(
+                name=config.OPENSTACK_SERVER_NAME,
+                ip=(shared_vm_ip | default('unknown'))
+              )
+                  ]
+                )
+              })
+          }}
+      run_once: true
+
+  rescue:
+    - name: Debug vm ip extraction (server_info_res)
+      debug:
+        var: server_info_res
+      run_once: true
+
+    - name: Record failure - shared_vm_ip extraction
+      set_fact:
+        failed_messages: >-
+          {{
+              (failed_messages | default({}) | from_yaml)
+              | combine({
+                  'openstack': (
+                    ((failed_messages | default({}) | from_yaml)['openstack'] | default([]))
+                + [
+              (
+                "Failed to determine IPv4 address for server '{name}'. "
+                "No fixed IPv4 address found on attached networks. "
+                "Action: verify network DHCP configuration, "
+                "port status, and server interface attachments."
+              ).format(
+                name=config.OPENSTACK_SERVER_NAME
+              )
+                  ]
+                )
+              })
+          }}
+      run_once: true

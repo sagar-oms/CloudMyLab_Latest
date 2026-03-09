@@ -1,0 +1,392 @@
+---
+# ============================================================
+# Role: inuvika — tasks/main.yml (provision path)
+# ============================================================
+# Uses /ovd/service/admin endpoint family (Basic auth + org context cookie)
+# compatible with the working standalone Inuvika project.
+# ============================================================
+
+- name: "[Inuvika] Provision VDI access"
+  block:
+    - name: Inuvika — set API defaults
+      ansible.builtin.set_fact:
+        inuvika_base_api: "{{ config.INUVIKA_BASE_API | default('https://' ~ config.INUVIKA_HOST ~ '/ovd/service/admin') }}"
+        inuvika_validate_certs: "{{ config.INUVIKA_VERIFY_TLS | default(false) | bool }}"
+        inuvika_tenant_domain: >-
+          {{
+            (
+              config.INUVIKA_TENANT_DOMAIN
+              | default('', true)
+              | string
+              | trim
+            )
+            or
+            (
+              shared_vm_ip
+              | default(
+                  vm_ip
+                  | default(
+                      config.EVENG_HOST
+                      | default(config.INUVIKA_HOST),
+                      true
+                  ),
+                  true
+              )
+            )
+          }}
+
+    - name: Inuvika — create tenant organisation
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/organization_add"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        body_format: json
+        body:
+          args:
+            - name: "{{ config.INUVIKA_TENANT_NAME }}"
+              domains: ["{{ inuvika_tenant_domain }}"]
+              description: "{{ config.INUVIKA_TENANT_DESCRIPTION }}"
+        return_content: true
+        status_code: [200, 201, 409]
+      register: inuvika_create_tenant
+      failed_when: >-
+        inuvika_create_tenant.status not in [200, 201]
+        and ('already' not in (inuvika_create_tenant.content | default('') | lower))
+
+    - name: Inuvika — list organizations
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/organizations_list"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        body_format: json
+        body: {}
+        return_content: true
+        status_code: 200
+      register: inuvika_org_list
+
+    - name: Inuvika — resolve tenant ID
+      ansible.builtin.set_fact:
+        inuvika_tenant_id: >-
+          {{
+            (
+              (
+                inuvika_org_list.json
+                | default({})
+                | dict2items
+                | selectattr('value.name', 'equalto', config.INUVIKA_TENANT_NAME)
+                | map(attribute='key')
+                | list
+                | first
+              )
+              | default('', true)
+            )
+            or
+            (
+              inuvika_create_tenant.json.id
+              | default(inuvika_create_tenant.json.organization_id, true)
+              | default(inuvika_create_tenant.json, true)
+              | default('', true)
+              | string
+              | trim
+              | regex_replace('^None$', '')
+            )
+          }}
+
+    - name: Inuvika — assert tenant ID exists
+      ansible.builtin.assert:
+        that:
+          - inuvika_tenant_id | length > 0
+        fail_msg: "Inuvika tenant ID could not be resolved after organization_add."
+
+    - name: Inuvika — switch context to tenant
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/organization_select"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        body_format: json
+        body:
+          args:
+            - "{{ inuvika_tenant_id }}"
+            - true
+        return_content: true
+        status_code: [200, 201]
+      register: inuvika_org_select
+
+    - name: Inuvika — init cookie pairs
+      ansible.builtin.set_fact:
+        inuvika_cookie_pairs: []
+
+    - name: Inuvika — collect org cookie pairs
+      ansible.builtin.set_fact:
+        inuvika_cookie_pairs: "{{ inuvika_cookie_pairs + [ item.key ~ '=' ~ (item.value | string) ] }}"
+      loop: "{{ inuvika_org_select.cookies | default({}) | dict2items }}"
+      when: inuvika_org_select.cookies is defined and (inuvika_org_select.cookies | length) > 0
+
+    - name: Inuvika — build org cookie header
+      ansible.builtin.set_fact:
+        inuvika_cookie_header: "{{ inuvika_cookie_pairs | default([]) | join('; ') }}"
+
+    - name: Inuvika — share static Linux servers with tenant
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/server_share"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        headers: "{{ {'Cookie': inuvika_cookie_header} if (inuvika_cookie_header | length > 0) else {} }}"
+        body_format: json
+        body:
+          args:
+            - "{{ item.value }}"
+            - "{{ inuvika_tenant_id }}"
+        return_content: true
+        status_code: [200, 201, 409]
+      loop: "{{ config.INUVIKA_LINUX_SERVER_IDS | default({}) | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      failed_when: false
+
+    - name: Inuvika — create customer user
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/user_add"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        headers: "{{ {'Cookie': inuvika_cookie_header} if (inuvika_cookie_header | length > 0) else {} }}"
+        body_format: json
+        body:
+          args:
+            - "{{ config.INUVIKA_USER_LOGIN }}"
+            - "{{ config.INUVIKA_USER_NAME | default(config.INUVIKA_USER_LOGIN) }}"
+            - "{{ config.INUVIKA_USER_PASSWORD }}"
+        return_content: true
+        status_code: [200, 201, 409]
+      register: inuvika_user_add
+      failed_when: >-
+        inuvika_user_add.status not in [200, 201]
+        and ('already' not in (inuvika_user_add.content | default('') | lower))
+      no_log: true
+
+    - name: Inuvika — create users group
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/users_group_add"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        headers: "{{ {'Cookie': inuvika_cookie_header} if (inuvika_cookie_header | length > 0) else {} }}"
+        body_format: json
+        body:
+          args:
+            - "{{ config.INUVIKA_GROUP_NAME }}"
+            - "{{ config.INUVIKA_GROUP_DESCRIPTION }}"
+        return_content: true
+        status_code: [200, 201]
+      register: inuvika_group_add
+
+    - name: Inuvika — set users group id
+      ansible.builtin.set_fact:
+        inuvika_group_id: "{{ inuvika_group_add.json | string }}"
+
+    - name: Inuvika — add user to users group
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/users_group_add_user"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        headers: "{{ {'Cookie': inuvika_cookie_header} if (inuvika_cookie_header | length > 0) else {} }}"
+        body_format: json
+        body:
+          args:
+            - "{{ config.INUVIKA_USER_LOGIN }}"
+            - "{{ inuvika_group_id }}"
+        return_content: true
+        status_code: [200, 201]
+
+    - name: Inuvika — create application group
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/applications_group_add"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        headers: "{{ {'Cookie': inuvika_cookie_header} if (inuvika_cookie_header | length > 0) else {} }}"
+        body_format: json
+        body:
+          args:
+            - "{{ config.INUVIKA_APP_GROUP_NAME }}"
+            - "{{ config.INUVIKA_APP_GROUP_DESCRIPTION }}"
+        return_content: true
+        status_code: [200, 201]
+      register: inuvika_app_group_add
+
+    - name: Inuvika — set application group id
+      ansible.builtin.set_fact:
+        inuvika_app_group_id: "{{ inuvika_app_group_add.json | string }}"
+
+    - name: Inuvika — add applications to app group
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/applications_group_add_application"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        headers: "{{ {'Cookie': inuvika_cookie_header} if (inuvika_cookie_header | length > 0) else {} }}"
+        body_format: json
+        body:
+          args:
+            - "{{ item }}"
+            - "{{ inuvika_app_group_id }}"
+        return_content: true
+        status_code: [200, 201]
+      loop: "{{ config.INUVIKA_APP_LIST | default([]) }}"
+      failed_when: false
+
+    - name: Inuvika — publish app group to users group
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/publication_add"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        headers: "{{ {'Cookie': inuvika_cookie_header} if (inuvika_cookie_header | length > 0) else {} }}"
+        body_format: json
+        body:
+          args:
+            - "{{ inuvika_group_id }}"
+            - "{{ inuvika_app_group_id }}"
+        return_content: true
+        status_code: [200, 201]
+
+    - name: Inuvika — discover dynamic server by shared VM IP
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/server_info"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        headers: "{{ {'Cookie': inuvika_cookie_header} if (inuvika_cookie_header | length > 0) else {} }}"
+        body_format: json
+        body:
+          args:
+            - "{{ shared_vm_ip }}"
+            - true
+        return_content: true
+        status_code: [200, 201, 404]
+      register: inuvika_server_info
+      when: shared_vm_ip is defined and shared_vm_ip | length > 0
+      failed_when: false
+
+    - name: Inuvika — set discovered server id
+      ansible.builtin.set_fact:
+        inuvika_dynamic_server_id: "{{ inuvika_server_info.json.id | default('') | string }}"
+      when: inuvika_server_info is defined
+
+    - name: Inuvika — register discovered server if needed
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/server_register"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        headers: "{{ {'Cookie': inuvika_cookie_header} if (inuvika_cookie_header | length > 0) else {} }}"
+        body_format: json
+        body:
+          args:
+            - "{{ inuvika_dynamic_server_id }}"
+        return_content: true
+        status_code: [200, 201, 409]
+      when:
+        - inuvika_dynamic_server_id is defined
+        - inuvika_dynamic_server_id | length > 0
+        - not (inuvika_server_info.json.registered | default(false) | bool)
+      failed_when: false
+
+    - name: Inuvika — switch discovered server to production mode
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/server_switch_maintenance"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        headers: "{{ {'Cookie': inuvika_cookie_header} if (inuvika_cookie_header | length > 0) else {} }}"
+        body_format: json
+        body:
+          args:
+            - "{{ inuvika_dynamic_server_id }}"
+            - false
+        return_content: true
+        status_code: [200, 201]
+      when:
+        - inuvika_dynamic_server_id is defined
+        - inuvika_dynamic_server_id | length > 0
+      failed_when: false
+
+    - name: Inuvika — share discovered server with tenant
+      ansible.builtin.uri:
+        url: "{{ inuvika_base_api }}/server_share"
+        method: POST
+        user: "{{ config.INUVIKA_ADMIN_USER }}"
+        password: "{{ config.INUVIKA_ADMIN_PASSWORD }}"
+        force_basic_auth: true
+        validate_certs: "{{ inuvika_validate_certs }}"
+        headers: "{{ {'Cookie': inuvika_cookie_header} if (inuvika_cookie_header | length > 0) else {} }}"
+        body_format: json
+        body:
+          args:
+            - "{{ inuvika_dynamic_server_id }}"
+            - "{{ inuvika_tenant_id }}"
+        return_content: true
+        status_code: [200, 201, 409]
+      when:
+        - inuvika_dynamic_server_id is defined
+        - inuvika_dynamic_server_id | length > 0
+      failed_when: false
+
+    - name: Inuvika — build VDI session URL
+      ansible.builtin.set_fact:
+        vdi_session_url: "{{ config.INUVIKA_CLIENT_BASE_URL }}/ovd/client/start?login={{ config.INUVIKA_USER_LOGIN }}"
+
+    - name: Inuvika — record success
+      ansible.builtin.set_fact:
+        steps: >-
+          {{
+            steps
+            | combine({
+              'inuvika': {
+                'status': 'success',
+                'message': 'VDI tenant and user provisioned for ' ~ username,
+                'vdi_session_url': vdi_session_url,
+                'tenant_id': inuvika_tenant_id
+              }
+            }, recursive=True)
+          }}
+
+  rescue:
+    - name: Inuvika — record provisioning failure
+      ansible.builtin.set_fact:
+        provisioning_failed: true
+        failure_step: "inuvika"
+        failure_message: "Inuvika VDI provisioning failed for user {{ username }}"
+        steps: "{{ steps | combine({'inuvika': {'status': 'failed', 'message': failure_message}}, recursive=True) }}"

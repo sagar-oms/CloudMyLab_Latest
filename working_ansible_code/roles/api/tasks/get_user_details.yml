@@ -1,0 +1,61 @@
+- block:
+    - name: Get user details
+      uri:
+        url: "{{ mongodb_url }}/orders/{{ id | urlencode }}"
+        method: GET
+        headers:
+          X-API-Token: "{{ api_token }}"
+        return_content: yes
+        status_code: 200
+        timeout: 30
+        validate_certs: no
+      register: user_details_resp
+
+    - name: Extract user + OVD data
+      set_fact:
+        # Access details
+        api_username: "{{ data.Access.username | default(omit) }}"
+        api_email: "{{ data.Overview.email | default(omit) }}"
+        api_password: "{{ data.Access.password | default(omit) }}"
+        api_pod_url: "{{ data.Access.pod_url | default(omit) }}"
+
+        # OVD details (if exist)
+        vm_id: "{{ ovd.instance_id | default(omit) }}"
+        vm_ip: "{{ ovd.instance_ips[0] | default(omit) }}"
+        shared_vm_ip: "{{ ovd.instance_ips[1] | default(omit) }}"
+        network_id: "{{ ovd.network_id | default(omit) }}"
+        router_id: "{{ ovd.router_id | default(omit) }}"
+      vars:
+        data: "{{ user_details_resp.json | default({}) }}"
+        ovd: "{{ data | json_query('Resources.OVD_RESOURCES[0]') | default({}) }}"
+
+    - name: Record get_user_details success
+      set_fact:
+        success_messages: >-
+          {{
+            (success_messages | default({}))
+            | combine({
+                'user_details': (
+                  (success_messages.user_details | default([]))
+                  + [
+                      "Fetched user details successfully for user {{ api_username }}."
+                    ]
+                )
+              })
+          }}
+
+  rescue:
+    - name: Record get_user_details failure
+      set_fact:
+        failed_messages: >-
+          {{
+            (failed_messages | default({}))
+            | combine({
+                'user_details': (
+                  (failed_messages.user_details | default([]))
+                  + [
+                      "FAILED to fetch user details for order {{ id }}."
+                    ]
+                )
+              })
+          }}
