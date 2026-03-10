@@ -53,3 +53,6 @@ Thumbs.db
 # Runner artifacts
 runner/logs/
 runner/inventory/
+
+# Git worktrees
+.worktrees/
