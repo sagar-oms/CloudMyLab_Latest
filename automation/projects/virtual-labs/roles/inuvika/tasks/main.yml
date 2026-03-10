@@ -345,7 +345,7 @@
 
     - name: Inuvika — build VDI session URL
       ansible.builtin.set_fact:
-        vdi_session_url: "{{ config.INUVIKA_CLIENT_BASE_URL }}/ovd/client/start?login={{ config.INUVIKA_USER_LOGIN }}"
+        vdi_session_url: "https://{{ inuvika_tenant_domain }}"
 
     - name: Inuvika — record success
       ansible.builtin.set_fact:

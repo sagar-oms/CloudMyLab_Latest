@@ -400,10 +400,7 @@
 
     - name: EVE-NG — build lab access URL
       ansible.builtin.set_fact:
-        eveng_lab_url: >-
-          {{ config.EVENG_BASE_URL }}/#/labs/{{
-            eveng_lab_uuid if (eveng_lab_uuid | length > 0) else import_lab_unl_name
-          }}
+        eveng_lab_url: "https://172.16.15.2"
 
     - name: EVE-NG — record lab upload success
       ansible.builtin.set_fact:
