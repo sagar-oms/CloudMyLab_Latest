@@ -175,7 +175,7 @@
           Cookie: "{{ eveng_admin_cookie }}"
         return_content: true
         validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
-        status_code: [200, 404]
+        status_code: [201, 200, 404]
       register: eveng_delete_user
 
     - name: EVE-NG — record destroy success
