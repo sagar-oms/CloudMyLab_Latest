@@ -146,9 +146,14 @@ class AWXService:
         if settings.AWX_MOCK_MODE:
             return int(datetime.now().timestamp()) + (uuid4().int % 1000)
 
+        launch_data = {"extra_vars": extra_vars}
+        verbosity = getattr(settings, "ANSIBLE_VERBOSITY", 0)
+        if verbosity > 0:
+            launch_data["verbosity"] = verbosity
+
         response = requests.post(
             f"{settings.AWX_BASE_URL}/api/v2/job_templates/{template_id}/launch/",
-            json={"extra_vars": extra_vars},
+            json=launch_data,
             headers=self._headers(),
             timeout=self.timeout_seconds,
             verify=settings.AWX_VERIFY_TLS,
@@ -214,9 +219,11 @@ class AWXService:
     @staticmethod
     def _build_destroy_extra_vars(order_item) -> dict:
         customer = order_item.order.customer
+        creds = order_item.lab_credentials or {}
         payload = {
             "order_item_id": str(order_item.id),
             "username": customer.email.split("@")[0],
+            "eveng_password": creds.get("eveng_password", ""),
             "lab_name": order_item.product.lab_name,
             "vm_id": order_item.vm_id,
             "network_id": order_item.network_id,

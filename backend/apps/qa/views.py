@@ -421,13 +421,13 @@ class AdminOrderAWXRawLogView(APIView):
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
 
         requested_lines = request.query_params.get("lines")
-        tail_lines = 500
+        tail_lines = 2000
         if requested_lines is not None:
             try:
                 tail_lines = int(requested_lines)
             except ValueError as exc:
                 raise ValidationError("lines must be an integer") from exc
-        tail_lines = max(50, min(5000, tail_lines))
+        tail_lines = max(50, min(50000, tail_lines))
 
         content, source, log_path, line_count, truncated = self._read_job_log(job=job, tail_lines=tail_lines)
         payload = {

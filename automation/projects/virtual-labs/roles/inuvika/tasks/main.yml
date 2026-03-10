@@ -12,28 +12,7 @@
       ansible.builtin.set_fact:
         inuvika_base_api: "{{ config.INUVIKA_BASE_API | default('https://' ~ config.INUVIKA_HOST ~ '/ovd/service/admin') }}"
         inuvika_validate_certs: "{{ config.INUVIKA_VERIFY_TLS | default(false) | bool }}"
-        inuvika_tenant_domain: >-
-          {{
-            (
-              config.INUVIKA_TENANT_DOMAIN
-              | default('', true)
-              | string
-              | trim
-            )
-            or
-            (
-              shared_vm_ip
-              | default(
-                  vm_ip
-                  | default(
-                      config.EVENG_HOST
-                      | default(config.INUVIKA_HOST),
-                      true
-                  ),
-                  true
-              )
-            )
-          }}
+        inuvika_tenant_domain: "{{ username }}.nnj-labs.cloudmylab.com"
 
     - name: Inuvika — create tenant organisation
       ansible.builtin.uri:

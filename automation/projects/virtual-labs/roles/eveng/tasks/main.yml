@@ -53,7 +53,7 @@
         body:
           username: "{{ username }}"
           password: "{{ new_password }}"
-          role: "user"
+          role: "admin"
           name: "{{ username }}"
           email: "{{ email }}"
           expiration: "-1"
@@ -67,7 +67,7 @@
           datestart: -1
         return_content: true
         validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
-        status_code: [200, 201, 400, 500]  # some EVE builds return 500 despite creating the user
+        status_code: [200, 201, 409, 500]  # status 409 handled for existing users
       register: eveng_create_user
 
     - name: EVE-NG — verify customer user exists
@@ -104,6 +104,11 @@
       failed_when: false
       ignore_errors: true
       no_log: true
+
+    - name: EVE-NG — store customer session cookie
+      ansible.builtin.set_fact:
+        eveng_user_cookie: "{{ eveng_customer_login.cookies_string }}"
+      when: eveng_customer_login.status == 200
 
     - name: EVE-NG — record user creation success
       ansible.builtin.set_fact:
@@ -189,7 +194,7 @@
         url: "{{ config.EVENG_BASE_URL }}/api/list/networks"
         method: GET
         headers:
-          Cookie: "{{ eveng_cookie }}"
+          Cookie: "{{ eveng_user_cookie | default(eveng_cookie) }}"
         return_content: true
         validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
         status_code: 200
@@ -275,7 +280,7 @@
           - -X
           - POST
           - -H
-          - "Cookie: {{ eveng_cookie }}"
+          - "Cookie: {{ eveng_user_cookie | default(eveng_cookie) }}"
           - -F
           - path=/
           - -F
@@ -300,7 +305,7 @@
         url: "{{ config.EVENG_BASE_URL }}/api/labs/{{ import_lab_unl_name }}"
         method: GET
         headers:
-          Cookie: "{{ eveng_cookie }}"
+          Cookie: "{{ eveng_user_cookie | default(eveng_cookie) }}"
         return_content: true
         validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
         status_code: [200, 404]
@@ -330,7 +335,7 @@
         url: "{{ config.EVENG_BASE_URL }}/api/labs/{{ import_lab_unl_name }}/nodes"
         method: GET
         headers:
-          Cookie: "{{ eveng_cookie }}"
+          Cookie: "{{ eveng_user_cookie | default(eveng_cookie) }}"
         return_content: true
         validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
         status_code: 200
@@ -354,7 +359,7 @@
         url: "{{ config.EVENG_BASE_URL }}/api/labs/{{ import_lab_unl_name }}/nodes/{{ item }}/start"
         method: GET
         headers:
-          Cookie: "{{ eveng_cookie }}"
+          Cookie: "{{ eveng_user_cookie | default(eveng_cookie) }}"
         return_content: true
         validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
         status_code: [200, 400, 404]

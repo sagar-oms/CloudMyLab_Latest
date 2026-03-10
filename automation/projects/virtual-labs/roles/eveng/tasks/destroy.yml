@@ -5,9 +5,78 @@
 # Gracefully stops nodes, deletes lab, deletes user
 # ============================================================
 
-- name: "[EVE-NG] Authenticate for destroy"
+- name: "[EVE-NG] Authenticate as USER to stop labs"
   block:
-    - name: EVE-NG — login
+    - name: EVE-NG — user login
+      ansible.builtin.uri:
+        url: "{{ config.EVENG_BASE_URL }}/api/auth/login"
+        method: POST
+        body_format: json
+        body:
+          username: "{{ username }}"
+          password: "{{ eveng_password }}"
+          html5: "0"
+        return_content: true
+        validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
+        status_code: 200
+      register: eveng_user_login
+      # no_log: true
+      when: eveng_password | default('') | length > 0
+
+    - name: EVE-NG — store user session cookie
+      ansible.builtin.set_fact:
+        eveng_user_cookie: "{{ eveng_user_login.cookies_string }}"
+      when: eveng_user_login.cookies_string is defined
+    
+    - name: EVE-NG — set unique import UNL filename
+      ansible.builtin.set_fact:
+        import_lab_unl_name: "cml_{{ order_item_id | replace('-', '') }}.unl"
+
+    - name: EVE-NG — list user labs
+      ansible.builtin.uri:
+        url: "{{ config.EVENG_BASE_URL }}/api/labs/{{ import_lab_unl_name }}/nodes"
+        method: GET
+        headers:
+          Cookie: "{{ eveng_user_cookie | default('') }}"
+        return_content: true
+        validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
+        status_code: [200, 404]
+      register: all_nodes
+      when: eveng_user_cookie | default('') | length > 0
+
+    # - name: EVE-NG — extract lab list
+    #   ansible.builtin.set_fact:
+    #     eveng_lab_list: "{{ eveng_labs_resp.json.data | default([]) }}"
+    #   when: eveng_labs_resp.json is defined
+
+    - name: EVE-NG — stop nodes in each lab (as user)
+      ansible.builtin.uri:
+        url: "{{ config.EVENG_BASE_URL }}/api/labs/{{ import_lab_unl_name }}/nodes/{{ item.key }}/stop/stopmode=3"
+        method: GET
+        headers:
+          Cookie: "{{ eveng_user_cookie }}"
+        return_content: true
+        validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
+        status_code: [200, 400, 404]
+      loop: "{{ all_nodes.json.data | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      when: eveng_user_cookie | default('') | length > 0
+      ignore_errors: true
+
+    - name: EVE-NG — wait for nodes to stop
+      ansible.builtin.pause:
+        seconds: 10
+      when: (eveng_lab_list | default([]) | length > 0) and (eveng_user_cookie | default('') | length > 0)
+
+  rescue:
+    - name: EVE-NG — record user auth or stop failure (non-blocking)
+      ansible.builtin.debug:
+        msg: "Failed to stop labs as user {{ username }}. Proceeding with admin auth."
+
+- name: "[EVE-NG] Authenticate as ADMIN to delete resources"
+  block:
+    - name: EVE-NG — admin login
       ansible.builtin.uri:
         url: "{{ config.EVENG_BASE_URL }}/api/auth/login"
         method: POST
@@ -19,84 +88,91 @@
         return_content: true
         validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
         status_code: 200
-      register: eveng_login
+      register: eveng_admin_login
       no_log: true
 
-    - name: EVE-NG — store session cookie
+    - name: EVE-NG — store admin session cookie
       ansible.builtin.set_fact:
-        eveng_cookie: "{{ eveng_login.cookies_string }}"
+        eveng_admin_cookie: "{{ eveng_admin_login.cookies_string }}"
 
   rescue:
-    - name: EVE-NG — record auth failure on destroy
+    - name: EVE-NG — record admin auth failure
       ansible.builtin.set_fact:
         provisioning_failed: true
-        failure_step: "eveng_auth"
-        failure_message: "Failed to authenticate to EVE-NG during destroy"
+        failure_step: "eveng_auth_admin"
+        failure_message: "Failed to authenticate to EVE-NG as admin during destroy"
         steps: "{{ steps | combine({'eveng_user': {'status': 'failed', 'message': failure_message}}) }}"
 
-- name: "[EVE-NG] Get customer labs"
+- name: "[EVE-NG] Teardown labs and user"
   block:
-    - name: EVE-NG — list user labs
-      ansible.builtin.uri:
-        url: "{{ config.EVENG_BASE_URL }}/api/users/{{ username }}/labs"
-        method: GET
-        headers:
-          Cookie: "{{ eveng_cookie }}"
-        return_content: true
-        validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
-        status_code: [200, 404]
-      register: eveng_labs_resp
+    # - name: EVE-NG — refresh lab list (as admin)
+    #   ansible.builtin.uri:
+    #     url: "{{ config.EVENG_BASE_URL }}/api/users/{{ username }}/labs"
+    #     method: GET
+    #     headers:
+    #       Cookie: "{{ eveng_admin_cookie }}"
+    #     return_content: true
+    #     validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
+    #     status_code: [200, 404]
+    #   register: eveng_labs_admin_resp
 
-    - name: EVE-NG — extract lab list
+    # - name: EVE-NG — extract admin's view of lab list
+    #   ansible.builtin.set_fact:
+    #     eveng_lab_list: "{{ eveng_labs_admin_resp.json.data | default([]) }}"
+
+    # - name: EVE-NG — ensure nodes are stopped (as admin)
+    #   ansible.builtin.uri:
+    #     url: "{{ config.EVENG_BASE_URL }}/api/labs/{{ item.id }}/nodes/stop"
+    #     method: GET
+    #     headers:
+    #       Cookie: "{{ eveng_admin_cookie }}"
+    #     return_content: true
+    #     validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
+    #     status_code: [200, 400, 404]
+    #   loop: "{{ eveng_lab_list }}"
+    #   loop_control:
+    #     label: "{{ item.id }}"
+    #   ignore_errors: true
+
+    # - name: EVE-NG — delete each lab
+    #   ansible.builtin.uri:
+    #     url: "{{ config.EVENG_BASE_URL }}/api/labs/{{ item.id }}"
+    #     method: DELETE
+    #     headers:
+    #       Cookie: "{{ eveng_admin_cookie }}"
+    #     return_content: true
+    #     validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
+    #     status_code: [200, 404]
+    #   loop: "{{ eveng_lab_list }}"
+    #   loop_control:
+    #     label: "{{ item.id }}"
+
+    - name: EVE-NG — set unique import UNL filename (for destruction)
       ansible.builtin.set_fact:
-        eveng_lab_list: "{{ eveng_labs_resp.json.data | default([]) }}"
+        import_lab_unl_name: "cml_{{ order_item_id | replace('-', '') }}.unl"
 
-  rescue:
-    - name: EVE-NG — record lab list failure
-      ansible.builtin.set_fact:
-        steps: "{{ steps | combine({'eveng_lab': {'status': 'failed', 'message': 'Failed to list labs for ' ~ username}}) }}"
-  when: not provisioning_failed
-
-- name: "[EVE-NG] Stop nodes and delete lab"
-  block:
-    - name: EVE-NG — stop nodes in each lab
+    - name: EVE-NG — destroy the lab topology
       ansible.builtin.uri:
-        url: "{{ config.EVENG_BASE_URL }}/api/labs/{{ item.id }}/nodes/stop"
-        method: GET
-        headers:
-          Cookie: "{{ eveng_cookie }}"
-        return_content: true
-        validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
-        status_code: [200, 400]  # 400 = already stopped
-      loop: "{{ eveng_lab_list }}"
-      loop_control:
-        label: "{{ item.id }}"
-      ignore_errors: true
-
-    - name: EVE-NG — wait for nodes to stop
-      ansible.builtin.pause:
-        seconds: 10
-      when: eveng_lab_list | length > 0
-
-    - name: EVE-NG — delete each lab
-      ansible.builtin.uri:
-        url: "{{ config.EVENG_BASE_URL }}/api/labs/{{ item.id }}"
+        url: "{{ config.EVENG_BASE_URL }}/api/labs/{{ import_lab_unl_name }}"
         method: DELETE
         headers:
-          Cookie: "{{ eveng_cookie }}"
-        return_content: true
+          Content-type: application/json
+          Cookie: "{{ eveng_admin_cookie }}"
         validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
-        status_code: [200, 404]
-      loop: "{{ eveng_lab_list }}"
-      loop_control:
-        label: "{{ item.id }}"
+        timeout: 120
+      register: eveng_lab_delete_result
+      retries: 3
+      delay: 20
+      until: eveng_lab_delete_result.status is defined and eveng_lab_delete_result.status in [200, 404]
+      changed_when: eveng_lab_delete_result.status == 200
+      failed_when: false
 
     - name: EVE-NG — delete customer user account
       ansible.builtin.uri:
         url: "{{ config.EVENG_BASE_URL }}/api/users/{{ username }}"
         method: DELETE
         headers:
-          Cookie: "{{ eveng_cookie }}"
+          Cookie: "{{ eveng_admin_cookie }}"
         return_content: true
         validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
         status_code: [200, 404]
