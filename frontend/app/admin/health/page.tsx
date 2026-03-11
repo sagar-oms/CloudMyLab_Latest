@@ -7,18 +7,26 @@ import {
     Activity,
     AlertTriangle,
     Bot,
+    CalendarRange,
     CheckCircle2,
     CircleDot,
     Clock3,
     CreditCard,
     Database,
+    Download,
+    Filter,
     Loader2,
     RefreshCcw,
+    Search,
     ServerCog,
+    ShieldCheck,
+    Zap,
 } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import api from "@/lib/api";
+import { extractApiErrorMessage } from "@/lib/marketplace";
+import { formatOrderRef } from "@/lib/orderRef";
 import { AuthUser, isStaffRole } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -128,6 +136,35 @@ interface OpsCheckRunResponse {
     checks: OpsCheckResult[];
 }
 
+interface AuditEntry {
+    id: string;
+    event_type: string;
+    triggered_by: string;
+    before_state: string;
+    after_state: string;
+    actor: string | null;
+    actor_email: string | null;
+    order_id: string | null;
+    metadata: Record<string, unknown>;
+    created_at: string;
+}
+
+interface AuditSummary {
+    state_transitions: number;
+    error_events: number;
+    payment_events: number;
+    automation_events: number;
+    unique_actors: number;
+}
+
+interface AuditLogResponse {
+    count: number;
+    next: string | null;
+    previous: string | null;
+    results: AuditEntry[];
+    summary?: AuditSummary;
+}
+
 function loadAuthSnapshot(): { token: string | null; user: AuthUser | null } {
     if (typeof window === "undefined") {
         return { token: null, user: null };
@@ -187,8 +224,15 @@ function formatDateTime(isoDate: string | null | undefined): string {
     });
 }
 
-function formatOrderRef(orderId: string): string {
-    return `#CML-${orderId.replace(/-/g, "").slice(0, 5).toUpperCase()}`;
+function toIsoOrUndefined(localValue: string): string | undefined {
+    if (!localValue.trim()) {
+        return undefined;
+    }
+    const parsed = new Date(localValue);
+    if (Number.isNaN(parsed.getTime())) {
+        return undefined;
+    }
+    return parsed.toISOString();
 }
 
 function customerLabel(customer: QueueCustomer): string {
@@ -219,6 +263,84 @@ function healthTone(statusValue: "ok" | "warning" | "critical"): string {
     }
     return "text-rose-300";
 }
+
+function eventTone(eventType: string): string {
+    const normalized = eventType.toLowerCase();
+    if (normalized.includes("failed") || normalized.includes("error") || normalized.includes("cancel")) {
+        return "border-rose-500/35 bg-rose-500/15 text-rose-200";
+    }
+    if (normalized.includes("transition") || normalized.includes("qa_")) {
+        return "border-blue-500/35 bg-blue-500/15 text-blue-100";
+    }
+    if (normalized.includes("payment") || normalized.includes("stripe")) {
+        return "border-emerald-500/35 bg-emerald-500/15 text-emerald-200";
+    }
+    if (normalized.includes("awx") || normalized.includes("provision") || normalized.includes("destroy")) {
+        return "border-amber-500/35 bg-amber-500/15 text-amber-200";
+    }
+    return "border-slate-500/30 bg-slate-500/10 text-slate-200";
+}
+
+function sourceTone(triggeredBy: string): string {
+    const normalized = triggeredBy.toLowerCase();
+    if (normalized.includes("system")) {
+        return "text-blue-300";
+    }
+    if (normalized.includes("staff") || normalized.includes("admin")) {
+        return "text-amber-200";
+    }
+    if (normalized.includes("customer")) {
+        return "text-emerald-300";
+    }
+    return "text-slate-300";
+}
+
+function metadataSnippet(metadata: Record<string, unknown>): string {
+    const entries = Object.entries(metadata || {});
+    if (entries.length === 0) {
+        return "-";
+    }
+    const compact = entries.slice(0, 3).map(([key, value]) => {
+        const rendered = typeof value === "string" ? value : JSON.stringify(value);
+        return `${key}=${rendered}`;
+    });
+    return compact.join(" | ");
+}
+
+function csvEscape(value: string): string {
+    return `"${value.replaceAll("\"", "\"\"")}"`;
+}
+
+function parsePageFromLink(link: string | null): number | null {
+    if (!link) {
+        return null;
+    }
+    try {
+        const base = typeof window === "undefined" ? "http://localhost" : window.location.origin;
+        const url = new URL(link, base);
+        const rawPage = url.searchParams.get("page");
+        if (!rawPage) {
+            return null;
+        }
+        const parsed = Number.parseInt(rawPage, 10);
+        return Number.isNaN(parsed) ? null : parsed;
+    } catch {
+        return null;
+    }
+}
+
+const EVENT_TYPE_OPTIONS = [
+    "all",
+    "state_transitioned",
+    "qa_item_passed",
+    "qa_item_failed",
+    "payment_intent.succeeded",
+    "payment_intent.payment_failed",
+    "provisioning_retry_triggered",
+    "order_cancelled",
+];
+
+const SOURCE_OPTIONS = ["all", "system", "staff", "customer", "stripe", "webhook"];
 
 function DonutGauge({
     title,
@@ -254,6 +376,15 @@ export default function SystemHealthPage() {
     const [authReady, setAuthReady] = useState(false);
     const [hasToken, setHasToken] = useState(false);
     const [sessionUser, setSessionUser] = useState<AuthUser | null>(null);
+    const [scope, setScope] = useState<"global" | "team">("global");
+    const [searchText, setSearchText] = useState("");
+    const [orderIdFilter, setOrderIdFilter] = useState("");
+    const [eventTypeFilter, setEventTypeFilter] = useState("all");
+    const [sourceFilter, setSourceFilter] = useState("all");
+    const [fromFilter, setFromFilter] = useState("");
+    const [toFilter, setToFilter] = useState("");
+    const [page, setPage] = useState(1);
+    const [perPage, setPerPage] = useState(50);
 
     useEffect(() => {
         const { token, user } = loadAuthSnapshot();
@@ -318,6 +449,40 @@ export default function SystemHealthPage() {
         refetchInterval: 20_000,
     });
 
+    const auditQuery = useQuery({
+        queryKey: [
+            "admin",
+            "global-audit",
+            scope,
+            page,
+            perPage,
+            searchText,
+            orderIdFilter,
+            eventTypeFilter,
+            sourceFilter,
+            fromFilter,
+            toFilter,
+        ],
+        enabled: authReady && hasToken && isStaff,
+        queryFn: async () => {
+            const response = await api.get<AuditLogResponse>("/api/v1/admin/logs/audit", {
+                params: {
+                    scope,
+                    page,
+                    per_page: perPage,
+                    q: searchText.trim() || undefined,
+                    order_id: orderIdFilter.trim() || undefined,
+                    event_type: eventTypeFilter !== "all" ? eventTypeFilter : undefined,
+                    triggered_by: sourceFilter !== "all" ? sourceFilter : undefined,
+                    from: toIsoOrUndefined(fromFilter),
+                    to: toIsoOrUndefined(toFilter),
+                },
+            });
+            return response.data;
+        },
+        refetchInterval: 60_000,
+    });
+
     const runChecksMutation = useMutation({
         mutationFn: async () => {
             const response = await api.post<OpsCheckRunResponse>("/api/v1/admin/ops/health-checks/run", {});
@@ -326,6 +491,7 @@ export default function SystemHealthPage() {
     });
 
     const queueRows = useMemo(() => queueQuery.data?.results ?? [], [queueQuery.data?.results]);
+    const auditRows = useMemo(() => auditQuery.data?.results ?? [], [auditQuery.data?.results]);
 
     const queueSummary = useMemo(() => {
         const byState = new Map<string, number>();
@@ -403,16 +569,61 @@ export default function SystemHealthPage() {
     const deliveryReadyPercent = queueSummary.total > 0
         ? clampPercent((queueSummary.readyForDelivery / queueSummary.total) * 100)
         : 0;
+    const auditSummary = auditQuery.data?.summary;
+    const auditTotalCount = auditQuery.data?.count ?? 0;
+    const auditNextPage = parsePageFromLink(auditQuery.data?.next ?? null);
+    const auditPrevPage = parsePageFromLink(auditQuery.data?.previous ?? null);
+
+    const exportAuditCsv = () => {
+        const header = [
+            "timestamp_utc",
+            "event_type",
+            "source",
+            "actor_email",
+            "order_ref",
+            "before_state",
+            "after_state",
+            "metadata",
+        ];
+        const lines = auditRows.map((row) => {
+            const orderRef = row.order_id ? formatOrderRef(row.order_id) : "";
+            return [
+                csvEscape(new Date(row.created_at).toISOString()),
+                csvEscape(row.event_type),
+                csvEscape(row.triggered_by),
+                csvEscape(row.actor_email || ""),
+                csvEscape(orderRef),
+                csvEscape(row.before_state || ""),
+                csvEscape(row.after_state || ""),
+                csvEscape(JSON.stringify(row.metadata || {})),
+            ].join(",");
+        });
+        const csv = [header.join(","), ...lines].join("\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = `observability-audit-page-${page}.csv`;
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+        URL.revokeObjectURL(url);
+    };
 
     const refreshAll = () => {
         void healthQuery.refetch();
         void integrationsQuery.refetch();
         void queueQuery.refetch();
         void watchdogQuery.refetch();
+        void auditQuery.refetch();
         if (isAdmin) {
             void awxTemplatesQuery.refetch();
         }
     };
+
+    useEffect(() => {
+        setPage(1);
+    }, [scope, perPage, searchText, orderIdFilter, eventTypeFilter, sourceFilter, fromFilter, toFilter]);
 
     if (!authReady) {
         return (
@@ -450,13 +661,13 @@ export default function SystemHealthPage() {
     return (
         <DashboardLayout role="L1_SUPPORT">
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
-                <section className="rounded-2xl border border-[#1d325d] bg-[#06122d] px-5 py-5">
+                <section id="overview" className="rounded-2xl border border-[#1d325d] bg-[#06122d] px-5 py-5">
                     <div className="flex flex-wrap items-start justify-between gap-4">
                         <div>
-                            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#5e8fde]">System Pulse</p>
-                            <h1 className="mt-2 text-3xl font-bold tracking-tight text-white">Infrastructure Health Command Center</h1>
+                            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#5e8fde]">System Health / Command Center</p>
+                            <h1 className="mt-2 text-3xl font-bold tracking-tight text-white">Admin Observability Console</h1>
                             <p className="mt-1 text-sm text-slate-400">
-                                Real-time monitoring for orchestration, scheduling, queue flow, and automation readiness.
+                                Real-time monitoring for orchestration, scheduling, queue flow, automation guardrails, and global audit stream.
                             </p>
                         </div>
                         <div className="flex items-start gap-8">
@@ -487,13 +698,12 @@ export default function SystemHealthPage() {
                                 <CheckCircle2 size={15} className={cn(runChecksMutation.isPending && "animate-pulse")} />
                                 Run Health Checks
                             </button>
-                            <Link
-                                href="/admin/watchdog"
-                                className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#2f5ca0] bg-[#112b55] px-3 text-sm font-semibold text-[#9cc3ff]"
-                            >
-                                <ServerCog size={15} />
-                                Open Watchdog
-                            </Link>
+                            <a href="#watchdog" className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#2f5ca0] bg-[#112b55] px-3 text-sm font-semibold text-[#9cc3ff]">
+                                Watchdog
+                            </a>
+                            <a href="#audit" className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#2f5ca0] bg-[#112b55] px-3 text-sm font-semibold text-[#9cc3ff]">
+                                Audit Stream
+                            </a>
                         </div>
                     </div>
                 </section>
@@ -597,6 +807,22 @@ export default function SystemHealthPage() {
                             </div>
                         </article>
                     ))}
+                </section>
+
+                <section id="watchdog" className="rounded-2xl border border-[#1d325d] bg-[#06122d] px-5 py-4">
+                    <div className="flex items-center justify-between gap-3">
+                        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Runtime Watchdog</h2>
+                        <StatusBadge
+                            status={watchdogQuery.data?.overall_status ?? "unknown"}
+                            variant={
+                                watchdogQuery.data?.overall_status === "critical"
+                                    ? "error"
+                                    : watchdogQuery.data?.overall_status === "warning"
+                                        ? "warning"
+                                        : "success"
+                            }
+                        />
+                    </div>
                 </section>
 
                 <section className="grid gap-4 lg:grid-cols-2">
@@ -750,6 +976,289 @@ export default function SystemHealthPage() {
                             </a>
                         </div>
                     </article>
+                </section>
+
+                <section id="audit" className="rounded-2xl border border-[#1d325d] bg-[#06122d] px-5 py-5">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#5e8fde]">Admin / Logs</p>
+                            <h2 className="mt-2 text-3xl font-bold tracking-tight text-white">Live Audit Stream</h2>
+                            <p className="mt-1 text-sm text-slate-400">
+                                Dense, read-only timeline for platform, payment, QA, and automation events.
+                            </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={() => void auditQuery.refetch()}
+                                className="inline-flex items-center gap-2 rounded-xl border border-[#2a3f69] bg-[#101c39] px-3 py-2 text-xs font-semibold text-slate-200"
+                            >
+                                <RefreshCcw size={14} className={cn(auditQuery.isFetching && "animate-spin")} />
+                                Refresh
+                            </button>
+                            <button
+                                type="button"
+                                onClick={exportAuditCsv}
+                                disabled={auditRows.length === 0}
+                                className="inline-flex items-center gap-2 rounded-xl border border-[#2a3f69] bg-[#101c39] px-3 py-2 text-xs font-semibold text-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                                <Download size={14} />
+                                Export Page CSV
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                    <div className="rounded-2xl border border-[#233a66] bg-[#0b1836] p-4">
+                        <p className="text-xs uppercase tracking-[0.1em] text-slate-500">Total Events</p>
+                        <p className="mt-2 text-3xl font-semibold text-slate-100">{auditTotalCount}</p>
+                    </div>
+                    <div className="rounded-2xl border border-[#233a66] bg-[#0b1836] p-4">
+                        <p className="text-xs uppercase tracking-[0.1em] text-slate-500">State Transitions</p>
+                        <p className="mt-2 text-3xl font-semibold text-blue-200">{auditSummary?.state_transitions ?? 0}</p>
+                    </div>
+                    <div className="rounded-2xl border border-[#233a66] bg-[#0b1836] p-4">
+                        <p className="text-xs uppercase tracking-[0.1em] text-slate-500">Error Events</p>
+                        <p className="mt-2 text-3xl font-semibold text-rose-200">{auditSummary?.error_events ?? 0}</p>
+                    </div>
+                    <div className="rounded-2xl border border-[#233a66] bg-[#0b1836] p-4">
+                        <p className="text-xs uppercase tracking-[0.1em] text-slate-500">Automation</p>
+                        <p className="mt-2 text-3xl font-semibold text-amber-100">{auditSummary?.automation_events ?? 0}</p>
+                    </div>
+                    <div className="rounded-2xl border border-[#233a66] bg-[#0b1836] p-4">
+                        <p className="text-xs uppercase tracking-[0.1em] text-slate-500">Unique Actors</p>
+                        <p className="mt-2 text-3xl font-semibold text-emerald-200">{auditSummary?.unique_actors ?? 0}</p>
+                    </div>
+                </section>
+
+                <section className="rounded-2xl border border-[#1f3158] bg-[#0a152f] p-4">
+                    <div className="grid gap-3 xl:grid-cols-[auto_auto_1.2fr_1fr_1fr_1fr_1fr]">
+                        <div className="flex items-center gap-2 rounded-xl border border-[#2a3f69] bg-[#101c39] p-1">
+                            <button
+                                type="button"
+                                onClick={() => setScope("global")}
+                                className={cn(
+                                    "rounded-lg px-3 py-2 text-xs font-semibold",
+                                    scope === "global" ? "bg-[#2b6dff] text-white" : "text-slate-300"
+                                )}
+                            >
+                                Global
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setScope("team")}
+                                className={cn(
+                                    "rounded-lg px-3 py-2 text-xs font-semibold",
+                                    scope === "team" ? "bg-[#2b6dff] text-white" : "text-slate-300"
+                                )}
+                            >
+                                My Team
+                            </button>
+                        </div>
+
+                        <select
+                            value={perPage}
+                            onChange={(event) => setPerPage(Number.parseInt(event.target.value, 10))}
+                            className="h-10 rounded-xl border border-[#2d4570] bg-[#13274d] px-3 text-xs text-slate-100"
+                        >
+                            <option value={25}>25 / page</option>
+                            <option value={50}>50 / page</option>
+                            <option value={100}>100 / page</option>
+                        </select>
+
+                        <label className="relative">
+                            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                            <input
+                                value={searchText}
+                                onChange={(event) => setSearchText(event.target.value)}
+                                placeholder="Search event/source/actor/metadata"
+                                className="h-10 w-full rounded-xl border border-[#2d4570] bg-[#13274d] pl-9 pr-3 text-xs text-slate-100 placeholder:text-slate-500"
+                            />
+                        </label>
+
+                        <label className="relative">
+                            <ShieldCheck size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                            <input
+                                value={orderIdFilter}
+                                onChange={(event) => setOrderIdFilter(event.target.value)}
+                                placeholder="Order UUID"
+                                className="h-10 w-full rounded-xl border border-[#2d4570] bg-[#13274d] pl-9 pr-3 text-xs text-slate-100 placeholder:text-slate-500"
+                            />
+                        </label>
+
+                        <label className="relative">
+                            <Filter size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                            <select
+                                value={eventTypeFilter}
+                                onChange={(event) => setEventTypeFilter(event.target.value)}
+                                className="h-10 w-full rounded-xl border border-[#2d4570] bg-[#13274d] pl-9 pr-3 text-xs text-slate-100"
+                            >
+                                {EVENT_TYPE_OPTIONS.map((option) => (
+                                    <option key={option} value={option}>
+                                        {option === "all" ? "All event types" : option}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+
+                        <label className="relative">
+                            <Database size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                            <select
+                                value={sourceFilter}
+                                onChange={(event) => setSourceFilter(event.target.value)}
+                                className="h-10 w-full rounded-xl border border-[#2d4570] bg-[#13274d] pl-9 pr-3 text-xs text-slate-100"
+                            >
+                                {SOURCE_OPTIONS.map((option) => (
+                                    <option key={option} value={option}>
+                                        {option === "all" ? "All sources" : option}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    </div>
+
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                        <label className="space-y-1 text-xs text-slate-400">
+                            <span className="inline-flex items-center gap-1">
+                                <CalendarRange size={13} />
+                                From (UTC)
+                            </span>
+                            <input
+                                type="datetime-local"
+                                value={fromFilter}
+                                onChange={(event) => setFromFilter(event.target.value)}
+                                className="h-10 w-full rounded-xl border border-[#2d4570] bg-[#13274d] px-3 text-xs text-slate-100"
+                            />
+                        </label>
+                        <label className="space-y-1 text-xs text-slate-400">
+                            <span className="inline-flex items-center gap-1">
+                                <CalendarRange size={13} />
+                                To (UTC)
+                            </span>
+                            <input
+                                type="datetime-local"
+                                value={toFilter}
+                                onChange={(event) => setToFilter(event.target.value)}
+                                className="h-10 w-full rounded-xl border border-[#2d4570] bg-[#13274d] px-3 text-xs text-slate-100"
+                            />
+                        </label>
+                    </div>
+                </section>
+
+                <section className="overflow-hidden rounded-2xl border border-[#1f3158] bg-[#0a152f]">
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[1180px] text-left">
+                            <thead className="border-b border-[#1f3158] bg-[#0e1f42] text-[11px] uppercase tracking-[0.12em] text-slate-500">
+                                <tr>
+                                    <th className="px-4 py-3">Time</th>
+                                    <th className="px-4 py-3">Event</th>
+                                    <th className="px-4 py-3">Source</th>
+                                    <th className="px-4 py-3">Actor</th>
+                                    <th className="px-4 py-3">Order</th>
+                                    <th className="px-4 py-3">State Delta</th>
+                                    <th className="px-4 py-3">Metadata</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#1f3158] text-xs text-slate-300">
+                                {auditQuery.isLoading && (
+                                    <tr>
+                                        <td colSpan={7} className="px-4 py-8 text-center text-sm text-slate-400">
+                                            <Loader2 className="mr-2 inline animate-spin" size={16} />
+                                            Loading audit entries...
+                                        </td>
+                                    </tr>
+                                )}
+                                {auditQuery.isError && (
+                                    <tr>
+                                        <td colSpan={7} className="px-4 py-8 text-center text-sm text-rose-300">
+                                            {extractApiErrorMessage(auditQuery.error)}
+                                        </td>
+                                    </tr>
+                                )}
+                                {!auditQuery.isLoading && !auditQuery.isError && auditRows.length === 0 && (
+                                    <tr>
+                                        <td colSpan={7} className="px-4 py-8 text-center text-sm text-slate-400">
+                                            No audit entries for the selected filters.
+                                        </td>
+                                    </tr>
+                                )}
+                                {!auditQuery.isLoading && !auditQuery.isError && auditRows.map((row) => (
+                                    <tr key={row.id} className="align-top hover:bg-[#10234a]/55">
+                                        <td className="px-4 py-3 font-medium text-slate-200">{formatDateTime(row.created_at)}</td>
+                                        <td className="px-4 py-3">
+                                            <span className={cn("inline-flex rounded-lg border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.08em]", eventTone(row.event_type))}>
+                                                {row.event_type}
+                                            </span>
+                                        </td>
+                                        <td className="px-4 py-3">
+                                            <span className={cn("font-semibold uppercase tracking-[0.08em]", sourceTone(row.triggered_by))}>
+                                                {row.triggered_by}
+                                            </span>
+                                        </td>
+                                        <td className="px-4 py-3">
+                                            <p className="text-slate-100">{row.actor_email || "System Actor"}</p>
+                                            <p className="text-[10px] text-slate-500">{row.actor || "-"}</p>
+                                        </td>
+                                        <td className="px-4 py-3">
+                                            {row.order_id ? (
+                                                <Link href={`/admin/orders/${row.order_id}`} className="font-semibold text-[#7fb0ff] hover:underline">
+                                                    {formatOrderRef(row.order_id)}
+                                                </Link>
+                                            ) : (
+                                                <span className="text-slate-500">-</span>
+                                            )}
+                                        </td>
+                                        <td className="px-4 py-3">
+                                            {row.before_state || row.after_state ? (
+                                                <span className="font-mono text-[11px] text-slate-200">
+                                                    {row.before_state || "-"} → {row.after_state || "-"}
+                                                </span>
+                                            ) : (
+                                                <span className="text-slate-500">-</span>
+                                            )}
+                                        </td>
+                                        <td className="px-4 py-3">
+                                            <p className="max-w-[420px] truncate font-mono text-[11px] text-slate-300">
+                                                {metadataSnippet(row.metadata || {})}
+                                            </p>
+                                            <details className="mt-1">
+                                                <summary className="cursor-pointer text-[10px] uppercase tracking-[0.08em] text-slate-500">json</summary>
+                                                <pre className="mt-1 max-h-48 overflow-auto rounded-md border border-[#274172] bg-[#0f2145] p-2 text-[10px] text-slate-300">
+                                                    {JSON.stringify(row.metadata || {}, null, 2)}
+                                                </pre>
+                                            </details>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#1f3158] bg-[#0a152f] px-4 py-3 text-xs text-slate-300">
+                    <p>
+                        Showing page <strong>{page}</strong> · total events <strong>{auditTotalCount}</strong>
+                    </p>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setPage((current) => Math.max(1, current - 1))}
+                            disabled={!auditPrevPage && page <= 1}
+                            className="rounded-lg border border-[#2d4570] bg-[#13274d] px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                            Previous
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setPage(auditNextPage ?? page + 1)}
+                            disabled={!auditNextPage}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#2d4570] bg-[#13274d] px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                            Next
+                            <Zap size={13} />
+                        </button>
+                    </div>
                 </section>
 
                 <section className="rounded-2xl border border-[#1b3158] bg-[#051129] p-5">

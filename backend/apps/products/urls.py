@@ -1,9 +1,15 @@
 from django.urls import path
 
 from apps.products.views import (
+    AdminProductDetailView,
+    AdminProductImageAutoGenerateView,
+    AdminProductImageUploadView,
     AdminProductListView,
+    AdminProductPublishView,
     AdminProductQATemplateDetailView,
     AdminProductQATemplateListCreateView,
+    AdminProductRevisionListView,
+    AdminProductRollbackView,
     ProductDetailView,
     ProductListView,
     ProductScheduleSlotsView,
@@ -14,6 +20,20 @@ urlpatterns = [
     path("products/<uuid:product_id>", ProductDetailView.as_view(), name="product-detail"),
     path("products/<uuid:product_id>/schedule-slots", ProductScheduleSlotsView.as_view(), name="product-schedule-slots"),
     path("admin/products", AdminProductListView.as_view(), name="admin-product-list"),
+    path("admin/products/<uuid:product_id>", AdminProductDetailView.as_view(), name="admin-product-detail"),
+    path("admin/products/<uuid:product_id>/publish", AdminProductPublishView.as_view(), name="admin-product-publish"),
+    path("admin/products/<uuid:product_id>/revisions", AdminProductRevisionListView.as_view(), name="admin-product-revision-list"),
+    path("admin/products/<uuid:product_id>/rollback", AdminProductRollbackView.as_view(), name="admin-product-rollback"),
+    path(
+        "admin/products/<uuid:product_id>/image-upload",
+        AdminProductImageUploadView.as_view(),
+        name="admin-product-image-upload",
+    ),
+    path(
+        "admin/products/<uuid:product_id>/image-autogenerate",
+        AdminProductImageAutoGenerateView.as_view(),
+        name="admin-product-image-autogenerate",
+    ),
     path(
         "admin/products/<uuid:product_id>/qa-templates",
         AdminProductQATemplateListCreateView.as_view(),

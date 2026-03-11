@@ -3,7 +3,7 @@ from __future__ import annotations
 import base64
 from datetime import datetime
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from django.conf import settings
 from django.db.models import Count, Prefetch, Q
@@ -24,8 +24,8 @@ from apps.awx.models import AWXJob, AWXJobStatus, AWXJobType, AWXWebhookLog
 from apps.awx.services import AWXService
 from apps.awx.views import AWXWebhookView
 from apps.billing.models import StripeWebhookLog
-from apps.orders.models import Order, OrderItem, OrderState
 from apps.orders.access import build_docx_bytes, build_pdf_bytes, resolve_order_item_access
+from apps.orders.models import Order, OrderItem, OrderState
 from apps.orders.tasks import trigger_due_destroy_jobs, trigger_due_provisioning_jobs
 from apps.qa.models import QAChecklistItem
 from apps.qa.serializers import (
@@ -839,8 +839,16 @@ class AdminOrderAuditView(APIView):
         return paginator.get_paginated_response(serializer.data)
 
 
+SUPPORT_QUEUE_STATES = {
+    OrderState.SUPPORT_QA,
+    OrderState.READY_FOR_DELIVERY,
+    OrderState.QA_FAILED,
+    OrderState.DESTROY_FAILED,
+}
+
+
 class AdminAuditLogView(APIView):
-    permission_classes = [IsAuthenticated, IsAdminOnly]
+    permission_classes = [IsAuthenticated, IsStaffOrAdmin]
 
     @extend_schema(
         tags=["Admin"],
@@ -849,6 +857,10 @@ class AdminAuditLogView(APIView):
         parameters=[
             OpenApiParameter(name="event_type", required=False, type=str, location=OpenApiParameter.QUERY),
             OpenApiParameter(name="triggered_by", required=False, type=str, location=OpenApiParameter.QUERY),
+            OpenApiParameter(name="scope", required=False, type=str, location=OpenApiParameter.QUERY),
+            OpenApiParameter(name="q", required=False, type=str, location=OpenApiParameter.QUERY),
+            OpenApiParameter(name="order_id", required=False, type=str, location=OpenApiParameter.QUERY),
+            OpenApiParameter(name="actor_id", required=False, type=str, location=OpenApiParameter.QUERY),
             OpenApiParameter(name="from", required=False, type=str, location=OpenApiParameter.QUERY),
             OpenApiParameter(name="to", required=False, type=str, location=OpenApiParameter.QUERY),
             OpenApiParameter(name="page", required=False, type=int, location=OpenApiParameter.QUERY),
@@ -857,17 +869,45 @@ class AdminAuditLogView(APIView):
         responses={200: AuditEntrySerializer(many=True)},
     )
     def get(self, request, *args, **kwargs):
-        logs = AuditLog.objects.all().order_by("-created_at")
+        logs = AuditLog.objects.select_related("actor", "order").order_by("-created_at")
 
         event_type = request.query_params.get("event_type")
         triggered_by = request.query_params.get("triggered_by")
+        scope = (request.query_params.get("scope") or "global").strip().lower()
+        query = (request.query_params.get("q") or "").strip()
+        order_id = (request.query_params.get("order_id") or "").strip()
+        actor_id = (request.query_params.get("actor_id") or "").strip()
         from_ts = request.query_params.get("from")
         to_ts = request.query_params.get("to")
+
+        if scope not in {"global", "team"}:
+            raise ValidationError("scope must be one of: global, team")
+        if scope == "team":
+            logs = logs.filter(Q(actor=request.user) | Q(order__state__in=SUPPORT_QUEUE_STATES))
 
         if event_type:
             logs = logs.filter(event_type=event_type)
         if triggered_by:
             logs = logs.filter(triggered_by=triggered_by)
+        if order_id:
+            parsed_order_id = _parse_uuid_or_400(order_id, field_name="order_id")
+            logs = logs.filter(order_id=parsed_order_id)
+        if actor_id:
+            parsed_actor_id = _parse_uuid_or_400(actor_id, field_name="actor_id")
+            logs = logs.filter(actor_id=parsed_actor_id)
+        if query:
+            query_filter = (
+                Q(event_type__icontains=query)
+                | Q(triggered_by__icontains=query)
+                | Q(before_state__icontains=query)
+                | Q(after_state__icontains=query)
+                | Q(metadata__icontains=query)
+                | Q(actor__email__icontains=query)
+            )
+            parsed_query_uuid = _try_parse_uuid(query)
+            if parsed_query_uuid is not None:
+                query_filter = query_filter | Q(order_id=parsed_query_uuid) | Q(actor_id=parsed_query_uuid)
+            logs = logs.filter(query_filter)
         if from_ts:
             logs = logs.filter(created_at__gte=_parse_datetime_or_400(from_ts))
         if to_ts:
@@ -876,7 +916,36 @@ class AdminAuditLogView(APIView):
         paginator = AuditPagination()
         page = paginator.paginate_queryset(logs, request, view=self)
         serializer = AuditEntrySerializer(page, many=True)
-        return paginator.get_paginated_response(serializer.data)
+        paginated = paginator.get_paginated_response(serializer.data)
+
+        summary_window = logs[:500]
+        summary = {
+            "state_transitions": 0,
+            "error_events": 0,
+            "payment_events": 0,
+            "automation_events": 0,
+            "unique_actors": set(),
+        }
+        for entry in summary_window:
+            event_name = entry.event_type.lower()
+            summary["state_transitions"] += int("transition" in event_name)
+            summary["payment_events"] += int("payment" in event_name or "stripe" in event_name)
+            summary["automation_events"] += int("awx" in event_name or "provision" in event_name or "destroy" in event_name)
+            summary["error_events"] += int(
+                any(token in event_name for token in ("failed", "error", "cancel", "reject"))
+            )
+            if entry.actor_id:
+                summary["unique_actors"].add(str(entry.actor_id))
+
+        payload = dict(paginated.data)
+        payload["summary"] = {
+            "state_transitions": summary["state_transitions"],
+            "error_events": summary["error_events"],
+            "payment_events": summary["payment_events"],
+            "automation_events": summary["automation_events"],
+            "unique_actors": len(summary["unique_actors"]),
+        }
+        return Response(payload, status=status.HTTP_200_OK)
 
 
 class AdminCustomerDetailView(APIView):
@@ -1110,3 +1179,17 @@ def _parse_datetime_or_400(value: str):
         return parsed
     except ValueError as exc:  # pragma: no cover - trivial parse guard
         raise ValidationError("Invalid datetime filter") from exc
+
+
+def _try_parse_uuid(value: str) -> UUID | None:
+    try:
+        return UUID(value)
+    except ValueError:
+        return None
+
+
+def _parse_uuid_or_400(value: str, *, field_name: str) -> UUID:
+    parsed = _try_parse_uuid(value)
+    if parsed is None:
+        raise ValidationError({field_name: "Must be a valid UUID"})
+    return parsed

@@ -25,10 +25,10 @@ from apps.orders.serializers import (
     OrderCreateSerializer,
     OrderDetailSerializer,
     OrderExtendSerializer,
-    OrderListSerializer,
     OrderListQuerySerializer,
+    OrderListSerializer,
 )
-from apps.orders.services import OrderService
+from apps.orders.services import OrderService, ProductOfflineError
 
 
 class OrderPagination(PageNumberPagination):
@@ -111,7 +111,10 @@ class OrderListCreateView(APIView):
         serializer = OrderCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        order = OrderService.create_order(customer=request.user, items_data=serializer.validated_data["items"])
+        try:
+            order = OrderService.create_order(customer=request.user, items_data=serializer.validated_data["items"])
+        except ProductOfflineError as exc:
+            return Response(exc.detail, status=status.HTTP_409_CONFLICT)
         return Response(
             OrderDetailSerializer(order, context={"restrict_customer_access": True}).data,
             status=status.HTTP_201_CREATED,
@@ -169,12 +172,17 @@ class OrderExtendView(APIView):
         remaining_extension_days = max(0, max_extension_days - int(already_extended_days))
 
         if extension_days > remaining_extension_days:
+            day_word = "day" if remaining_extension_days == 1 else "days"
             return Response(
                 {
+                    "code": "extension_days_exceeded",
                     "detail": (
-                        f"extension_days exceeds remaining allowance. "
-                        f"Requested={extension_days}, remaining={remaining_extension_days}, cap={max_extension_days}"
-                    )
+                        f"You can extend this lab by up to {remaining_extension_days} {day_word}. "
+                        f"Reduce extension days and try again."
+                    ),
+                    "requested_extension_days": extension_days,
+                    "remaining_extension_days": remaining_extension_days,
+                    "max_extension_days": max_extension_days,
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )

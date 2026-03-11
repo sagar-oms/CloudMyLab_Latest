@@ -14,6 +14,10 @@ from apps.orders.models import Order, OrderItem, OrderState, OrderStateHistory, 
 from apps.products.models import Product
 
 
+class ProductOfflineError(ValidationError):
+    """Raised when attempting to schedule or order a product marked OFFLINE."""
+
+
 @dataclass
 class CreateOrderItemInput:
     product_id: str
@@ -39,6 +43,13 @@ class OrderService:
             product = Product.objects.filter(id=item["product_id"], is_active=True).first()
             if product is None:
                 raise ValidationError("Product is not active or does not exist")
+            if product.marketplace_status == Product.MarketplaceStatus.OFFLINE:
+                raise ProductOfflineError(
+                    {
+                        "code": "product_offline",
+                        "detail": "Product is offline and cannot be ordered right now",
+                    }
+                )
 
             # Initial booking duration is fixed by product configuration.
             duration_days = int(product.default_duration_days)

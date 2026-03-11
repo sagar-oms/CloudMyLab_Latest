@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Plus, RefreshCcw, Save, Trash2 } from "lucide-react";
 import api from "@/lib/api";
@@ -81,10 +80,10 @@ function errorMessageFrom(error: unknown): string {
 
 export default function AdminQATemplatesPage() {
     const queryClient = useQueryClient();
-    const searchParams = useSearchParams();
     const [authReady, setAuthReady] = useState(false);
     const [hasToken, setHasToken] = useState(false);
     const [isAdmin, setIsAdmin] = useState(false);
+    const [preferredProductId, setPreferredProductId] = useState<string | null>(null);
 
     const [selectedProductId, setSelectedProductId] = useState<string>("");
     const [drafts, setDrafts] = useState<Record<string, TemplateDraft>>({});
@@ -103,6 +102,9 @@ export default function AdminQATemplatesPage() {
         setHasToken(Boolean(token));
         setIsAdmin(user?.role === "ADMIN");
         setAuthReady(true);
+
+        const params = new URLSearchParams(window.location.search);
+        setPreferredProductId(params.get("product_id"));
     }, []);
 
     const productsQuery = useQuery({
@@ -123,7 +125,6 @@ export default function AdminQATemplatesPage() {
             return;
         }
 
-        const preferredProductId = searchParams.get("product_id");
         if (!selectedProductId && preferredProductId && products.some((product) => product.id === preferredProductId)) {
             setSelectedProductId(preferredProductId);
             return;
@@ -132,7 +133,7 @@ export default function AdminQATemplatesPage() {
         if (!selectedProductId) {
             setSelectedProductId(products[0].id);
         }
-    }, [selectedProductId, products, searchParams]);
+    }, [selectedProductId, products, preferredProductId]);
 
     const templatesQuery = useQuery({
         queryKey: ["admin", "products", selectedProductId, "qa-templates"],

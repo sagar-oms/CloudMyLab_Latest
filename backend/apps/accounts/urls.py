@@ -3,6 +3,8 @@ from django.urls import path
 from apps.accounts.views import (
     CustomerLoginView,
     LogoutView,
+    ProfileBillingView,
+    ProfilePasswordChangeView,
     ProfileView,
     RefreshView,
     RegisterView,
@@ -18,4 +20,6 @@ urlpatterns = [
     path("auth/refresh", RefreshView.as_view(), name="auth-refresh"),
     path("auth/logout", LogoutView.as_view(), name="auth-logout"),
     path("profile", ProfileView.as_view(), name="profile"),
+    path("profile/change-password", ProfilePasswordChangeView.as_view(), name="profile-change-password"),
+    path("profile/billing", ProfileBillingView.as_view(), name="profile-billing"),
 ]

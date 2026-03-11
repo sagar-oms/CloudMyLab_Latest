@@ -16,6 +16,7 @@ import {
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import api from "@/lib/api";
 import { extractApiErrorMessage } from "@/lib/marketplace";
+import { formatOrderRef } from "@/lib/orderRef";
 import { cn } from "@/lib/utils";
 
 interface PaginatedResponse<T> {
@@ -110,10 +111,6 @@ function formatDateTime(value: string): string {
 
 function normalizeState(state: string): string {
     return state.replace(/_/g, " ");
-}
-
-function orderCode(id: string): string {
-    return `#CM-${id.replace(/-/g, "").slice(0, 5).toUpperCase()}`;
 }
 
 function csvEscape(value: string): string {
@@ -307,7 +304,7 @@ export default function OrderHistoryPage() {
             ];
             const lines = collected.map((order) =>
                 [
-                    csvEscape(orderCode(order.id)),
+                    csvEscape(formatOrderRef(order.id)),
                     csvEscape(formatDate(order.created_at)),
                     csvEscape(order.primary_product_name ?? "Lab Order"),
                     csvEscape(normalizeState(order.state)),
@@ -501,7 +498,7 @@ export default function OrderHistoryPage() {
 
                                         return (
                                             <tr key={order.id} className="text-sm text-slate-100">
-                                                <td className="px-4 py-4 font-semibold text-slate-200">{orderCode(order.id)}</td>
+                                                <td className="px-4 py-4 font-semibold text-slate-200">{formatOrderRef(order.id)}</td>
                                                 <td className="px-4 py-4 text-sm text-slate-300">{formatDate(order.created_at)}</td>
                                                 <td className="px-4 py-4">
                                                 <div className="flex items-center gap-3">

@@ -1,6 +1,0 @@
-smtp_host: "smtp.sendgrid.net"
-smtp_port: 587
-smtp_from: "support@cloudmylab.com"
-smtp_success_to: "{{ email }}"
-smtp_failure_to: "rsardesai@onemindservices.com"
-smtp_failure_cc: "skumar@onemindservices.com"

@@ -88,6 +88,8 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
@@ -152,6 +154,12 @@ ANSIBLE_JOB_TIMEOUT_SECONDS = config("ANSIBLE_JOB_TIMEOUT_SECONDS", default=5400
 ANSIBLE_LOG_DIR = config("ANSIBLE_LOG_DIR", default="/tmp/ansible-job-logs")
 ENABLE_ADMIN_DEV_ENDPOINTS = config("ENABLE_ADMIN_DEV_ENDPOINTS", default=False, cast=bool)
 DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="noreply@cloudmylab.local")
+UNSPLASH_APP_ID = config("UNSPLASH_APP_ID", default="")
+UNSPLASH_ACCESS_KEY = config("UNSPLASH_ACCESS_KEY", default="")
+# Allow typo fallback from existing envs to avoid breaking current setups.
+UNSPLASH_SECRET_KEY = config("UNSPLASH_SECRET_KEY", default=config("UNPSLASH_SECRET_KEY", default=""))
+UNSPLASH_BASE_URL = config("UNSPLASH_BASE_URL", default="https://api.unsplash.com")
+UNSPLASH_TIMEOUT_SECONDS = config("UNSPLASH_TIMEOUT_SECONDS", default=30, cast=int)
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "CloudMyLab API",

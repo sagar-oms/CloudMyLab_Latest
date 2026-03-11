@@ -33,6 +33,7 @@ frontend/.next/
 frontend/out/
 frontend/node_modules/
 frontend/.npm
+frontend/tsconfig.tsbuildinfo
 
 # IDEs
 .idea/
@@ -56,3 +57,8 @@ runner/inventory/
 
 # Git worktrees
 .worktrees/
+
+# Generated API contracts (canonical artifacts live under docs/api/)
+backend/api_contracts/openapi.json
+backend/api_contracts/openapi.yaml
+backend/api_contracts/cloudmylab.postman_collection.json

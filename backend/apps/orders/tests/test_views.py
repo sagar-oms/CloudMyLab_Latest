@@ -9,7 +9,14 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import User, UserRole
 from apps.awx.models import AWXJob, AWXJobStatus, AWXJobType
-from apps.orders.models import Order, OrderExtension, OrderItem, OrderState, OrderStateHistory, TriggeredBy
+from apps.orders.models import (
+    Order,
+    OrderExtension,
+    OrderItem,
+    OrderState,
+    OrderStateHistory,
+    TriggeredBy,
+)
 from apps.products.models import Product
 
 pytestmark = pytest.mark.django_db
@@ -55,6 +62,24 @@ def active_product() -> Product:
         default_duration_days=1,
         max_duration_days=7,
         is_active=True,
+        awx_provision_template_id=1,
+        awx_destroy_template_id=2,
+        resource_metadata={},
+    )
+
+
+@pytest.fixture
+def offline_marketplace_product() -> Product:
+    return Product.objects.create(
+        name="Offline Marketplace Product",
+        description="",
+        product_type="network_lab",
+        lab_name="offline-marketplace",
+        per_day_cost_usd=Decimal("100.00"),
+        default_duration_days=1,
+        max_duration_days=7,
+        is_active=True,
+        marketplace_status="OFFLINE",
         awx_provision_template_id=1,
         awx_destroy_template_id=2,
         resource_metadata={},
@@ -128,6 +153,30 @@ def test_create_order_rejects_inactive_product(customer: User, inactive_product:
 
     assert response.status_code == 400
     assert "Product is not active" in response.json()[0]
+
+
+def test_create_order_rejects_offline_marketplace_product(customer: User, offline_marketplace_product: Product):
+    client = APIClient()
+    client.force_authenticate(user=customer)
+
+    start_time = timezone.now() + timedelta(hours=3)
+    response = client.post(
+        "/api/v1/orders",
+        {
+            "items": [
+                {
+                    "product_id": str(offline_marketplace_product.id),
+                    "start_time": start_time.isoformat(),
+                    "duration_days": 1,
+                }
+            ]
+        },
+        format="json",
+    )
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "product_offline"
+    assert "offline" in response.json()["detail"].lower()
 
 
 def test_create_order_success_creates_pending_order_and_item(customer: User, active_product: Product):

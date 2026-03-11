@@ -151,7 +151,7 @@ export default function MarketplacePage() {
         },
     });
 
-    const products = productsQuery.data?.results ?? [];
+    const products = useMemo(() => productsQuery.data?.results ?? [], [productsQuery.data?.results]);
 
     const filteredProducts = useMemo(() => {
         let next = products.filter((product) => {
@@ -230,6 +230,10 @@ export default function MarketplacePage() {
 
     function openPlannerAndCheckSlots(product: Product): void {
         selectProduct(product);
+        if (product.marketplace_status === "OFFLINE") {
+            setSlotError("This lab is currently offline. Scheduling and checkout are disabled.");
+            return;
+        }
 
         slotMutation.mutate({
             product,
@@ -245,6 +249,10 @@ export default function MarketplacePage() {
         if (!selectedProductEffective) {
             return;
         }
+        if (selectedProductEffective.marketplace_status === "OFFLINE") {
+            setSlotError("This lab is currently offline. Scheduling and checkout are disabled.");
+            return;
+        }
 
         slotMutation.mutate({
             product: selectedProductEffective,
@@ -256,6 +264,10 @@ export default function MarketplacePage() {
 
     function createOrderFromSelection(): void {
         if (!selectedProductEffective || !selectedSlot) {
+            return;
+        }
+        if (selectedProductEffective.marketplace_status === "OFFLINE") {
+            setCreateOrderError("This lab is currently offline and cannot be ordered.");
             return;
         }
 
@@ -313,11 +325,18 @@ export default function MarketplacePage() {
                             </select>
                         </div>
 
-                        <div className="flex items-center gap-3 text-sm text-slate-400">
+                        <div className="flex flex-wrap items-center gap-3 text-sm text-slate-400">
                             <span>Showing {filteredProducts.length} Labs</span>
                             <span className="rounded-full border border-[#2f4f89] bg-[#102246] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.13em] text-[#74a8ff]">
                                 Lead Time: {schedulerQuery.data?.scheduler.provisioning_lead_time_minutes ?? "--"}m
                             </span>
+                            <Link
+                                href="/custom-lab"
+                                className="inline-flex items-center gap-1 rounded-full border border-[#335da8] bg-[#112955] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.13em] text-[#8db8ff] transition hover:border-[#4a78cc] hover:text-white"
+                            >
+                                Request Custom Lab
+                                <ArrowRight size={12} />
+                            </Link>
                         </div>
                     </div>
                 </section>
@@ -343,6 +362,7 @@ export default function MarketplacePage() {
 
                         {featuredLabs.map((product, index) => {
                             const image = pickImage(product, index);
+                            const isOffline = product.marketplace_status === "OFFLINE";
                             return (
                                 <article key={`featured-${product.id}`} className="overflow-hidden rounded-3xl border border-[#294272] bg-[#0d1a35]">
                                     <div
@@ -354,6 +374,11 @@ export default function MarketplacePage() {
                                         <span className="absolute left-4 top-4 rounded-full bg-[#3b65ff] px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-white">
                                             {index === 0 ? "Trending" : "Top Rated"}
                                         </span>
+                                        {isOffline && (
+                                            <span className="absolute right-4 top-4 rounded-full border border-amber-400/50 bg-amber-950/70 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-amber-200">
+                                                Offline
+                                            </span>
+                                        )}
                                         <div className="absolute inset-x-4 bottom-4">
                                             <h3 className="text-4xl font-semibold text-slate-100">{product.name}</h3>
                                             <p className="mt-2 text-lg text-slate-300">{product.description || product.lab_name}</p>
@@ -408,6 +433,7 @@ export default function MarketplacePage() {
                             filteredProducts.map((product, index) => {
                                 const selected = selectedProductEffective?.id === product.id;
                                 const image = pickImage(product, index);
+                                const isOffline = product.marketplace_status === "OFFLINE";
 
                                 return (
                                     <article
@@ -426,8 +452,13 @@ export default function MarketplacePage() {
                                             }}
                                         >
                                             <span className="absolute left-3 top-3 rounded-full bg-[#0e223f]/85 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-200">
-                                                {labelForProductType(product.product_type)}
+                                                {product.display_category || labelForProductType(product.product_type)}
                                             </span>
+                                            {isOffline && (
+                                                <span className="absolute left-3 top-12 rounded-full border border-amber-400/50 bg-amber-950/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-200">
+                                                    Offline
+                                                </span>
+                                            )}
                                             <button type="button" className="absolute right-3 top-3 rounded-lg bg-[#0f223f]/80 p-1.5 text-slate-200">
                                                 <Bookmark size={14} />
                                             </button>
@@ -455,9 +486,10 @@ export default function MarketplacePage() {
                                                 <button
                                                     type="button"
                                                     onClick={() => openPlannerAndCheckSlots(product)}
-                                                    className="rounded-xl bg-[#225fe8] px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1d54d0]"
+                                                    disabled={isOffline}
+                                                    className="rounded-xl bg-[#225fe8] px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1d54d0] disabled:cursor-not-allowed disabled:bg-slate-600 disabled:opacity-80"
                                                 >
-                                                    Schedule Lab
+                                                    {isOffline ? "Unavailable" : "Schedule Lab"}
                                                 </button>
                                                 <Link
                                                     href={`/marketplace/${product.id}`}
@@ -517,6 +549,11 @@ export default function MarketplacePage() {
                     {selectedProductEffective && (
                         <div className="mt-5 grid gap-4 lg:grid-cols-[1.5fr_1fr]">
                             <div className="space-y-4 rounded-2xl border border-[#24375e] bg-[#0d1935] p-4">
+                                {selectedProductEffective.marketplace_status === "OFFLINE" && (
+                                    <div className="rounded-xl border border-amber-400/40 bg-amber-950/30 px-3 py-2 text-sm text-amber-200">
+                                        This lab is listed in marketplace but currently offline. Slot checks and checkout are disabled.
+                                    </div>
+                                )}
                                 <div className="grid gap-3 md:grid-cols-3">
                                     <label className="space-y-1 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
                                         Start Date
@@ -538,6 +575,7 @@ export default function MarketplacePage() {
                                     <button
                                         type="button"
                                         onClick={checkSlots}
+                                        disabled={selectedProductEffective.marketplace_status === "OFFLINE"}
                                         className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#3a63ac] bg-[#102752] px-4 text-sm font-semibold text-slate-100 transition hover:border-[#5c88da]"
                                     >
                                         {slotMutation.isPending ? <LoaderCircle size={15} className="animate-spin" /> : <CalendarClock size={15} />}
@@ -672,7 +710,11 @@ export default function MarketplacePage() {
 
                                 <button
                                     type="button"
-                                    disabled={!selectedSlot || createOrderMutation.isPending}
+                                    disabled={
+                                        !selectedSlot
+                                        || createOrderMutation.isPending
+                                        || selectedProductEffective.marketplace_status === "OFFLINE"
+                                    }
                                     onClick={createOrderFromSelection}
                                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#225fe8] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1d54d0] disabled:cursor-not-allowed disabled:opacity-50"
                                 >
@@ -693,13 +735,12 @@ export default function MarketplacePage() {
                             </p>
                         </div>
                         <div className="flex items-center gap-3">
-                            <button
-                                type="button"
-                                onClick={() => plannerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+                            <Link
+                                href="/custom-lab"
                                 className="rounded-2xl bg-[#245efe] px-5 py-3 text-sm font-semibold text-white"
                             >
                                 Request Custom Lab
-                            </button>
+                            </Link>
                             <a
                                 href="mailto:sales@cloudmylab.com"
                                 className="rounded-2xl bg-[#1a2a47] px-5 py-3 text-sm font-semibold text-slate-200"

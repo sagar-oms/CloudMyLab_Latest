@@ -54,9 +54,21 @@ class CheckoutSessionView(APIView):
         serializer = CheckoutSessionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        order = get_object_or_404(Order, id=serializer.validated_data["order_id"], customer=request.user)
+        order = get_object_or_404(
+            Order.objects.prefetch_related("items__product"),
+            id=serializer.validated_data["order_id"],
+            customer=request.user,
+        )
         if order.state != OrderState.PENDING_PAYMENT:
             return Response({"detail": "Order must be in PENDING_PAYMENT"}, status=status.HTTP_400_BAD_REQUEST)
+        if order.items.filter(product__marketplace_status="OFFLINE").exists():
+            return Response(
+                {
+                    "code": "product_offline",
+                    "detail": "One or more labs in this order are offline and cannot be checked out.",
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
 
         checkout_url, session_id = StripeService.create_checkout_session(
             order=order,

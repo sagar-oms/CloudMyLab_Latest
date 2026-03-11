@@ -39,8 +39,15 @@ const ROUTE_META: Array<{ matcher: (pathname: string) => boolean; value: RouteMe
     {
         matcher: (pathname) => pathname.startsWith("/admin/health"),
         value: {
-            title: "System Health",
-            searchPlaceholder: "Search systems, alerts, or orders...",
+            title: "Observability Console",
+            searchPlaceholder: "Search health, watchdog, or audit events...",
+        },
+    },
+    {
+        matcher: (pathname) => pathname.startsWith("/custom-lab"),
+        value: {
+            title: "Request a Custom Lab",
+            searchPlaceholder: "Search custom lab requirements, specs, or ticket references...",
         },
     },
     {
@@ -84,6 +91,7 @@ const MOBILE_NAV: Record<UserRole, Array<{ href: string; label: string }>> = {
     CUSTOMER: [
         { href: "/dashboard", label: "Dashboard" },
         { href: "/marketplace", label: "Marketplace" },
+        { href: "/custom-lab", label: "Custom Lab" },
         { href: "/orders/history", label: "Order History" },
         { href: "/support", label: "Support" },
     ],
@@ -91,21 +99,20 @@ const MOBILE_NAV: Record<UserRole, Array<{ href: string; label: string }>> = {
         { href: "/admin/queue", label: "Support Queue" },
         { href: "/admin/roster", label: "Support Roster" },
         { href: "/admin/support", label: "Support Inbox" },
-        { href: "/admin/health", label: "System Health" },
+        { href: "/admin/health", label: "Observability" },
     ],
     L2_SUPPORT: [
         { href: "/admin/queue", label: "Support Queue" },
         { href: "/admin/roster", label: "Support Roster" },
         { href: "/admin/support", label: "Support Inbox" },
-        { href: "/admin/health", label: "System Health" },
+        { href: "/admin/health", label: "Observability" },
     ],
     ADMIN: [
         { href: "/admin/queue", label: "Support Queue" },
         { href: "/admin/roster", label: "Support Roster" },
         { href: "/admin/support", label: "Support Inbox" },
-        { href: "/admin/health", label: "System Health" },
+        { href: "/admin/health", label: "Observability" },
         { href: "/admin/qa-templates", label: "QA Templates" },
-        { href: "/admin/logs/audit", label: "Audit" },
     ],
 };
 

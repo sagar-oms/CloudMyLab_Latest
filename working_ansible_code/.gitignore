@@ -1,8 +1,0 @@
-*-venv
-/api_server/logs
-/api_server/__pycache__
-.env
-/roles/supersaas_lab_automation/tasks/create_test.yml
-/inuvika_automation/config.py
-/user_demo
-_shared_data/

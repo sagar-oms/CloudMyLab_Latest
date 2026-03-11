@@ -7,6 +7,10 @@ export interface AuthUser {
     first_name: string;
     last_name: string;
     phone: string;
+    timezone?: string;
+    notification_order_updates?: boolean;
+    notification_product_updates?: boolean;
+    notification_security_alerts?: boolean;
     email_verified: boolean;
 }
 

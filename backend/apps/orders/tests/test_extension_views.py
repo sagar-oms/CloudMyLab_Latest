@@ -96,4 +96,21 @@ def test_order_extend_rejects_when_requested_days_exceed_default_duration_cap(cu
     )
 
     assert response.status_code == 400
-    assert "remaining allowance" in response.json()["detail"]
+    payload = response.json()
+    assert payload["code"] == "extension_days_exceeded"
+    assert payload["requested_extension_days"] == 8
+    assert payload["remaining_extension_days"] == 7
+    assert payload["max_extension_days"] == 7
+    assert "up to 7 day" in payload["detail"].lower()
+
+
+def test_order_detail_includes_extension_allowance_fields(customer: User, active_order: Order):
+    client = APIClient()
+    client.force_authenticate(user=customer)
+
+    response = client.get(f"/api/v1/orders/{active_order.id}")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["max_extension_days"] == 7
+    assert payload["remaining_extension_days"] == 7

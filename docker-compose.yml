@@ -130,6 +130,7 @@ services:
     volumes:
       - ./frontend:/app
       - /app/node_modules          # anonymous volume keeps node_modules in container
+      - /app/.next                 # anonymous volume keeps Next build cache/chunks in container
     ports:
       - "3000:3000"
     environment:

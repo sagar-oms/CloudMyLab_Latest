@@ -59,6 +59,19 @@ def _paid_extensions(obj: Order) -> list[OrderExtension]:
     return sorted((ext for ext in obj.extensions.all() if ext.paid_at), key=lambda ext: ext.paid_at or ext.created_at)
 
 
+def _max_extension_days(obj: Order) -> int:
+    items = _order_items(obj)
+    if not items:
+        return 0
+    return min(item.product.default_duration_days for item in items)
+
+
+def _remaining_extension_days(obj: Order) -> int:
+    cap = _max_extension_days(obj)
+    consumed = sum(ext.extension_days for ext in _paid_extensions(obj))
+    return max(0, int(cap) - int(consumed))
+
+
 def _state_transition_time(obj: Order, to_state: str):
     for entry in obj.state_history.all():
         if entry.to_state == to_state:
@@ -139,6 +152,8 @@ class OrderListSerializer(serializers.ModelSerializer):
     provisioning_started_at = serializers.SerializerMethodField()
     last_extended_at = serializers.SerializerMethodField()
     total_extended_days = serializers.SerializerMethodField()
+    max_extension_days = serializers.SerializerMethodField()
+    remaining_extension_days = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
@@ -158,6 +173,8 @@ class OrderListSerializer(serializers.ModelSerializer):
             "provisioning_started_at",
             "last_extended_at",
             "total_extended_days",
+            "max_extension_days",
+            "remaining_extension_days",
         ]
 
     @staticmethod
@@ -218,6 +235,12 @@ class OrderListSerializer(serializers.ModelSerializer):
     def get_total_extended_days(self, obj):
         return sum(ext.extension_days for ext in _paid_extensions(obj))
 
+    def get_max_extension_days(self, obj):
+        return _max_extension_days(obj)
+
+    def get_remaining_extension_days(self, obj):
+        return _remaining_extension_days(obj)
+
 
 class OrderDetailSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
@@ -230,6 +253,8 @@ class OrderDetailSerializer(serializers.ModelSerializer):
     provisioning_started_at = serializers.SerializerMethodField()
     last_extended_at = serializers.SerializerMethodField()
     total_extended_days = serializers.SerializerMethodField()
+    max_extension_days = serializers.SerializerMethodField()
+    remaining_extension_days = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
@@ -246,6 +271,8 @@ class OrderDetailSerializer(serializers.ModelSerializer):
             "provisioning_started_at",
             "last_extended_at",
             "total_extended_days",
+            "max_extension_days",
+            "remaining_extension_days",
             "items",
             "extensions",
             "state_history",
@@ -288,3 +315,11 @@ class OrderDetailSerializer(serializers.ModelSerializer):
     @staticmethod
     def get_total_extended_days(obj):
         return sum(ext.extension_days for ext in _paid_extensions(obj))
+
+    @staticmethod
+    def get_max_extension_days(obj):
+        return _max_extension_days(obj)
+
+    @staticmethod
+    def get_remaining_extension_days(obj):
+        return _remaining_extension_days(obj)

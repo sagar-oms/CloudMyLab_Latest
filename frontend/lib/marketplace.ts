@@ -16,6 +16,19 @@ export interface Product {
     per_day_cost_usd: string;
     default_duration_days: number;
     max_duration_days: number;
+    marketplace_status: "LIVE" | "OFFLINE";
+    display_category: string;
+    display_label: string;
+    skill_level: string;
+    about: string;
+    technical_specs: string[];
+    learning_outcomes: string[];
+    thumbnail_url: string;
+    thumbnail_image: string;
+    thumbnail_focus_x: number;
+    thumbnail_focus_y: number;
+    has_unpublished_changes?: boolean;
+    draft_updated_at?: string | null;
     awx_provision_template_id: number;
     awx_destroy_template_id: number;
     resource_metadata: Record<string, unknown>;
@@ -47,6 +60,7 @@ export type SlotFilter = "all" | "morning" | "afternoon" | "evening";
 interface ApiErrorBody {
     detail?: string | string[];
     message?: string;
+    [key: string]: unknown;
 }
 
 const IMAGE_FALLBACKS = [
@@ -57,6 +71,42 @@ const IMAGE_FALLBACKS = [
     "https://images.unsplash.com/photo-1516321497487-e288fb19713f?auto=format&fit=crop&w=1200&q=80",
     "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=1200&q=80",
 ];
+
+function resolveApiBaseUrlForAssets(): string {
+    const envUrl = process.env.NEXT_PUBLIC_API_URL;
+
+    if (typeof window === "undefined") {
+        return (envUrl || "http://localhost:8000").replace(/\/$/, "");
+    }
+    if (!envUrl) {
+        return `${window.location.protocol}//${window.location.hostname}:8000`;
+    }
+
+    try {
+        const parsed = new URL(envUrl);
+        if (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
+            parsed.hostname = window.location.hostname;
+            return parsed.toString().replace(/\/$/, "");
+        }
+        return envUrl.replace(/\/$/, "");
+    } catch {
+        return envUrl.replace(/\/$/, "");
+    }
+}
+
+function resolveAssetUrl(value: string): string {
+    const normalized = value.trim();
+    if (!normalized) {
+        return "";
+    }
+    if (normalized.startsWith("http://") || normalized.startsWith("https://") || normalized.startsWith("data:")) {
+        return normalized;
+    }
+    if (normalized.startsWith("/")) {
+        return `${resolveApiBaseUrlForAssets()}${normalized}`;
+    }
+    return normalized;
+}
 
 export function labelForProductType(type: string): string {
     return type.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
@@ -210,6 +260,19 @@ export function extractApiErrorMessage(error: unknown): string {
         const body = payload as ApiErrorBody;
         const detail = body.detail;
         if (typeof detail === "string") {
+            if (detail.includes("Requested=") && detail.includes("remaining=")) {
+                const requestedMatch = detail.match(/Requested=(\d+)/i);
+                const remainingMatch = detail.match(/remaining=(\d+)/i);
+                const capMatch = detail.match(/cap=(\d+)/i);
+                const requested = requestedMatch ? Number.parseInt(requestedMatch[1], 10) : null;
+                const remaining = remainingMatch ? Number.parseInt(remainingMatch[1], 10) : null;
+                const cap = capMatch ? Number.parseInt(capMatch[1], 10) : null;
+                if (remaining !== null) {
+                    const requestedText = requested === null ? "" : `Requested ${requested} day(s). `;
+                    const capText = cap === null ? "" : ` (max cap: ${cap} day(s))`;
+                    return `${requestedText}You can extend up to ${remaining} day(s) for this order${capText}.`;
+                }
+            }
             return detail;
         }
         if (Array.isArray(detail)) {
@@ -221,20 +284,45 @@ export function extractApiErrorMessage(error: unknown): string {
         if (typeof body.message === "string") {
             return body.message;
         }
+
+        for (const [key, value] of Object.entries(body)) {
+            if (key === "detail" || key === "message") {
+                continue;
+            }
+            if (typeof value === "string" && value.trim().length > 0) {
+                return value;
+            }
+            if (Array.isArray(value)) {
+                const firstString = value.find((entry) => typeof entry === "string");
+                if (typeof firstString === "string" && firstString.trim().length > 0) {
+                    return firstString;
+                }
+            }
+        }
     }
 
     return "Request failed. Please try again.";
 }
 
 export function pickImage(product: Product, index: number): string {
+    const productThumbnailImage = resolveAssetUrl(product.thumbnail_image ?? "");
+    if (productThumbnailImage) {
+        return productThumbnailImage;
+    }
+
+    const productThumbnailUrl = resolveAssetUrl(product.thumbnail_url ?? "");
+    if (productThumbnailUrl) {
+        return productThumbnailUrl;
+    }
+
     const metadataImageUrl = product.resource_metadata?.image_url;
     if (typeof metadataImageUrl === "string" && metadataImageUrl.trim().length > 0) {
-        return metadataImageUrl;
+        return resolveAssetUrl(metadataImageUrl);
     }
 
     const metadataImage = product.resource_metadata?.image;
     if (typeof metadataImage === "string" && metadataImage.trim().length > 0) {
-        return metadataImage;
+        return resolveAssetUrl(metadataImage);
     }
 
     const key = `${product.name} ${product.lab_name} ${product.product_type}`.toLowerCase();

@@ -20,6 +20,7 @@ import {
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import api from "@/lib/api";
 import { extractApiErrorMessage, resolveClientTimeZone } from "@/lib/marketplace";
+import { formatOrderRef } from "@/lib/orderRef";
 import { cn } from "@/lib/utils";
 
 interface OrderHistoryEntry {
@@ -106,6 +107,52 @@ interface AccessGuideRegenerateResponse {
 type Tab = "overview" | "resources" | "access" | "logs";
 type GuideOutputFormat = "markdown" | "docx" | "pdf";
 
+const PROVISIONING_PAGE_STATES = new Set([
+    "PAYMENT_CONFIRMED",
+    "PROVISIONING_SCHEDULED",
+    "PROVISIONING",
+    "PROVISIONING_COMPLETE",
+    "SUPPORT_QA",
+    "READY_FOR_DELIVERY",
+]);
+
+const PROVISIONING_PROGRESS: Record<string, number> = {
+    PAYMENT_CONFIRMED: 24,
+    PROVISIONING_SCHEDULED: 42,
+    PROVISIONING: 65,
+    PROVISIONING_COMPLETE: 78,
+    SUPPORT_QA: 88,
+    READY_FOR_DELIVERY: 96,
+};
+
+const PROVISIONING_STATE_STEP_INDEX: Record<string, number> = {
+    PAYMENT_CONFIRMED: 0,
+    PROVISIONING_SCHEDULED: 1,
+    PROVISIONING: 2,
+    PROVISIONING_COMPLETE: 2,
+    SUPPORT_QA: 3,
+    READY_FOR_DELIVERY: 3,
+};
+
+const PROVISIONING_STEPS = [
+    {
+        label: "Payment Confirmed",
+        helper: "Transaction verified successfully.",
+    },
+    {
+        label: "Allocating Resources",
+        helper: "vCPUs and RAM reserved for your private lab.",
+    },
+    {
+        label: "Executing AWX Playbooks",
+        helper: "Deploying topology templates and bootstrap workflows.",
+    },
+    {
+        label: "Finalizing Network Config",
+        helper: "Running support QA and preparing connection details.",
+    },
+];
+
 function parseAmount(value: string | undefined): number {
     const parsed = Number.parseFloat(value ?? "");
     return Number.isNaN(parsed) ? 0 : parsed;
@@ -145,10 +192,6 @@ function formatDate(value: string, timeZone: string): string {
 
 function normalizeState(state: string): string {
     return state.replace(/_/g, " ");
-}
-
-function orderCode(orderId: string): string {
-    return `#CML-${orderId.replace(/-/g, "").slice(0, 5).toUpperCase()}`;
 }
 
 function stateTagClasses(state: string): string {
@@ -375,9 +418,18 @@ export default function OrderDetailPage() {
             const response = await api.get<OrderDetailResponse>(`/api/v1/orders/${orderId}`);
             return response.data;
         },
+        refetchInterval: (query) => {
+            const state = (query.state.data as OrderDetailResponse | undefined)?.state;
+            return state && PROVISIONING_PAGE_STATES.has(state) ? 5_000 : false;
+        },
+        refetchIntervalInBackground: true,
     });
 
     const order = orderQuery.data;
+    const showProvisioningView = Boolean(order && PROVISIONING_PAGE_STATES.has(order.state));
+    const provisioningProgress = order ? (PROVISIONING_PROGRESS[order.state] ?? 12) : 0;
+    const provisioningStepIndex = order ? (PROVISIONING_STATE_STEP_INDEX[order.state] ?? 0) : 0;
+    const provisioningLastUpdate = order?.state_history?.at(-1);
     const productIds = useMemo(() => {
         if (!order) {
             return [];
@@ -538,7 +590,7 @@ export default function OrderDetailPage() {
                         Order History
                     </Link>
                     <span>›</span>
-                    <span className="text-slate-200">{orderCode(orderId)}</span>
+                    <span className="text-slate-200">{formatOrderRef(orderId)}</span>
                 </div>
 
                 {orderQuery.isLoading && (
@@ -554,13 +606,102 @@ export default function OrderDetailPage() {
                     </section>
                 )}
 
-                {order && (
+                {order && showProvisioningView && (
+                    <section className="rounded-[30px] border border-[#1f3158] bg-[radial-gradient(circle_at_top,rgba(47,132,255,0.16),transparent_45%),#081631] p-6 sm:p-8">
+                        <div className="mx-auto flex max-w-[760px] flex-col items-center text-center">
+                            <div className="relative flex h-56 w-56 items-center justify-center rounded-full border border-[#29477d] bg-[#081733]">
+                                <div
+                                    className="absolute inset-[14px] rounded-full"
+                                    style={{
+                                        background: `conic-gradient(#2f84ff ${Math.round((provisioningProgress / 100) * 360)}deg, rgba(34,66,120,0.55) 0deg)`,
+                                    }}
+                                />
+                                <div className="relative z-10 flex h-[170px] w-[170px] flex-col items-center justify-center rounded-full border border-[#27457b] bg-[#06142c]">
+                                    <p className="text-5xl font-semibold text-white">{provisioningProgress}%</p>
+                                    <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#81b0ff]">Complete</p>
+                                </div>
+                            </div>
+
+                            <h1 className="mt-6 text-5xl font-semibold tracking-tight text-white">Provisioning your lab environment...</h1>
+                            <p className="mt-2 max-w-2xl text-lg text-slate-300">
+                                Hang tight while we finalize resources and secure connectivity. This page updates as your order moves through each stage.
+                            </p>
+
+                            <div className="mt-6 w-full rounded-3xl border border-[#223b6a] bg-[#0d1e3f] p-5 text-left">
+                                <div className="mb-4 flex items-center justify-between gap-2">
+                                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">Real-Time Status Tracker</p>
+                                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-300">Live updates</p>
+                                </div>
+                                <div className="space-y-4">
+                                    {PROVISIONING_STEPS.map((step, index) => {
+                                        const done = provisioningStepIndex > index;
+                                        const active = provisioningStepIndex === index;
+                                        return (
+                                            <div key={step.label} className="flex items-start gap-3">
+                                                <div className="relative mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#35598f] bg-[#13274d]">
+                                                    {done ? (
+                                                        <CheckCircle2 size={16} className="text-emerald-300" />
+                                                    ) : active ? (
+                                                        <LoaderCircle size={16} className="animate-spin text-[#6ca8ff]" />
+                                                    ) : (
+                                                        <Circle size={16} className="text-slate-500" />
+                                                    )}
+                                                </div>
+                                                <div>
+                                                    <p
+                                                        className={cn(
+                                                            "text-lg font-semibold",
+                                                            done ? "text-emerald-200" : active ? "text-[#8fc0ff]" : "text-slate-400"
+                                                        )}
+                                                    >
+                                                        {step.label}
+                                                    </p>
+                                                    <p className={cn("text-sm", done || active ? "text-slate-300" : "text-slate-500")}>{step.helper}</p>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            <div className="mt-6 w-full rounded-2xl border border-[#23406f] bg-[#0d1e3f] p-4 text-left text-sm text-slate-300">
+                                <p className="font-semibold text-slate-100">What happens next?</p>
+                                <p className="mt-2">
+                                    Once provisioning completes, your order transitions to <span className="font-semibold text-emerald-300">ACTIVE</span> and access credentials appear in this order view.
+                                </p>
+                                {provisioningLastUpdate && (
+                                    <p className="mt-2 text-xs text-slate-400">
+                                        Latest event: {normalizeState(provisioningLastUpdate.to_state)} at{" "}
+                                        {formatDateTime(provisioningLastUpdate.created_at, timeZone)}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                                <Link
+                                    href="/orders/history"
+                                    className="inline-flex items-center gap-2 rounded-xl border border-[#35558b] bg-[#13274d] px-4 py-2 text-sm font-semibold text-slate-100 transition hover:border-[#4e79bc]"
+                                >
+                                    Back to Order History
+                                </Link>
+                                <Link
+                                    href="/support"
+                                    className="inline-flex items-center gap-2 rounded-xl border border-[#2f84ff] px-4 py-2 text-sm font-semibold text-[#8fb7ff] transition hover:bg-[#153368]"
+                                >
+                                    Contact Support
+                                </Link>
+                            </div>
+                        </div>
+                    </section>
+                )}
+
+                {order && !showProvisioningView && (
                     <>
                         <section className="rounded-3xl border border-[#1f3158] bg-[#08162f] p-6">
                             <div className="flex flex-wrap items-start justify-between gap-4">
                                 <div>
                                     <div className="flex flex-wrap items-center gap-3">
-                                        <h1 className="text-5xl font-semibold tracking-tight text-slate-100">{orderCode(order.id)}</h1>
+                                        <h1 className="text-5xl font-semibold tracking-tight text-slate-100">{formatOrderRef(order.id)}</h1>
                                         <span
                                             className={cn(
                                                 "rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.1em]",

@@ -89,3 +89,26 @@ def test_apply_coupon_returns_400_while_disabled(customer: User, pending_order: 
 
     assert response.status_code == 400
     assert "not enabled" in response.json()["detail"]
+
+
+def test_checkout_session_rejects_order_when_product_is_offline(customer: User, pending_order: Order):
+    order_item = pending_order.items.select_related("product").first()
+    assert order_item is not None
+    order_item.product.marketplace_status = "OFFLINE"
+    order_item.product.save(update_fields=["marketplace_status", "updated_at"])
+    client = APIClient()
+    client.force_authenticate(user=customer)
+
+    response = client.post(
+        "/api/v1/checkout/session",
+        {
+            "order_id": str(pending_order.id),
+            "success_url": "https://example.com/success",
+            "cancel_url": "https://example.com/cancel",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "product_offline"
+    assert "offline" in response.json()["detail"].lower()

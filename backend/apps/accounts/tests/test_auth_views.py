@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
@@ -8,6 +9,8 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import EmailVerificationToken, User, UserRole
+from apps.orders.models import Order, OrderExtension, OrderItem, OrderState
+from apps.products.models import Product
 
 pytestmark = pytest.mark.django_db
 
@@ -234,3 +237,164 @@ def test_profile_returns_authenticated_user():
 
     assert response.status_code == 200
     assert response.json()["email"] == user.email
+
+
+def test_profile_patch_updates_user_settings():
+    client = APIClient()
+    user = create_user(
+        email="profile-update@example.com",
+        password="StrongPass123",
+        role=UserRole.CUSTOMER,
+        verified=True,
+    )
+    client.force_authenticate(user=user)
+
+    response = client.patch(
+        "/api/v1/profile",
+        {
+            "first_name": "Updated",
+            "last_name": "Profile",
+            "phone": "+1 555-1234",
+            "timezone": "Asia/Kolkata",
+            "notification_order_updates": True,
+            "notification_product_updates": False,
+            "notification_security_alerts": True,
+        },
+        format="json",
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["first_name"] == "Updated"
+    assert payload["last_name"] == "Profile"
+    assert payload["timezone"] == "Asia/Kolkata"
+    assert payload["notification_product_updates"] is False
+
+    user.refresh_from_db()
+    assert user.first_name == "Updated"
+    assert user.timezone == "Asia/Kolkata"
+    assert user.notification_product_updates is False
+
+
+def test_profile_patch_rejects_invalid_timezone():
+    client = APIClient()
+    user = create_user(
+        email="profile-timezone-invalid@example.com",
+        password="StrongPass123",
+        role=UserRole.CUSTOMER,
+        verified=True,
+    )
+    client.force_authenticate(user=user)
+
+    response = client.patch("/api/v1/profile", {"timezone": "Invalid/Zone"}, format="json")
+
+    assert response.status_code == 400
+    assert "timezone" in response.json()
+
+
+def test_change_password_requires_correct_current_password():
+    client = APIClient()
+    user = create_user(
+        email="change-password@example.com",
+        password="StrongPass123",
+        role=UserRole.CUSTOMER,
+        verified=True,
+    )
+    client.force_authenticate(user=user)
+
+    response = client.post(
+        "/api/v1/profile/change-password",
+        {
+            "current_password": "WrongPass123",
+            "new_password": "NextStrongPass123",
+            "confirm_new_password": "NextStrongPass123",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Current password is incorrect."
+
+
+def test_change_password_updates_password_hash():
+    client = APIClient()
+    user = create_user(
+        email="change-password-success@example.com",
+        password="StrongPass123",
+        role=UserRole.CUSTOMER,
+        verified=True,
+    )
+    client.force_authenticate(user=user)
+
+    response = client.post(
+        "/api/v1/profile/change-password",
+        {
+            "current_password": "StrongPass123",
+            "new_password": "NextStrongPass123",
+            "confirm_new_password": "NextStrongPass123",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 200
+    user.refresh_from_db()
+    assert user.check_password("NextStrongPass123") is True
+
+
+def test_profile_billing_returns_order_and_extension_transactions():
+    client = APIClient()
+    customer = create_user(
+        email="billing@example.com",
+        password="StrongPass123",
+        role=UserRole.CUSTOMER,
+        verified=True,
+    )
+    product = Product.objects.create(
+        name="Billing Product",
+        description="",
+        product_type="network_lab",
+        lab_name="billing-lab",
+        per_day_cost_usd=Decimal("99.00"),
+        default_duration_days=1,
+        max_duration_days=7,
+        is_active=True,
+        awx_provision_template_id=1,
+        awx_destroy_template_id=2,
+        resource_metadata={},
+    )
+    order = Order.objects.create(
+        customer=customer,
+        state=OrderState.ACTIVE,
+        total_amount_usd=Decimal("198.00"),
+        payment_confirmed_at=timezone.now() - timedelta(days=2),
+    )
+    OrderItem.objects.create(
+        order=order,
+        product=product,
+        start_time=timezone.now() - timedelta(days=2),
+        end_time=timezone.now() - timedelta(days=1),
+        duration_days=1,
+        provision_trigger_time=timezone.now() - timedelta(days=3),
+        unit_price_usd=Decimal("198.00"),
+        state=OrderState.ACTIVE,
+    )
+    OrderExtension.objects.create(
+        order=order,
+        extension_days=1,
+        cost_usd=Decimal("99.00"),
+        stripe_session_id="cs_ext_test",
+        stripe_payment_intent_id="pi_ext_test",
+        paid_at=timezone.now() - timedelta(days=1),
+    )
+
+    client.force_authenticate(user=customer)
+    response = client.get("/api/v1/profile/billing")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["summary"]["base_orders_paid_usd"] == "198.00"
+    assert payload["summary"]["extensions_paid_usd"] == "99.00"
+    assert payload["summary"]["total_paid_usd"] == "297.00"
+    assert payload["summary"]["transaction_count"] == 2
+    assert len(payload["transactions"]) == 2
+    assert {entry["type"] for entry in payload["transactions"]} == {"ORDER", "EXTENSION"}

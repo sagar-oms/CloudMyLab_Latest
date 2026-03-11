@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from decimal import Decimal
+
 from drf_spectacular.utils import (
     OpenApiResponse,
     extend_schema,
@@ -14,6 +16,9 @@ from rest_framework.views import APIView
 from apps.accounts.models import UserRole
 from apps.accounts.serializers import (
     LoginSerializer,
+    PasswordChangeSerializer,
+    ProfileBillingSerializer,
+    ProfileUpdateSerializer,
     RegisterSerializer,
     UserSerializer,
     VerifyEmailSerializer,
@@ -25,6 +30,7 @@ from apps.accounts.services import (
     EmailVerificationError,
     RoleNotAllowedError,
 )
+from apps.orders.models import Order, OrderExtension
 
 auth_service = AuthService()
 
@@ -216,6 +222,13 @@ class LogoutView(APIView):
         summary="Get Profile",
         description="Return current authenticated user profile.",
         responses={200: UserSerializer},
+    ),
+    patch=extend_schema(
+        tags=["Auth"],
+        summary="Update Profile Settings",
+        description="Update profile fields and notification preferences for current authenticated user.",
+        request=ProfileUpdateSerializer,
+        responses={200: UserSerializer},
     )
 )
 class ProfileView(APIView):
@@ -223,3 +236,106 @@ class ProfileView(APIView):
 
     def get(self, request, *args, **kwargs):
         return Response(UserSerializer(request.user).data, status=status.HTTP_200_OK)
+
+    def patch(self, request, *args, **kwargs):
+        serializer = ProfileUpdateSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(UserSerializer(request.user).data, status=status.HTTP_200_OK)
+
+
+@extend_schema_view(
+    post=extend_schema(
+        tags=["Auth"],
+        summary="Change Account Password",
+        description="Change password for current authenticated user.",
+        request=PasswordChangeSerializer,
+        responses={200: AuthSuccessMessageSerializer, 400: OpenApiResponse(description="Validation error")},
+    )
+)
+class ProfilePasswordChangeView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, *args, **kwargs):
+        serializer = PasswordChangeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        if not request.user.check_password(serializer.validated_data["current_password"]):
+            return Response({"detail": "Current password is incorrect."}, status=status.HTTP_400_BAD_REQUEST)
+
+        request.user.set_password(serializer.validated_data["new_password"])
+        request.user.save(update_fields=["password", "updated_at"])
+        return Response({"message": "Password updated successfully."}, status=status.HTTP_200_OK)
+
+
+@extend_schema_view(
+    get=extend_schema(
+        tags=["Auth"],
+        summary="Get Profile Billing History",
+        description="Return billing summary and transaction history for current authenticated user.",
+        responses={200: ProfileBillingSerializer},
+    )
+)
+class ProfileBillingView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, *args, **kwargs):
+        orders = list(
+            Order.objects.filter(customer=request.user, payment_confirmed_at__isnull=False)
+            .prefetch_related("items")
+            .order_by("-payment_confirmed_at")
+        )
+        extensions = list(
+            OrderExtension.objects.filter(order__customer=request.user, paid_at__isnull=False)
+            .select_related("order")
+            .order_by("-paid_at")
+        )
+
+        base_orders_total = Decimal("0")
+        transactions: list[dict] = []
+
+        for order in orders:
+            base_amount = sum((item.unit_price_usd for item in order.items.all()), Decimal("0"))
+            base_orders_total += base_amount
+            first_item = next(iter(order.items.all()), None)
+            description = first_item.product.name if first_item else "Lab Order"
+            transactions.append(
+                {
+                    "id": str(order.id),
+                    "type": "ORDER",
+                    "order_id": order.id,
+                    "description": f"Order payment · {description}",
+                    "amount_usd": f"{base_amount:.2f}",
+                    "status": "SUCCESS",
+                    "paid_at": order.payment_confirmed_at,
+                    "payment_intent_id": order.stripe_payment_intent_id or "",
+                }
+            )
+
+        extensions_total = Decimal("0")
+        for extension in extensions:
+            extensions_total += extension.cost_usd
+            transactions.append(
+                {
+                    "id": str(extension.id),
+                    "type": "EXTENSION",
+                    "order_id": extension.order_id,
+                    "description": f"Order extension · +{extension.extension_days} day(s)",
+                    "amount_usd": f"{extension.cost_usd:.2f}",
+                    "status": "SUCCESS",
+                    "paid_at": extension.paid_at,
+                    "payment_intent_id": extension.stripe_payment_intent_id or "",
+                }
+            )
+
+        transactions.sort(key=lambda entry: entry["paid_at"], reverse=True)
+        payload = {
+            "summary": {
+                "base_orders_paid_usd": f"{base_orders_total:.2f}",
+                "extensions_paid_usd": f"{extensions_total:.2f}",
+                "total_paid_usd": f"{(base_orders_total + extensions_total):.2f}",
+                "transaction_count": len(transactions),
+            },
+            "transactions": transactions,
+        }
+        return Response(ProfileBillingSerializer(payload).data, status=status.HTTP_200_OK)

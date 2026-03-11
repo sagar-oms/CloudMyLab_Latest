@@ -5,13 +5,13 @@ import { usePathname } from "next/navigation";
 import {
     Activity,
     CalendarClock,
+    DraftingCompass,
     History,
     LayoutDashboard,
     Library,
     ListChecks,
     ServerCog,
     Settings,
-    ShieldCheck,
     ShoppingBag,
     MessageSquareText,
 } from "lucide-react";
@@ -29,16 +29,16 @@ interface SidebarItem {
 const sidebarItems: SidebarItem[] = [
     { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard, roles: ["CUSTOMER", "L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
     { title: "Marketplace", href: "/marketplace", icon: ShoppingBag, roles: ["CUSTOMER"] },
+    { title: "Custom Lab", href: "/custom-lab", icon: DraftingCompass, roles: ["CUSTOMER"] },
     { title: "Order History", href: "/orders/history", icon: History, roles: ["CUSTOMER"] },
     { title: "Support", href: "/support", icon: MessageSquareText, roles: ["CUSTOMER"] },
     { title: "Support Queue", href: "/admin/queue", icon: Library, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
     { title: "Support Roster", href: "/admin/roster", icon: CalendarClock, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
     { title: "Support Inbox", href: "/admin/support", icon: MessageSquareText, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
-    { title: "System Health", href: "/admin/health", icon: Activity, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
-    { title: "Listener Watchdog", href: "/admin/watchdog", icon: ServerCog, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
+    { title: "Observability", href: "/admin/health", icon: Activity, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
+    { title: "Lab Inventory", href: "/admin/labs", icon: ShoppingBag, roles: ["ADMIN"] },
     { title: "QA Templates", href: "/admin/qa-templates", icon: ListChecks, roles: ["ADMIN"] },
-    { title: "Global Audit", href: "/admin/logs/audit", icon: ShieldCheck, roles: ["ADMIN"] },
-    { title: "Settings", href: "/dashboard", icon: Settings, roles: ["CUSTOMER", "L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
+    { title: "Settings", href: "/settings", icon: Settings, roles: ["CUSTOMER", "L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
 ];
 
 function usageCopy(role: UserRole): { title: string; value: string; details: string; percentage: number } {

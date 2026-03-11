@@ -1,7 +1,12 @@
 from __future__ import annotations
 
+from copy import deepcopy
+from decimal import Decimal
+from pathlib import Path
+
 from django.db import IntegrityError
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from drf_spectacular.utils import (
     OpenApiParameter,
     OpenApiResponse,
@@ -15,15 +20,27 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsAdminOnly
-from apps.products.models import Product, QAChecklistTemplate
+from apps.products.models import Product, ProductRevision, QAChecklistTemplate
 from apps.products.serializers import (
+    AdminProductImageGenerateSerializer,
+    AdminProductImageUploadSerializer,
+    AdminProductRollbackSerializer,
+    AdminProductUpdateSerializer,
+    ProductRevisionSerializer,
     ProductSerializer,
     QAChecklistTemplateCreateSerializer,
     QAChecklistTemplateSerializer,
     QAChecklistTemplateUpdateSerializer,
     ScheduleSlotsQuerySerializer,
 )
-from apps.products.services import ProductScheduleService
+from apps.products.services import (
+    ProductScheduleService,
+    build_product_image_prompt,
+    save_product_thumbnail_from_bytes,
+)
+from apps.products.services import (
+    generate_product_image_from_provider as generate_image_from_provider_service,
+)
 
 
 class ProductPagination(PageNumberPagination):
@@ -55,8 +72,60 @@ class ProductListView(APIView):
 
         paginator = ProductPagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
-        serializer = ProductSerializer(page, many=True)
+        serializer = ProductSerializer(page, many=True, context={"request": request})
         return paginator.get_paginated_response(serializer.data)
+
+
+EDITABLE_PRODUCT_FIELDS = (
+    "name",
+    "description",
+    "product_type",
+    "lab_name",
+    "per_day_cost_usd",
+    "default_duration_days",
+    "max_duration_days",
+    "is_active",
+    "marketplace_status",
+    "display_category",
+    "display_label",
+    "skill_level",
+    "about",
+    "technical_specs",
+    "learning_outcomes",
+    "thumbnail_url",
+    "thumbnail_focus_x",
+    "thumbnail_focus_y",
+    "awx_provision_template_id",
+    "awx_destroy_template_id",
+    "resource_metadata",
+)
+
+
+def _snapshot_value(value):
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, dict | list):
+        return deepcopy(value)
+    return value
+
+
+def product_editable_snapshot(product: Product) -> dict:
+    return {field: _snapshot_value(getattr(product, field)) for field in EDITABLE_PRODUCT_FIELDS}
+
+
+def apply_product_snapshot(*, product: Product, snapshot: dict):
+    for field in EDITABLE_PRODUCT_FIELDS:
+        if field in snapshot:
+            setattr(product, field, snapshot[field])
+
+
+def build_admin_product_response(*, product: Product, request) -> dict:
+    payload = ProductSerializer(product, context={"request": request}).data
+    if product.has_unpublished_changes and isinstance(product.draft_data, dict):
+        for field in EDITABLE_PRODUCT_FIELDS:
+            if field in product.draft_data:
+                payload[field] = product.draft_data[field]
+    return payload
 
 
 class ProductDetailView(APIView):
@@ -73,7 +142,7 @@ class ProductDetailView(APIView):
     )
     def get(self, request, product_id, *args, **kwargs):
         product = get_object_or_404(Product, id=product_id, is_active=True)
-        serializer = ProductSerializer(product)
+        serializer = ProductSerializer(product, context={"request": request})
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
@@ -105,6 +174,14 @@ class ProductScheduleSlotsView(APIView):
     )
     def get(self, request, product_id, *args, **kwargs):
         product = get_object_or_404(Product, id=product_id, is_active=True)
+        if product.marketplace_status == Product.MarketplaceStatus.OFFLINE:
+            return Response(
+                {
+                    "code": "product_offline",
+                    "detail": "This lab is currently offline and cannot be scheduled.",
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
 
         query_serializer = ScheduleSlotsQuerySerializer(data=request.query_params)
         query_serializer.is_valid(raise_exception=True)
@@ -148,8 +225,246 @@ class AdminProductListView(APIView):
         queryset = Product.objects.all().order_by("name")
         paginator = ProductPagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
-        serializer = ProductSerializer(page, many=True)
+        serializer = ProductSerializer(page, many=True, context={"request": request})
         return paginator.get_paginated_response(serializer.data)
+
+
+def generate_product_image_from_provider(*, prompt: str) -> tuple[bytes, str]:
+    return generate_image_from_provider_service(prompt=prompt)
+
+
+class AdminProductDetailView(APIView):
+    permission_classes = [IsAdminOnly]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Get Product (Admin)",
+        description="Fetch one product for admin configuration.",
+        responses={200: ProductSerializer, 404: OpenApiResponse(description="Product not found")},
+    )
+    def get(self, request, product_id, *args, **kwargs):
+        product = get_object_or_404(Product, id=product_id)
+        return Response(build_admin_product_response(product=product, request=request), status=status.HTTP_200_OK)
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Update Product (Admin)",
+        description="Partially update product marketplace and pricing fields.",
+        request=AdminProductUpdateSerializer,
+        responses={200: ProductSerializer, 400: OpenApiResponse(description="Validation error")},
+    )
+    def patch(self, request, product_id, *args, **kwargs):
+        product = get_object_or_404(Product, id=product_id)
+        mode = (request.query_params.get("mode") or "publish").strip().lower()
+        if mode not in {"publish", "draft"}:
+            return Response(
+                {"detail": "mode must be one of: draft, publish"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        serializer = AdminProductUpdateSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        validated = serializer.validated_data
+
+        if mode == "draft":
+            base_draft = (
+                deepcopy(product.draft_data)
+                if product.has_unpublished_changes and isinstance(product.draft_data, dict)
+                else product_editable_snapshot(product)
+            )
+            for field, value in validated.items():
+                base_draft[field] = _snapshot_value(value)
+            product.draft_data = base_draft
+            product.has_unpublished_changes = True
+            product.draft_updated_at = timezone.now()
+            product.save(update_fields=["draft_data", "has_unpublished_changes", "draft_updated_at", "updated_at"])
+            return Response(build_admin_product_response(product=product, request=request), status=status.HTTP_200_OK)
+
+        if validated:
+            before_snapshot = product_editable_snapshot(product)
+            for field, value in validated.items():
+                setattr(product, field, value)
+            product.draft_data = {}
+            product.has_unpublished_changes = False
+            product.draft_updated_at = None
+            product.save()
+            ProductRevision.objects.create(
+                product=product,
+                action=ProductRevision.Action.PUBLISH,
+                snapshot=before_snapshot,
+                actor=request.user,
+                note="Direct publish from editor",
+            )
+            return Response(build_admin_product_response(product=product, request=request), status=status.HTTP_200_OK)
+
+        if product.has_unpublished_changes and isinstance(product.draft_data, dict):
+            before_snapshot = product_editable_snapshot(product)
+            apply_product_snapshot(product=product, snapshot=product.draft_data)
+            product.draft_data = {}
+            product.has_unpublished_changes = False
+            product.draft_updated_at = None
+            product.save()
+            ProductRevision.objects.create(
+                product=product,
+                action=ProductRevision.Action.PUBLISH,
+                snapshot=before_snapshot,
+                actor=request.user,
+                note="Published staged draft",
+            )
+            return Response(build_admin_product_response(product=product, request=request), status=status.HTTP_200_OK)
+
+        return Response({"detail": "No changes to publish."}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class AdminProductPublishView(APIView):
+    permission_classes = [IsAdminOnly]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Publish Product Draft (Admin)",
+        description="Publish currently staged draft changes for product marketplace fields.",
+        responses={200: ProductSerializer, 400: OpenApiResponse(description="No staged draft to publish")},
+    )
+    def post(self, request, product_id, *args, **kwargs):
+        product = get_object_or_404(Product, id=product_id)
+        if not product.has_unpublished_changes or not isinstance(product.draft_data, dict):
+            return Response({"detail": "No staged draft to publish."}, status=status.HTTP_400_BAD_REQUEST)
+
+        before_snapshot = product_editable_snapshot(product)
+        apply_product_snapshot(product=product, snapshot=product.draft_data)
+        product.draft_data = {}
+        product.has_unpublished_changes = False
+        product.draft_updated_at = None
+        product.save()
+        ProductRevision.objects.create(
+            product=product,
+            action=ProductRevision.Action.PUBLISH,
+            snapshot=before_snapshot,
+            actor=request.user,
+            note="Published staged draft",
+        )
+        return Response(build_admin_product_response(product=product, request=request), status=status.HTTP_200_OK)
+
+
+class AdminProductRevisionListView(APIView):
+    permission_classes = [IsAdminOnly]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="List Product Revisions (Admin)",
+        description="List publish/rollback revision checkpoints for a product.",
+        responses={200: ProductRevisionSerializer(many=True)},
+    )
+    def get(self, request, product_id, *args, **kwargs):
+        get_object_or_404(Product, id=product_id)
+        revisions = ProductRevision.objects.filter(product_id=product_id).select_related("actor")[:50]
+        serializer = ProductRevisionSerializer(revisions, many=True)
+        return Response({"results": serializer.data}, status=status.HTTP_200_OK)
+
+
+class AdminProductRollbackView(APIView):
+    permission_classes = [IsAdminOnly]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Rollback Product (Admin)",
+        description="Rollback product to a selected revision snapshot.",
+        request=AdminProductRollbackSerializer,
+        responses={200: ProductSerializer, 400: OpenApiResponse(description="Invalid revision")},
+    )
+    def post(self, request, product_id, *args, **kwargs):
+        product = get_object_or_404(Product, id=product_id)
+        serializer = AdminProductRollbackSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        revision = ProductRevision.objects.filter(
+            id=serializer.validated_data["revision_id"],
+            product_id=product_id,
+        ).first()
+        if revision is None:
+            return Response({"detail": "Revision not found for product."}, status=status.HTTP_400_BAD_REQUEST)
+
+        before_snapshot = product_editable_snapshot(product)
+        apply_product_snapshot(product=product, snapshot=revision.snapshot)
+        product.draft_data = {}
+        product.has_unpublished_changes = False
+        product.draft_updated_at = None
+        product.save()
+        ProductRevision.objects.create(
+            product=product,
+            action=ProductRevision.Action.ROLLBACK,
+            snapshot=before_snapshot,
+            actor=request.user,
+            note=f"Rollback to revision {revision.id}",
+        )
+        return Response(build_admin_product_response(product=product, request=request), status=status.HTTP_200_OK)
+
+
+class AdminProductImageUploadView(APIView):
+    permission_classes = [IsAdminOnly]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Upload Product Image (Admin)",
+        description="Upload and normalize a lab thumbnail image.",
+        request=AdminProductImageUploadSerializer,
+        responses={200: ProductSerializer, 400: OpenApiResponse(description="Validation error")},
+    )
+    def post(self, request, product_id, *args, **kwargs):
+        product = get_object_or_404(Product, id=product_id)
+        serializer = AdminProductImageUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        image_file = serializer.validated_data["image"]
+        image_bytes = image_file.read()
+        focus_x = serializer.validated_data["focus_x"]
+        focus_y = serializer.validated_data["focus_y"]
+
+        save_product_thumbnail_from_bytes(
+            product=product,
+            image_bytes=image_bytes,
+            filename_hint=image_file.name,
+            focus_x=focus_x,
+            focus_y=focus_y,
+        )
+        response_serializer = ProductSerializer(product, context={"request": request})
+        return Response(response_serializer.data, status=status.HTTP_200_OK)
+
+
+class AdminProductImageAutoGenerateView(APIView):
+    permission_classes = [IsAdminOnly]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Auto-generate Product Image (Admin)",
+        description="Fetch and store lab thumbnail image from Unsplash using generated query metadata.",
+        request=AdminProductImageGenerateSerializer,
+        responses={200: ProductSerializer, 400: OpenApiResponse(description="Generation failed")},
+    )
+    def post(self, request, product_id, *args, **kwargs):
+        product = get_object_or_404(Product, id=product_id)
+        serializer = AdminProductImageGenerateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        prompt = build_product_image_prompt(
+            product=product,
+            style_hint=serializer.validated_data.get("style_hint", ""),
+        )
+        try:
+            image_bytes, _content_type = generate_product_image_from_provider(prompt=prompt)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        filename_hint = f"{Path(product.lab_name or product.name).stem or 'generated'}-generated.png"
+        save_product_thumbnail_from_bytes(
+            product=product,
+            image_bytes=image_bytes,
+            filename_hint=filename_hint,
+            focus_x=product.thumbnail_focus_x,
+            focus_y=product.thumbnail_focus_y,
+        )
+        response_serializer = ProductSerializer(product, context={"request": request})
+        return Response(response_serializer.data, status=status.HTTP_200_OK)
 
 
 class AdminProductQATemplateListCreateView(APIView):

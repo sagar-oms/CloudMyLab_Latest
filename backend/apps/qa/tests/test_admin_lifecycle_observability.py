@@ -352,3 +352,90 @@ def test_admin_audit_filters_by_event_type(admin_client: APIClient, customer_use
     payload = response.json()
     assert payload["count"] >= 1
     assert all(entry["event_type"] == "qa_item_passed" for entry in payload["results"])
+    assert "summary" in payload
+    if payload["results"]:
+        first = payload["results"][0]
+        assert "order_id" in first
+        assert "actor_email" in first
+
+
+def test_staff_can_read_global_audit_log(staff_client: APIClient, customer_user: User, product: Product):
+    order = _make_order(customer=customer_user, product=product, state=OrderState.SUPPORT_QA, with_infra=False)
+    AuditLog.objects.create(
+        order=order,
+        actor=customer_user,
+        event_type="qa_item_passed",
+        triggered_by="staff",
+        before_state=OrderState.SUPPORT_QA,
+        after_state=OrderState.SUPPORT_QA,
+        metadata={"checklist_key": "connectivity"},
+    )
+
+    response = staff_client.get("/api/v1/admin/logs/audit")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["count"] >= 1
+    assert "summary" in payload
+
+
+def test_staff_team_scope_filters_audit_rows(staff_client: APIClient, staff_user: User, customer_user: User, product: Product):
+    support_order = _make_order(customer=customer_user, product=product, state=OrderState.SUPPORT_QA, with_infra=False)
+    active_order = _make_order(customer=customer_user, product=product, state=OrderState.ACTIVE, with_infra=False)
+
+    AuditLog.objects.create(
+        order=support_order,
+        actor=customer_user,
+        event_type="team_scope_support_queue_event",
+        triggered_by="system",
+        before_state=OrderState.PROVISIONING,
+        after_state=OrderState.SUPPORT_QA,
+        metadata={},
+    )
+    AuditLog.objects.create(
+        order=active_order,
+        actor=customer_user,
+        event_type="team_scope_outside_queue_event",
+        triggered_by="system",
+        before_state=OrderState.READY_FOR_DELIVERY,
+        after_state=OrderState.ACTIVE,
+        metadata={},
+    )
+    AuditLog.objects.create(
+        order=None,
+        actor=staff_user,
+        event_type="team_scope_staff_actor_event",
+        triggered_by="staff",
+        before_state="",
+        after_state="",
+        metadata={"note": "manual triage"},
+    )
+
+    response = staff_client.get("/api/v1/admin/logs/audit", {"scope": "team", "per_page": 200})
+
+    assert response.status_code == 200
+    payload = response.json()
+    event_types = {entry["event_type"] for entry in payload["results"]}
+    assert "team_scope_support_queue_event" in event_types
+    assert "team_scope_staff_actor_event" in event_types
+    assert "team_scope_outside_queue_event" not in event_types
+
+
+def test_admin_audit_supports_query_search(admin_client: APIClient, customer_user: User, product: Product):
+    order = _make_order(customer=customer_user, product=product, state=OrderState.SUPPORT_QA, with_infra=False)
+    AuditLog.objects.create(
+        order=order,
+        actor=customer_user,
+        event_type="query_search_marker_event",
+        triggered_by="system",
+        before_state=OrderState.PROVISIONING,
+        after_state=OrderState.SUPPORT_QA,
+        metadata={"marker": "audit-search"},
+    )
+
+    response = admin_client.get("/api/v1/admin/logs/audit", {"q": "audit-search"})
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["count"] >= 1
+    assert any(entry["event_type"] == "query_search_marker_event" for entry in payload["results"])

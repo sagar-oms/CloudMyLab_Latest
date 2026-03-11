@@ -154,6 +154,8 @@ class AWXJobSummarySerializer(serializers.ModelSerializer):
 
 class AuditEntrySerializer(serializers.ModelSerializer):
     actor = serializers.UUIDField(source="actor_id", read_only=True)
+    order_id = serializers.UUIDField(source="order.id", read_only=True, allow_null=True)
+    actor_email = serializers.EmailField(source="actor.email", read_only=True, allow_null=True)
 
     class Meta:
         model = AuditLog
@@ -164,6 +166,8 @@ class AuditEntrySerializer(serializers.ModelSerializer):
             "before_state",
             "after_state",
             "actor",
+            "actor_email",
+            "order_id",
             "metadata",
             "created_at",
         ]

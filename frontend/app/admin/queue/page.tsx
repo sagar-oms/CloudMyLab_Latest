@@ -18,6 +18,7 @@ import {
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import api from "@/lib/api";
+import { formatOrderRef } from "@/lib/orderRef";
 import { AuthUser, isStaffRole } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -69,6 +70,7 @@ interface AdminOrderStateHistory {
 
 interface AdminOrderAWXJob {
     awx_job_id: number;
+    job_type: string;
     status: string;
     failure_step: string;
     error_message: string;
@@ -229,10 +231,6 @@ function formatInState(isoDate: string): string {
     }
     const days = Math.floor(hours / 24);
     return `${days}d`;
-}
-
-function formatOrderRef(id: string): string {
-    return `#CML-${id.replace(/-/g, "").slice(0, 4).toUpperCase()}`;
 }
 
 function customerName(customer: QueueCustomer): string {

@@ -145,6 +145,32 @@ def test_schedule_slots_rejects_duration_above_product_max(api_client: APIClient
     assert "max_duration_days" in response.json()["detail"]
 
 
+def test_schedule_slots_rejects_offline_product(api_client: APIClient):
+    offline_product = Product.objects.create(
+        name="Offline Lab",
+        description="",
+        product_type="network_lab",
+        lab_name="offline_lab",
+        per_day_cost_usd=Decimal("70.00"),
+        default_duration_days=1,
+        max_duration_days=7,
+        is_active=True,
+        marketplace_status="OFFLINE",
+        awx_provision_template_id=1,
+        awx_destroy_template_id=2,
+        resource_metadata={},
+    )
+
+    response = api_client.get(
+        f"/api/v1/products/{offline_product.id}/schedule-slots",
+        {"start_date": "2026-03-03", "duration_days": 1},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "product_offline"
+    assert "offline" in response.json()["detail"].lower()
+
+
 @freeze_time("2026-03-02 00:00:00")
 def test_schedule_slots_use_two_hour_boundaries(api_client: APIClient, product: Product, settings):
     settings.PROVISIONING_LEAD_TIME_MINUTES = 0

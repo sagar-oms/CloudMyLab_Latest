@@ -81,11 +81,19 @@ const LEARNING_OUTCOMES_BY_TYPE: Record<string, string[]> = {
 };
 
 function normalizeDescription(product: Product): string {
-    const raw = product.description?.trim();
+    const raw = (product.about || product.description || "").trim();
     if (raw && !raw.toLowerCase().startsWith("seeded demo product")) {
         return raw;
     }
     return `${product.name} is a guided hands-on environment designed for real-world ${labelForProductType(product.product_type).toLowerCase()} operations and troubleshooting.`;
+}
+
+function aboutParagraphs(product: Product): string[] {
+    const normalized = normalizeDescription(product);
+    return normalized
+        .split(/\n\s*\n/g)
+        .map((paragraph) => paragraph.trim())
+        .filter((paragraph) => paragraph.length > 0);
 }
 
 function packagePrice(perDayCost: string, durationDays: number): string {
@@ -147,6 +155,7 @@ export default function MarketplaceProductDetailsPage() {
     }, []);
 
     const product = productQuery.data;
+    const isOffline = product?.marketplace_status === "OFFLINE";
     const productErrorStatus = (productQuery.error as AxiosError | null | undefined)?.response?.status;
     const isNotFound = productErrorStatus === 404;
 
@@ -158,7 +167,7 @@ export default function MarketplaceProductDetailsPage() {
         setSlotsData(null);
         setSlotError(null);
         setCreateOrderError(null);
-    }, [product?.id]);
+    }, [product]);
 
     const slotMutation = useMutation({
         mutationFn: async (payload: { start: string; duration: number; timezone: string }) => {
@@ -209,6 +218,12 @@ export default function MarketplaceProductDetailsPage() {
         if (!product) {
             return;
         }
+        if (product.marketplace_status === "OFFLINE") {
+            setSlotError("This lab is currently offline. Scheduling and checkout are disabled.");
+            setSlotsData(null);
+            setSelectedSlot("");
+            return;
+        }
 
         const slotLoadKey = `${product.id}:${clientTimeZone}`;
         if (initialSlotsLoadedFor.current === slotLoadKey) {
@@ -220,6 +235,9 @@ export default function MarketplaceProductDetailsPage() {
     }, [product, clientTimeZone, startDate, slotMutation]);
 
     const technicalSpecs = useMemo(() => {
+        if (Array.isArray(product?.technical_specs) && product.technical_specs.length > 0) {
+            return product.technical_specs;
+        }
         const metadataSpecs = product?.resource_metadata?.technical_specs;
         if (Array.isArray(metadataSpecs)) {
             return metadataSpecs.filter((value): value is string => typeof value === "string");
@@ -228,6 +246,9 @@ export default function MarketplaceProductDetailsPage() {
     }, [product]);
 
     const learningOutcomes = useMemo(() => {
+        if (Array.isArray(product?.learning_outcomes) && product.learning_outcomes.length > 0) {
+            return product.learning_outcomes;
+        }
         const metadataOutcomes = product?.resource_metadata?.learning_outcomes;
         if (Array.isArray(metadataOutcomes)) {
             return metadataOutcomes.filter((value): value is string => typeof value === "string");
@@ -253,9 +274,14 @@ export default function MarketplaceProductDetailsPage() {
 
     const slotDisplayTimeZone = slotsData?.timezone ?? clientTimeZone;
     const fixedDurationDays = product?.default_duration_days ?? 1;
+    const aboutBlocks = useMemo(() => (product ? aboutParagraphs(product) : []), [product]);
 
     function checkSlots(): void {
         if (!product) {
+            return;
+        }
+        if (product.marketplace_status === "OFFLINE") {
+            setSlotError("This lab is currently offline. Scheduling and checkout are disabled.");
             return;
         }
         slotMutation.mutate({ start: startDate, duration: fixedDurationDays, timezone: clientTimeZone });
@@ -263,6 +289,10 @@ export default function MarketplaceProductDetailsPage() {
 
     function createOrder(): void {
         if (!product || !selectedSlot) {
+            return;
+        }
+        if (product.marketplace_status === "OFFLINE") {
+            setCreateOrderError("This lab is currently offline and cannot be ordered.");
             return;
         }
         createOrderMutation.mutate({ slot: selectedSlot, duration: fixedDurationDays });
@@ -308,7 +338,7 @@ export default function MarketplaceProductDetailsPage() {
                             <nav className="flex items-center gap-2 text-sm text-slate-400">
                                 <Link href="/marketplace" className="hover:text-slate-200">Marketplace</Link>
                                 <ChevronRight size={14} />
-                                <span>{labelForProductType(product.product_type)}</span>
+                                <span>{product.display_category || labelForProductType(product.product_type)}</span>
                                 <ChevronRight size={14} />
                                 <span className="text-[#4e92ff]">{product.name}</span>
                             </nav>
@@ -319,15 +349,26 @@ export default function MarketplaceProductDetailsPage() {
                                 </h1>
                                 <div className="flex flex-wrap items-center gap-2">
                                     <span className="rounded-full border border-[#2559a6] bg-[#0e2a57] px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-[#5aa7ff]">
-                                        {`${(product.name.split(" ")[0] ?? "Official").toUpperCase()} Lab`}
+                                        {(product.display_label || `${(product.name.split(" ")[0] ?? "Official").toUpperCase()} Lab`).toUpperCase()}
                                     </span>
-                                    <span className="rounded-full border border-emerald-500/40 bg-emerald-950/30 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-emerald-300">
-                                        Instant Provisioning
-                                    </span>
+                                    {isOffline ? (
+                                        <span className="rounded-full border border-amber-400/50 bg-amber-950/50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-amber-200">
+                                            Offline
+                                        </span>
+                                    ) : (
+                                        <span className="rounded-full border border-emerald-500/40 bg-emerald-950/30 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-emerald-300">
+                                            Instant Provisioning
+                                        </span>
+                                    )}
                                     <span className="rounded-full border border-[#3a4e74] bg-[#1a2947] px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-slate-200">
-                                        Level: {estimateLevel(product.max_duration_days)}
+                                        Level: {(product.skill_level || estimateLevel(product.max_duration_days)).toUpperCase()}
                                     </span>
                                 </div>
+                                {isOffline && (
+                                    <div className="rounded-2xl border border-amber-400/40 bg-amber-950/30 px-4 py-3 text-sm text-amber-100">
+                                        This lab remains visible in marketplace, but it is currently offline and cannot be scheduled or purchased.
+                                    </div>
+                                )}
                             </header>
 
                             <article className="overflow-hidden rounded-3xl border border-[#203864] bg-[#0b1834]">
@@ -348,10 +389,11 @@ export default function MarketplaceProductDetailsPage() {
                                     <Info size={24} className="text-[#4291ff]" />
                                     About this Lab
                                 </h2>
-                                <p className="text-2xl leading-relaxed text-slate-300">{normalizeDescription(product)}</p>
-                                <p className="text-2xl leading-relaxed text-slate-300">
-                                    Dedicated resources, low-latency access, and pre-validated infrastructure are included to keep focus on learning outcomes rather than setup time.
-                                </p>
+                                {aboutBlocks.map((paragraph) => (
+                                    <p key={paragraph} className="whitespace-pre-line text-2xl leading-relaxed text-slate-300">
+                                        {paragraph}
+                                    </p>
+                                ))}
                             </section>
 
                             <section className="grid gap-4 md:grid-cols-2">
@@ -403,7 +445,7 @@ export default function MarketplaceProductDetailsPage() {
                                         </p>
                                     </div>
                                     <span className="rounded-full bg-emerald-950/50 px-3 py-1 text-sm font-semibold text-emerald-300">
-                                        {slotsData?.slots.length ? "Available Now" : "Check Slots"}
+                                        {isOffline ? "Offline" : slotsData?.slots.length ? "Available Now" : "Check Slots"}
                                     </span>
                                 </div>
 
@@ -437,7 +479,8 @@ export default function MarketplaceProductDetailsPage() {
                                     <button
                                         type="button"
                                         onClick={checkSlots}
-                                        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#3a63ac] bg-[#102752] px-4 text-sm font-semibold text-slate-100 transition hover:border-[#5c88da]"
+                                        disabled={isOffline}
+                                        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#3a63ac] bg-[#102752] px-4 text-sm font-semibold text-slate-100 transition hover:border-[#5c88da] disabled:cursor-not-allowed disabled:opacity-60"
                                     >
                                         {slotMutation.isPending ? <LoaderCircle size={15} className="animate-spin" /> : <CalendarClock size={15} />}
                                         Check Slot Availability
@@ -557,7 +600,7 @@ export default function MarketplaceProductDetailsPage() {
 
                                     <button
                                         type="button"
-                                        disabled={!selectedSlot || createOrderMutation.isPending}
+                                        disabled={!selectedSlot || createOrderMutation.isPending || isOffline}
                                         onClick={createOrder}
                                         className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#2682ea] px-4 text-base font-semibold text-white transition hover:bg-[#1f71d3] disabled:cursor-not-allowed disabled:opacity-50"
                                     >

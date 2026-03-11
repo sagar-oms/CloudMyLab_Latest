@@ -24,6 +24,7 @@ import {
 import api from "@/lib/api";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { formatOrderRef } from "@/lib/orderRef";
 import { AuthUser, isStaffRole } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -241,10 +242,6 @@ function formatDateTime(isoDate: string | null | undefined): string {
         hour: "2-digit",
         minute: "2-digit",
     });
-}
-
-function formatOrderRef(orderId: string): string {
-    return `#CML-${orderId.replace(/-/g, "").slice(0, 5).toUpperCase()}`;
 }
 
 function qaPercent(progress: QueueProgress): number {
