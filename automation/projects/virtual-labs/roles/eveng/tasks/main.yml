@@ -194,7 +194,7 @@
         url: "{{ config.EVENG_BASE_URL }}/api/list/networks"
         method: GET
         headers:
-          Cookie: "{{ eveng_user_cookie | default(eveng_cookie) }}"
+          Cookie: "{{ eveng_cookie }}"
         return_content: true
         validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
         status_code: 200
@@ -280,7 +280,7 @@
           - -X
           - POST
           - -H
-          - "Cookie: {{ eveng_user_cookie | default(eveng_cookie) }}"
+          - "Cookie: {{ eveng_cookie }}"
           - -F
           - path=/
           - -F
