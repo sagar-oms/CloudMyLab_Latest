@@ -57,6 +57,26 @@ class Command(BaseCommand):
                 ],
             },
             {
+                "name": "BGP Lab",
+                "product_type": "network_lab",
+                "lab_name": "BGP_Lab_Initial_and_Full_Configs_Pro",
+                "per_day_cost_usd": Decimal("99.00"),
+                "default_duration_days": 1,
+                "max_duration_days": 7,
+                "awx_provision_template_id": default_provision_template_id,
+                "awx_destroy_template_id": default_destroy_template_id,
+                "resource_metadata": {
+                    "lab_type": "network",
+                    "image_url": "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=1200&q=80",
+                },
+                "qa_items": [
+                    ("eveng_user", "Verify EVE-NG user created", True, 1),
+                    ("eveng_lab", "Verify lab uploaded and accessible", True, 2),
+                    ("openstack", "Verify OpenStack VM reachable", True, 3),
+                    ("inuvika", "Verify Inuvika session starts", True, 4),
+                ],
+            },
+            {
                 "name": "Demo Cloud Lab",
                 "product_type": "cloud_lab",
                 "lab_name": os.getenv("DEMO_PRODUCT_2_LAB_NAME", "Fortinet Firewall Labs"),
