@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
     Activity,
     CalendarDays,
-    CheckCircle2,
     ChevronLeft,
     ChevronRight,
     Clock3,
@@ -20,7 +19,6 @@ import {
     UserCog,
     Users,
     X,
-    XCircle,
 } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import api from "@/lib/api";
@@ -216,7 +214,6 @@ const SHIFT_FALLBACK: ShiftDefinition[] = [
 ];
 
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const QUICK_ACTIONS = ["Edit Availability", "View Shift Logs", "Roster Settings"];
 const ACCENT_CLASSES = [
     "from-[#2c7dff] to-[#39c5ff]",
     "from-[#00c2a8] to-[#00e5d4]",
@@ -873,6 +870,15 @@ export default function SupportRosterPage() {
     }, [assignments]);
 
     const activeAssignmentOnline = Boolean(activeAssignment?.is_online);
+    const canUpdateActivePresence = Boolean(
+        sessionUser
+        && activeAssignment
+        && (
+            sessionUser.role === "ADMIN"
+            || sessionUser.id === activeAssignment.engineer_id
+            || isRosterManager
+        )
+    );
     const onlineNowRows = presenceQuery.data?.online_now ?? [];
 
     const selectedAssignment = useMemo(
@@ -880,8 +886,8 @@ export default function SupportRosterPage() {
         [assignments, swapAssignmentId]
     );
 
-    const quickActions = useMemo(
-        () => [
+    const quickActions = isRosterManager
+        ? [
             {
                 label: "Edit Availability",
                 onClick: () => {
@@ -903,9 +909,30 @@ export default function SupportRosterPage() {
                     setActionFeedback("Opened shift timing settings.");
                 },
             },
-        ],
-        []
-    );
+        ]
+        : [
+            {
+                label: "Request Swap",
+                onClick: () => {
+                    openSwapModal();
+                    setActionFeedback("Opened shift swap request modal.");
+                },
+            },
+            {
+                label: "View Shift Logs",
+                onClick: () => {
+                    presenceSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    setActionFeedback("Jumped to live shift presence log.");
+                },
+            },
+            {
+                label: "Weekly Timeline",
+                onClick: () => {
+                    setViewMode("WEEKLY");
+                    setActionFeedback("Switched to weekly roster timeline.");
+                },
+            },
+        ];
 
     function openSwapModal(defaultAssignmentId?: string): void {
         const fallbackAssignment = defaultAssignmentId || myAssignments[0]?.id || assignments.find((entry) => entry.engineer_id)?.id || "";
@@ -995,7 +1022,7 @@ export default function SupportRosterPage() {
                 )}
 
                 {isRosterManager && (
-                    <section className="rounded-2xl border border-[#1e335a] bg-[#081430] p-5">
+                    <section ref={setupSectionRef} className="rounded-2xl border border-[#1e335a] bg-[#081430] p-5">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <div>
                                 <h2 className="text-3xl font-semibold text-white">Roster Setup</h2>
@@ -1022,7 +1049,7 @@ export default function SupportRosterPage() {
                         </div>
 
                         <div className="mt-4 grid gap-4 xl:grid-cols-3">
-                            <article className="rounded-xl border border-[#29466f] bg-[#102347] p-4">
+                            <article ref={shiftSettingsRef} className="rounded-xl border border-[#29466f] bg-[#102347] p-4">
                                 <h3 className="text-base font-semibold text-white">Support Engineer Profiles</h3>
                                 <div className="mt-3 max-h-52 space-y-2 overflow-y-auto pr-1">
                                     {rosterEngineers.map((engineer) => (
@@ -1233,12 +1260,47 @@ export default function SupportRosterPage() {
                                         <div className="mt-2 flex flex-wrap items-center gap-4 text-sm text-slate-400">
                                             <span className="inline-flex items-center gap-1"><Clock3 size={14} />Live shift coverage</span>
                                             <span className="inline-flex items-center gap-1"><CalendarDays size={14} />{onShift.location}</span>
+                                            <span className={cn(
+                                                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold",
+                                                activeAssignmentOnline
+                                                    ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-300"
+                                                    : "border-rose-500/50 bg-rose-500/10 text-rose-300"
+                                            )}>
+                                                <Activity size={12} />
+                                                {activeAssignmentOnline ? "Online" : "Not Checked In"}
+                                            </span>
                                         </div>
                                     </div>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
                                     <button className="rounded-xl border border-[#304c7c] bg-[#132a54] p-3 text-slate-200" type="button">
                                         <MessageSquare size={18} />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={!activeAssignment || !canUpdateActivePresence || checkInMutation.isPending}
+                                        onClick={() => {
+                                            if (!activeAssignment) {
+                                                return;
+                                            }
+                                            checkInMutation.mutate(activeAssignment.id);
+                                        }}
+                                        className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-sm font-semibold text-emerald-200 disabled:opacity-50"
+                                    >
+                                        {checkInMutation.isPending ? "Checking In..." : "Check In"}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={!activeAssignment || !canUpdateActivePresence || checkOutMutation.isPending}
+                                        onClick={() => {
+                                            if (!activeAssignment) {
+                                                return;
+                                            }
+                                            checkOutMutation.mutate(activeAssignment.id);
+                                        }}
+                                        className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-3 text-sm font-semibold text-rose-200 disabled:opacity-50"
+                                    >
+                                        {checkOutMutation.isPending ? "Checking Out..." : "Check Out"}
                                     </button>
                                     <button
                                         className="rounded-xl border border-[#304c7c] bg-[#132a54] px-5 py-3 text-sm font-semibold text-slate-100"
@@ -1315,14 +1377,15 @@ export default function SupportRosterPage() {
                         <article className="rounded-2xl border border-[#1e335a] bg-[#081430] p-5">
                             <h3 className="text-sm font-semibold uppercase tracking-[0.12em] text-slate-300">Quick Actions</h3>
                             <div className="mt-3 space-y-2">
-                                {QUICK_ACTIONS.map((action) => (
+                                {quickActions.map((action) => (
                                     <button
-                                        key={action}
+                                        key={action.label}
                                         type="button"
+                                        onClick={action.onClick}
                                         className="flex w-full items-center gap-2 rounded-xl border border-[#29466f] bg-[#102347] px-3 py-2.5 text-sm text-slate-200 hover:border-[#3d6398]"
                                     >
                                         <UserCog size={14} className="text-slate-400" />
-                                        {action}
+                                        {action.label}
                                     </button>
                                 ))}
                             </div>
@@ -1481,7 +1544,7 @@ export default function SupportRosterPage() {
                                                 )}
                                             </td>
                                             <td colSpan={7} className="px-2 py-3">
-                                                <div className="relative h-14 rounded-xl border border-[#243f67] bg-[#0d1f44]">
+                                                <div className="relative h-16 rounded-xl border border-[#243f67] bg-[#0d1f44]">
                                                     {timelineSegments
                                                         .filter((segment) => segment.row_key === rowKey)
                                                         .map((segment) => {
@@ -1491,14 +1554,14 @@ export default function SupportRosterPage() {
                                                                 <div
                                                                     key={segment.id}
                                                                     className={cn(
-                                                                        "absolute top-2 h-10 rounded-xl border px-3 py-2 text-sm font-semibold",
+                                                                        "absolute top-2 flex h-12 items-center overflow-hidden rounded-xl border px-2 py-1 text-xs font-semibold leading-tight",
                                                                         timelineToneClass(segment.tone)
                                                                     )}
                                                                     style={{ left: `calc(${left}% + 4px)`, width: `calc(${width}% - 8px)` }}
                                                                 >
-                                                                    <span className="inline-flex items-center gap-1">
+                                                                    <span className="inline-flex min-w-0 items-center gap-1">
                                                                         <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                                                                        {segment.label}
+                                                                        <span className="block truncate whitespace-nowrap">{segment.label}</span>
                                                                     </span>
                                                                 </div>
                                                             );
@@ -1510,6 +1573,52 @@ export default function SupportRosterPage() {
                                 })}
                             </tbody>
                         </table>
+                    </div>
+                </section>
+
+                <section ref={presenceSectionRef} className="rounded-2xl border border-[#1e335a] bg-[#081430] p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h3 className="inline-flex items-center gap-2 text-3xl font-semibold text-white">
+                            <Activity size={18} className="text-[#6fa9ff]" />
+                            Live Shift Presence
+                        </h3>
+                        <div className="flex items-center gap-2">
+                            <span className="rounded-full border border-[#2f5da0] bg-[#10305b] px-3 py-1 text-xs font-semibold text-[#8fb8ff]">
+                                Online: {presenceQuery.data?.online_count ?? 0}
+                            </span>
+                            <span
+                                className={cn(
+                                    "rounded-full border px-3 py-1 text-xs font-semibold",
+                                    rosterSummaryQuery.data?.active_shift_covered_live
+                                        ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
+                                        : "border-rose-500/50 bg-rose-500/15 text-rose-300"
+                                )}
+                            >
+                                {rosterSummaryQuery.data?.active_shift_covered_live ? "Active Shift Live" : "Active Shift Not Confirmed"}
+                            </span>
+                        </div>
+                    </div>
+                    <p className="mt-2 text-sm text-slate-400">
+                        Use check-in/check-out to confirm who is actually online versus who is only scheduled.
+                    </p>
+
+                    <div className="mt-4 grid gap-3 md:grid-cols-2">
+                        {onlineNowRows.length === 0 && (
+                            <div className="rounded-xl border border-[#2a466f] bg-[#102347] p-4 text-sm text-slate-400">
+                                No engineers are currently marked online.
+                            </div>
+                        )}
+                        {onlineNowRows.map((row) => (
+                            <div key={row.id} className="rounded-xl border border-[#2a466f] bg-[#102347] p-4">
+                                <p className="text-sm font-semibold text-slate-100">{row.engineer_name ?? "Unassigned"}</p>
+                                <p className="mt-1 text-xs text-slate-400">
+                                    {DAY_NAMES[row.day_index]} · {shiftDefinitions.find((entry) => entry.key === row.shift_key)?.label ?? row.shift_key}
+                                </p>
+                                <p className="mt-1 text-xs text-emerald-300">
+                                    Checked in {row.last_check_in_at ? new Date(row.last_check_in_at).toLocaleString() : "just now"}
+                                </p>
+                            </div>
+                        ))}
                     </div>
                 </section>
 
