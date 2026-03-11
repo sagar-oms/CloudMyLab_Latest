@@ -20,6 +20,9 @@ import {
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import api from "@/lib/api";
 import {
+    packagePerDayValue,
+    packagePriceForProduct,
+    packageTotalValue,
     CreateOrderResponse,
     extractApiErrorMessage,
     formatSlotDay,
@@ -94,14 +97,6 @@ function aboutParagraphs(product: Product): string[] {
         .split(/\n\s*\n/g)
         .map((paragraph) => paragraph.trim())
         .filter((paragraph) => paragraph.length > 0);
-}
-
-function packagePrice(perDayCost: string, durationDays: number): string {
-    const perDay = Number.parseFloat(perDayCost);
-    if (Number.isNaN(perDay) || durationDays <= 0) {
-        return "$0.00";
-    }
-    return `$${(perDay * durationDays).toFixed(2)}`;
 }
 
 function estimateLevel(maxDurationDays: number): string {
@@ -260,11 +255,7 @@ export default function MarketplaceProductDetailsPage() {
         if (!product) {
             return "0.00";
         }
-        const perDay = Number.parseFloat(product.per_day_cost_usd);
-        if (Number.isNaN(perDay)) {
-            return "0.00";
-        }
-        return (perDay * product.default_duration_days).toFixed(2);
+        return packageTotalValue(product).toFixed(2);
     }, [product]);
 
     const visibleSlots = useMemo(() => {
@@ -435,13 +426,11 @@ export default function MarketplaceProductDetailsPage() {
                                 <div className="mt-2 flex items-end justify-between gap-2">
                                     <div>
                                         <p className="text-5xl font-extrabold text-slate-100">
-                                            {packagePrice(product.per_day_cost_usd, product.default_duration_days)}
+                                            {packagePriceForProduct(product)}
                                         </p>
                                         <p className="mt-1 text-xs text-slate-400">
                                             {product.default_duration_days} day package ·{" "}
-                                            {Number.isNaN(Number.parseFloat(product.per_day_cost_usd))
-                                                ? "$0.00/day"
-                                                : `$${Number.parseFloat(product.per_day_cost_usd).toFixed(2)}/day`}
+                                            {`$${packagePerDayValue(product).toFixed(2)}/day`}
                                         </p>
                                     </div>
                                     <span className="rounded-full bg-emerald-950/50 px-3 py-1 text-sm font-semibold text-emerald-300">
@@ -578,7 +567,7 @@ export default function MarketplaceProductDetailsPage() {
 
                                     <div className="rounded-2xl border border-[#214074] bg-[#0f1d3b] p-4 text-sm text-slate-300">
                                         <div className="flex items-center justify-between">
-                                            <span>Subtotal ({fixedDurationDays * 24} hours)</span>
+                                            <span>Subtotal ({fixedDurationDays} day(s))</span>
                                             <span className="font-semibold text-slate-100">${subtotal}</span>
                                         </div>
                                         <div className="mt-1 flex items-center justify-between">

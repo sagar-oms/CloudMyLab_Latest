@@ -45,6 +45,7 @@ def test_products_list_returns_only_active_products(api_client: APIClient):
         per_day_cost_usd=Decimal("50.00"),
         default_duration_days=1,
         max_duration_days=7,
+        is_featured=True,
         is_active=True,
         awx_provision_template_id=1,
         awx_destroy_template_id=2,
@@ -70,6 +71,7 @@ def test_products_list_returns_only_active_products(api_client: APIClient):
     body = response.json()
     assert body["count"] == 1
     assert body["results"][0]["id"] == str(active.id)
+    assert body["results"][0]["is_featured"] is True
 
 
 def test_product_detail_returns_active_product(api_client: APIClient, product: Product):

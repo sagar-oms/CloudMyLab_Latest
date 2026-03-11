@@ -17,6 +17,7 @@ export interface Product {
     default_duration_days: number;
     max_duration_days: number;
     marketplace_status: "LIVE" | "OFFLINE";
+    is_featured: boolean;
     display_category: string;
     display_label: string;
     skill_level: string;
@@ -32,6 +33,25 @@ export interface Product {
     awx_provision_template_id: number;
     awx_destroy_template_id: number;
     resource_metadata: Record<string, unknown>;
+    marketplace_timeline?: MarketplaceTimelineEntry[];
+}
+
+export interface MarketplaceTimelineEntry {
+    id: string;
+    occurred_at: string;
+    from_status: "LIVE" | "OFFLINE" | null;
+    to_status: "LIVE" | "OFFLINE";
+    trigger: "CREATED" | "PUBLISH" | "ROLLBACK";
+    note: string;
+    actor_email: string;
+    changes: MarketplaceTimelineChange[];
+}
+
+export interface MarketplaceTimelineChange {
+    field: string;
+    label: string;
+    from_value: string;
+    to_value: string;
 }
 
 export interface SchedulerConfigResponse {
@@ -126,6 +146,49 @@ export function parsePackagePrice(perDayValue: string, durationDays: number): st
         return "$0";
     }
     return `$${(perDay * durationDays).toFixed(2)}`;
+}
+
+function positiveMoney(value: unknown): number | null {
+    if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+        return value;
+    }
+    if (typeof value === "string") {
+        const parsed = Number.parseFloat(value);
+        if (Number.isFinite(parsed) && parsed > 0) {
+            return parsed;
+        }
+    }
+    return null;
+}
+
+export function packageTotalValue(product: Pick<Product, "per_day_cost_usd" | "default_duration_days" | "resource_metadata">): number {
+    const fromMetadata = positiveMoney(product.resource_metadata?.package_price_usd);
+    if (fromMetadata !== null) {
+        return fromMetadata;
+    }
+
+    const perDay = Number.parseFloat(product.per_day_cost_usd);
+    if (Number.isNaN(perDay) || product.default_duration_days <= 0) {
+        return 0;
+    }
+    return perDay * product.default_duration_days;
+}
+
+export function packagePriceForProduct(product: Pick<Product, "per_day_cost_usd" | "default_duration_days" | "resource_metadata">): string {
+    const total = packageTotalValue(product);
+    if (!Number.isFinite(total) || total <= 0) {
+        return "$0.00";
+    }
+    return `$${total.toFixed(2)}`;
+}
+
+export function packagePerDayValue(product: Pick<Product, "per_day_cost_usd" | "default_duration_days" | "resource_metadata">): number {
+    const duration = Math.max(1, product.default_duration_days);
+    const total = packageTotalValue(product);
+    if (!Number.isFinite(total) || total <= 0) {
+        return 0;
+    }
+    return total / duration;
 }
 
 export function toDateInputValue(input: Date): string {

@@ -44,6 +44,13 @@ const ROUTE_META: Array<{ matcher: (pathname: string) => boolean; value: RouteMe
         },
     },
     {
+        matcher: (pathname) => pathname.startsWith("/admin/stripe"),
+        value: {
+            title: "Stripe Reconciliation",
+            searchPlaceholder: "Search Stripe events, references, or customers...",
+        },
+    },
+    {
         matcher: (pathname) => pathname.startsWith("/custom-lab"),
         value: {
             title: "Request a Custom Lab",
@@ -112,6 +119,7 @@ const MOBILE_NAV: Record<UserRole, Array<{ href: string; label: string }>> = {
         { href: "/admin/roster", label: "Support Roster" },
         { href: "/admin/support", label: "Support Inbox" },
         { href: "/admin/health", label: "Observability" },
+        { href: "/admin/stripe", label: "Stripe Reconcile" },
         { href: "/admin/qa-templates", label: "QA Templates" },
     ],
 };

@@ -25,6 +25,7 @@ class Product(models.Model):
         choices=MarketplaceStatus.choices,
         default=MarketplaceStatus.LIVE,
     )
+    is_featured = models.BooleanField(default=False)
     display_category = models.CharField(max_length=100, blank=True)
     display_label = models.CharField(max_length=100, blank=True)
     skill_level = models.CharField(max_length=40, blank=True)

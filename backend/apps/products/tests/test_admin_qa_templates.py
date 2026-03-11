@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User, UserRole
@@ -81,6 +83,98 @@ def test_admin_can_get_product_detail(api_client_admin: APIClient, product: Prod
     assert response.status_code == 200
     payload = response.json()
     assert payload["id"] == str(product.id)
+
+
+def test_admin_product_detail_includes_marketplace_lifecycle_timeline(
+    api_client_admin: APIClient,
+    admin_user: User,
+    product: Product,
+):
+    base_time = timezone.now() - timedelta(days=3)
+    Product.objects.filter(id=product.id).update(created_at=base_time)
+
+    first_revision = ProductRevision.objects.create(
+        product=product,
+        action=ProductRevision.Action.PUBLISH,
+        snapshot={
+            "marketplace_status": "LIVE",
+            "default_duration_days": 1,
+            "resource_metadata": {"package_price_usd": "90.00"},
+            "display_label": "V1 Label",
+            "display_category": "Data Center",
+            "skill_level": "ADVANCED",
+        },
+        actor=admin_user,
+        note="Set lab offline",
+    )
+    ProductRevision.objects.filter(id=first_revision.id).update(created_at=base_time + timedelta(hours=2))
+
+    second_revision = ProductRevision.objects.create(
+        product=product,
+        action=ProductRevision.Action.PUBLISH,
+        snapshot={
+            "marketplace_status": "OFFLINE",
+            "default_duration_days": 7,
+            "resource_metadata": {"package_price_usd": "1500.03"},
+            "display_label": "V2 Label",
+            "display_category": "Data Center",
+            "skill_level": "EXPERT",
+        },
+        actor=admin_user,
+        note="Set lab live again",
+    )
+    ProductRevision.objects.filter(id=second_revision.id).update(created_at=base_time + timedelta(hours=6))
+
+    product.marketplace_status = "LIVE"
+    product.default_duration_days = 7
+    product.per_day_cost_usd = Decimal("257.15")
+    product.display_label = "V3 Label"
+    product.skill_level = "EXPERT"
+    product.resource_metadata = {"package_price_usd": "1800.05"}
+    product.save(
+        update_fields=[
+            "marketplace_status",
+            "default_duration_days",
+            "per_day_cost_usd",
+            "display_label",
+            "skill_level",
+            "resource_metadata",
+            "updated_at",
+        ]
+    )
+
+    response = api_client_admin.get(f"/api/v1/admin/products/{product.id}")
+
+    assert response.status_code == 200
+    payload = response.json()
+    timeline = payload["marketplace_timeline"]
+    assert len(timeline) == 3
+
+    assert timeline[0]["trigger"] == "CREATED"
+    assert timeline[0]["from_status"] is None
+    assert timeline[0]["to_status"] == "LIVE"
+
+    assert timeline[1]["trigger"] == "PUBLISH"
+    assert timeline[1]["from_status"] == "LIVE"
+    assert timeline[1]["to_status"] == "OFFLINE"
+    assert timeline[1]["actor_email"] == admin_user.email
+    assert any(
+        change["field"] == "package_price_usd"
+        and change["from_value"] == "$90.00"
+        and change["to_value"] == "$1500.03"
+        for change in timeline[1]["changes"]
+    )
+
+    assert timeline[2]["trigger"] == "PUBLISH"
+    assert timeline[2]["from_status"] == "OFFLINE"
+    assert timeline[2]["to_status"] == "LIVE"
+    assert timeline[2]["actor_email"] == admin_user.email
+    assert any(
+        change["field"] == "package_price_usd"
+        and change["from_value"] == "$1500.03"
+        and change["to_value"] == "$1800.05"
+        for change in timeline[2]["changes"]
+    )
 
 
 def test_support_cannot_access_admin_product_list(api_client_support: APIClient):
@@ -178,6 +272,7 @@ def test_admin_can_patch_product_marketplace_fields(api_client_admin: APIClient,
         f"/api/v1/admin/products/{product.id}",
         {
             "marketplace_status": "OFFLINE",
+            "is_featured": True,
             "display_label": "CCIE LAB",
             "skill_level": "ADVANCED",
             "display_category": "Data Center",
@@ -194,6 +289,7 @@ def test_admin_can_patch_product_marketplace_fields(api_client_admin: APIClient,
     assert response.status_code == 200
     payload = response.json()
     assert payload["marketplace_status"] == "OFFLINE"
+    assert payload["is_featured"] is True
     assert payload["display_label"] == "CCIE LAB"
     assert payload["skill_level"] == "ADVANCED"
     assert payload["display_category"] == "Data Center"
@@ -227,6 +323,7 @@ def test_admin_can_save_draft_without_immediate_publish(api_client_admin: APICli
         {
             "display_label": "Draft Label",
             "about": "Draft about block",
+            "is_featured": True,
         },
         format="json",
     )
@@ -235,14 +332,17 @@ def test_admin_can_save_draft_without_immediate_publish(api_client_admin: APICli
     payload = response.json()
     assert payload["display_label"] == "Draft Label"
     assert payload["about"] == "Draft about block"
+    assert payload["is_featured"] is True
     assert payload["has_unpublished_changes"] is True
 
     product.refresh_from_db()
     assert product.display_label == ""
     assert product.about == ""
+    assert product.is_featured is False
     assert product.has_unpublished_changes is True
     assert product.draft_data["display_label"] == "Draft Label"
     assert product.draft_data["about"] == "Draft about block"
+    assert product.draft_data["is_featured"] is True
 
 
 def test_admin_can_publish_staged_draft_and_create_revision(api_client_admin: APIClient, product: Product):

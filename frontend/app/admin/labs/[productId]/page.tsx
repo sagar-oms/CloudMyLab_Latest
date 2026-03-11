@@ -7,10 +7,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Sparkles, UploadCloud } from "lucide-react";
 import api from "@/lib/api";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { Product, parsePackagePrice, pickImage, labelForProductType } from "@/lib/marketplace";
+import { MarketplaceTimelineEntry, Product, pickImage, labelForProductType } from "@/lib/marketplace";
 
 interface ProductPatchPayload {
     marketplace_status: "LIVE" | "OFFLINE";
+    is_featured: boolean;
     display_label: string;
     skill_level: string;
     display_category: string;
@@ -20,16 +21,10 @@ interface ProductPatchPayload {
     technical_specs: string[];
     learning_outcomes: string[];
     thumbnail_url: string;
+    resource_metadata: Record<string, unknown>;
 }
 
 interface ProductImageResponse extends Product {}
-interface ProductRevision {
-    id: string;
-    action: "PUBLISH" | "ROLLBACK";
-    note: string;
-    actor_email: string;
-    created_at: string;
-}
 const SKILL_LEVEL_OPTIONS = ["BEGINNER", "INTERMEDIATE", "ADVANCED", "EXPERT"] as const;
 const TECHNICAL_SPECS_BY_TYPE: Record<string, string[]> = {
     data_center: [
@@ -89,6 +84,59 @@ function getErrorMessage(error: unknown): string {
         return maybeResponse?.data?.detail || maybeResponse?.data?.message || "Request failed.";
     }
     return "Request failed.";
+}
+
+function toMoneyString(value: number): string {
+    if (!Number.isFinite(value) || value <= 0) {
+        return "0.00";
+    }
+    return value.toFixed(2);
+}
+
+function parseMoney(value: string): number {
+    const parsed = Number.parseFloat(value);
+    if (!Number.isFinite(parsed)) {
+        return 0;
+    }
+    return parsed;
+}
+
+function derivePerDayCost(totalPriceUsd: string, durationDays: number): string {
+    if (durationDays <= 0) {
+        return "0.00";
+    }
+    const total = parseMoney(totalPriceUsd);
+    if (total <= 0) {
+        return "0.00";
+    }
+    return (total / durationDays).toFixed(2);
+}
+
+function formatUsd(value: string | number): string {
+    const amount = typeof value === "string" ? parseMoney(value) : value;
+    if (!Number.isFinite(amount) || amount <= 0) {
+        return "$0.00";
+    }
+    return `$${amount.toFixed(2)}`;
+}
+
+function timelineTitle(entry: MarketplaceTimelineEntry): string {
+    if (entry.from_status === null && entry.to_status === "LIVE") {
+        return "Lab Activated";
+    }
+    if (entry.from_status === null && entry.to_status === "OFFLINE") {
+        return "Lab Created Offline";
+    }
+    if (entry.from_status === "LIVE" && entry.to_status === "OFFLINE") {
+        return "Lab Brought Offline";
+    }
+    if (entry.from_status === "OFFLINE" && entry.to_status === "LIVE") {
+        return "Lab Brought Live Again";
+    }
+    if (entry.changes.length > 0) {
+        return "Lab Configuration Updated";
+    }
+    return `${entry.trigger} Event`;
 }
 
 function estimateSkillLevel(maxDurationDays: number): (typeof SKILL_LEVEL_OPTIONS)[number] {
@@ -158,6 +206,20 @@ function resolvedImageUrl(product: Product): string {
     return "";
 }
 
+function resolvedPackageTotalPrice(product: Product): string {
+    const fromMetadata = product.resource_metadata?.package_price_usd;
+    const parsedMetadata = typeof fromMetadata === "number" || typeof fromMetadata === "string"
+        ? Number.parseFloat(String(fromMetadata))
+        : Number.NaN;
+    if (Number.isFinite(parsedMetadata) && parsedMetadata > 0) {
+        return toMoneyString(parsedMetadata);
+    }
+
+    const normalizedDuration = Math.max(1, product.default_duration_days || 1);
+    const configuredPerDay = parseMoney(product.per_day_cost_usd || "0.00");
+    return toMoneyString(configuredPerDay * normalizedDuration);
+}
+
 export default function AdminLabEditorPage() {
     const params = useParams<{ productId: string }>();
     const productId = typeof params?.productId === "string" ? params.productId : "";
@@ -166,14 +228,14 @@ export default function AdminLabEditorPage() {
     const [feedback, setFeedback] = useState<string | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [styleHint, setStyleHint] = useState("");
-    const [selectedRevisionId, setSelectedRevisionId] = useState("");
 
     const [marketplaceStatus, setMarketplaceStatus] = useState<"LIVE" | "OFFLINE">("LIVE");
+    const [isFeatured, setIsFeatured] = useState(false);
     const [displayLabel, setDisplayLabel] = useState("");
     const [skillLevel, setSkillLevel] = useState<(typeof SKILL_LEVEL_OPTIONS)[number] | string>("INTERMEDIATE");
     const [displayCategory, setDisplayCategory] = useState("");
     const [isNewCategory, setIsNewCategory] = useState(false);
-    const [perDayCostUsd, setPerDayCostUsd] = useState("0.00");
+    const [totalPriceUsd, setTotalPriceUsd] = useState("0.00");
     const [defaultDurationDays, setDefaultDurationDays] = useState(1);
     const [about, setAbout] = useState("");
     const [technicalSpecsText, setTechnicalSpecsText] = useState("");
@@ -195,15 +257,6 @@ export default function AdminLabEditorPage() {
             const response = await api.get<{ results: Product[] }>("/api/v1/admin/products", {
                 params: { page: 1, per_page: 500 },
             });
-            return response.data.results;
-        },
-    });
-
-    const revisionsQuery = useQuery({
-        queryKey: ["admin", "labs", "revisions", productId],
-        enabled: Boolean(productId),
-        queryFn: async () => {
-            const response = await api.get<{ results: ProductRevision[] }>(`/api/v1/admin/products/${productId}/revisions`);
             return response.data.results;
         },
     });
@@ -231,6 +284,7 @@ export default function AdminLabEditorPage() {
             return;
         }
         setMarketplaceStatus(product.marketplace_status);
+        setIsFeatured(Boolean(product.is_featured));
         setDisplayLabel((product.display_label || product.name || "").trim());
         const normalizedSkill = (product.skill_level || "").trim().toUpperCase();
         setSkillLevel(
@@ -241,24 +295,14 @@ export default function AdminLabEditorPage() {
         const normalizedCategory = (product.display_category || labelForProductType(product.product_type) || "").trim();
         setDisplayCategory(normalizedCategory);
         setIsNewCategory(false);
-        setPerDayCostUsd(product.per_day_cost_usd || "0.00");
-        setDefaultDurationDays(product.default_duration_days || 1);
+        const normalizedDuration = Math.max(1, product.default_duration_days || 1);
+        setTotalPriceUsd(resolvedPackageTotalPrice(product));
+        setDefaultDurationDays(normalizedDuration);
         setAbout(normalizeDescriptionForEditor(product));
         setTechnicalSpecsText(listToText(resolvedTechnicalSpecs(product)));
         setLearningOutcomesText(listToText(resolvedLearningOutcomes(product)));
         setThumbnailUrl(resolvedImageUrl(product));
     }, [productQuery.data]);
-
-    useEffect(() => {
-        const revisions = revisionsQuery.data ?? [];
-        if (revisions.length === 0) {
-            setSelectedRevisionId("");
-            return;
-        }
-        if (!selectedRevisionId || !revisions.some((revision) => revision.id === selectedRevisionId)) {
-            setSelectedRevisionId(revisions[0].id);
-        }
-    }, [revisionsQuery.data, selectedRevisionId]);
 
     const saveMutation = useMutation({
         mutationFn: async (payload: ProductPatchPayload) => {
@@ -271,7 +315,6 @@ export default function AdminLabEditorPage() {
             await Promise.all([
                 queryClient.invalidateQueries({ queryKey: ["admin", "labs", "inventory"] }),
                 queryClient.invalidateQueries({ queryKey: ["admin", "labs", "product", productId] }),
-                queryClient.invalidateQueries({ queryKey: ["admin", "labs", "revisions", productId] }),
                 queryClient.invalidateQueries({ queryKey: ["marketplace", "products"] }),
                 queryClient.invalidateQueries({ queryKey: ["marketplace", "product-detail", productId] }),
             ]);
@@ -287,25 +330,6 @@ export default function AdminLabEditorPage() {
             await Promise.all([
                 queryClient.invalidateQueries({ queryKey: ["admin", "labs", "inventory"] }),
                 queryClient.invalidateQueries({ queryKey: ["admin", "labs", "product", productId] }),
-                queryClient.invalidateQueries({ queryKey: ["admin", "labs", "revisions", productId] }),
-                queryClient.invalidateQueries({ queryKey: ["marketplace", "products"] }),
-                queryClient.invalidateQueries({ queryKey: ["marketplace", "product-detail", productId] }),
-            ]);
-        },
-    });
-
-    const rollbackMutation = useMutation({
-        mutationFn: async (revisionId: string) => {
-            const response = await api.post<Product>(`/api/v1/admin/products/${productId}/rollback`, {
-                revision_id: revisionId,
-            });
-            return response.data;
-        },
-        onSuccess: async () => {
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: ["admin", "labs", "inventory"] }),
-                queryClient.invalidateQueries({ queryKey: ["admin", "labs", "product", productId] }),
-                queryClient.invalidateQueries({ queryKey: ["admin", "labs", "revisions", productId] }),
                 queryClient.invalidateQueries({ queryKey: ["marketplace", "products"] }),
                 queryClient.invalidateQueries({ queryKey: ["marketplace", "product-detail", productId] }),
             ]);
@@ -349,10 +373,11 @@ export default function AdminLabEditorPage() {
         return {
             ...base,
             marketplace_status: marketplaceStatus,
+            is_featured: isFeatured,
             display_label: displayLabel,
             skill_level: skillLevel,
             display_category: displayCategory,
-            per_day_cost_usd: perDayCostUsd,
+            per_day_cost_usd: derivePerDayCost(totalPriceUsd, defaultDurationDays),
             default_duration_days: defaultDurationDays,
             about,
             technical_specs: textToList(technicalSpecsText),
@@ -366,29 +391,56 @@ export default function AdminLabEditorPage() {
         displayLabel,
         learningOutcomesText,
         marketplaceStatus,
-        perDayCostUsd,
+        isFeatured,
         productQuery.data,
         skillLevel,
         technicalSpecsText,
+        totalPriceUsd,
         thumbnailUrl,
     ]);
+
+    const computedPerDayCostUsd = useMemo(
+        () => derivePerDayCost(totalPriceUsd, defaultDurationDays),
+        [defaultDurationDays, totalPriceUsd]
+    );
+
+    const lifecycleTimeline = useMemo(
+        () => productQuery.data?.marketplace_timeline ?? [],
+        [productQuery.data?.marketplace_timeline]
+    );
 
     async function saveChanges(): Promise<void> {
         setFeedback(null);
         setErrorMessage(null);
 
+        if (defaultDurationDays < 1 || Number.isNaN(defaultDurationDays)) {
+            setErrorMessage("Default duration must be at least 1 day.");
+            return;
+        }
+        const normalizedTotalPriceUsd = toMoneyString(parseMoney(totalPriceUsd));
+        if (parseMoney(normalizedTotalPriceUsd) <= 0) {
+            setErrorMessage("Total lab price must be greater than 0.");
+            return;
+        }
+
         try {
+            setTotalPriceUsd(normalizedTotalPriceUsd);
             await saveMutation.mutateAsync({
                 marketplace_status: marketplaceStatus,
+                is_featured: isFeatured,
                 display_label: displayLabel,
                 skill_level: skillLevel,
                 display_category: displayCategory,
-                per_day_cost_usd: perDayCostUsd,
+                per_day_cost_usd: derivePerDayCost(normalizedTotalPriceUsd, defaultDurationDays),
                 default_duration_days: defaultDurationDays,
                 about,
                 technical_specs: textToList(technicalSpecsText),
                 learning_outcomes: textToList(learningOutcomesText),
                 thumbnail_url: thumbnailUrl,
+                resource_metadata: {
+                    ...(productQuery.data?.resource_metadata ?? {}),
+                    package_price_usd: normalizedTotalPriceUsd,
+                },
             });
             setFeedback("Draft saved. Publish to push changes to marketplace.");
         } catch (error) {
@@ -402,21 +454,6 @@ export default function AdminLabEditorPage() {
         try {
             await publishMutation.mutateAsync();
             setFeedback("Draft published to marketplace.");
-        } catch (error) {
-            setErrorMessage(getErrorMessage(error));
-        }
-    }
-
-    async function rollbackToRevision(): Promise<void> {
-        if (!selectedRevisionId) {
-            setErrorMessage("Select a revision first.");
-            return;
-        }
-        setFeedback(null);
-        setErrorMessage(null);
-        try {
-            await rollbackMutation.mutateAsync(selectedRevisionId);
-            setFeedback("Product rolled back to selected revision.");
         } catch (error) {
             setErrorMessage(getErrorMessage(error));
         }
@@ -453,8 +490,7 @@ export default function AdminLabEditorPage() {
     const busy = saveMutation.isPending
         || uploadMutation.isPending
         || autoGenerateMutation.isPending
-        || publishMutation.isPending
-        || rollbackMutation.isPending;
+        || publishMutation.isPending;
 
     return (
         <DashboardLayout role="ADMIN">
@@ -577,6 +613,23 @@ export default function AdminLabEditorPage() {
                                             <option value="OFFLINE">OFFLINE</option>
                                         </select>
                                     </label>
+                                    <label className="md:col-span-2 space-y-2 rounded-xl border border-[#2c426e] bg-[#101e3b] px-3 py-3 text-sm text-slate-200">
+                                        <span className="text-sm font-semibold text-slate-100">Featured Lab</span>
+                                        <span className="block text-xs text-slate-400">
+                                            Enable to surface this lab in the Featured Labs section on marketplace.
+                                        </span>
+                                        <span className="mt-1 inline-flex items-center gap-2">
+                                            <input
+                                                type="checkbox"
+                                                checked={isFeatured}
+                                                onChange={(event) => setIsFeatured(event.target.checked)}
+                                                className="h-4 w-4 rounded border-[#35598f] bg-[#111f3d] text-[#2f84ff] focus:ring-[#2f84ff]"
+                                            />
+                                            <span className="text-sm font-medium text-slate-100">
+                                                {isFeatured ? "Featured" : "Not featured"}
+                                            </span>
+                                        </span>
+                                    </label>
                                 </div>
                             </div>
 
@@ -584,10 +637,10 @@ export default function AdminLabEditorPage() {
                                 <h2 className="text-xl font-semibold text-slate-100">Pricing & Logic</h2>
                                 <div className="mt-3 grid gap-3 md:grid-cols-2">
                                     <label className="space-y-1 text-sm text-slate-300">
-                                        Price per Day (USD)
+                                        Total Lab Price (USD)
                                         <input
-                                            value={perDayCostUsd}
-                                            onChange={(event) => setPerDayCostUsd(event.target.value)}
+                                            value={totalPriceUsd}
+                                            onChange={(event) => setTotalPriceUsd(event.target.value)}
                                             className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100"
                                         />
                                     </label>
@@ -602,47 +655,12 @@ export default function AdminLabEditorPage() {
                                         />
                                     </label>
                                 </div>
-                            </div>
-
-                            <div className="rounded-2xl border border-[#203864] bg-[#0b1834] p-4">
-                                <h2 className="text-xl font-semibold text-slate-100">Revision History</h2>
-                                <div className="mt-3 space-y-3">
-                                    <div className="grid gap-3 md:grid-cols-[1fr_auto]">
-                                        <label className="space-y-1 text-sm text-slate-300">
-                                            Select Revision
-                                            <select
-                                                value={selectedRevisionId}
-                                                onChange={(event) => setSelectedRevisionId(event.target.value)}
-                                                className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100"
-                                            >
-                                                {(revisionsQuery.data ?? []).map((revision) => (
-                                                    <option key={revision.id} value={revision.id}>
-                                                        {new Date(revision.created_at).toLocaleString()} · {revision.action}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </label>
-                                        <button
-                                            type="button"
-                                            onClick={rollbackToRevision}
-                                            disabled={busy || !selectedRevisionId}
-                                            className="self-end rounded-xl border border-[#5a6f99] bg-[#102041] px-4 py-2 text-sm font-semibold text-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
-                                        >
-                                            {rollbackMutation.isPending ? "Rolling Back..." : "Rollback"}
-                                        </button>
-                                    </div>
-                                    {(revisionsQuery.data ?? []).length === 0 && (
-                                        <p className="text-sm text-slate-400">No publish/rollback revisions yet.</p>
-                                    )}
-                                    {(revisionsQuery.data ?? []).slice(0, 5).map((revision) => (
-                                        <div key={revision.id} className="rounded-xl border border-[#2c426e] bg-[#101e3b] px-3 py-2 text-xs text-slate-300">
-                                            <p className="font-semibold text-slate-100">
-                                                {revision.action} · {new Date(revision.created_at).toLocaleString()}
-                                            </p>
-                                            {revision.note && <p className="mt-1 text-slate-400">{revision.note}</p>}
-                                            {revision.actor_email && <p className="mt-1 text-slate-500">By: {revision.actor_email}</p>}
-                                        </div>
-                                    ))}
+                                <div className="mt-3 rounded-xl border border-[#2c426e] bg-[#101e3b] px-3 py-2">
+                                    <p className="text-xs uppercase tracking-[0.1em] text-slate-400">Auto-calculated for Extensions</p>
+                                    <p className="mt-1 text-sm font-semibold text-slate-100">{formatUsd(computedPerDayCostUsd)} per day</p>
+                                    <p className="mt-1 text-xs text-slate-500">
+                                        Computed from total package price ÷ default duration and used by extension checkout.
+                                    </p>
                                 </div>
                             </div>
 
@@ -721,6 +739,50 @@ export default function AdminLabEditorPage() {
                                     </label>
                                 </div>
                             </div>
+
+                            <div className="rounded-2xl border border-[#203864] bg-[#0b1834] p-4">
+                                <h2 className="text-xl font-semibold text-slate-100">Lab Lifecycle Timeline</h2>
+                                <p className="mt-1 text-sm text-slate-400">
+                                    Tracks status changes and configuration updates such as price and duration updates.
+                                </p>
+                                <div className="mt-3 space-y-3">
+                                    {lifecycleTimeline.length === 0 && (
+                                        <p className="text-sm text-slate-400">No lifecycle events found for this lab yet.</p>
+                                    )}
+                                    {lifecycleTimeline.map((entry) => (
+                                        <div key={entry.id} className="rounded-xl border border-[#2c426e] bg-[#101e3b] px-3 py-2">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <p className="text-sm font-semibold text-slate-100">{timelineTitle(entry)}</p>
+                                                <span
+                                                    className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.1em] ${
+                                                        entry.to_status === "LIVE"
+                                                            ? "border-emerald-400/60 bg-emerald-950/40 text-emerald-200"
+                                                            : "border-amber-400/60 bg-amber-950/40 text-amber-200"
+                                                    }`}
+                                                >
+                                                    {entry.to_status}
+                                                </span>
+                                            </div>
+                                            <p className="mt-1 text-xs text-slate-400">{new Date(entry.occurred_at).toLocaleString()}</p>
+                                            {(entry.actor_email || entry.note) && (
+                                                <p className="mt-1 text-xs text-slate-500">
+                                                    {entry.actor_email ? `By ${entry.actor_email}` : "System"}
+                                                    {entry.note ? ` · ${entry.note}` : ""}
+                                                </p>
+                                            )}
+                                            {entry.changes.length > 0 && (
+                                                <div className="mt-2 space-y-1 rounded-lg border border-[#2b416d] bg-[#0f1d39] px-2.5 py-2 text-xs text-slate-300">
+                                                    {entry.changes.map((change) => (
+                                                        <p key={`${entry.id}-${change.field}`}>
+                                                            {change.label}: {change.from_value} {"->"} {change.to_value}
+                                                        </p>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
                         </>
                     )}
                 </section>
@@ -763,10 +825,10 @@ export default function AdminLabEditorPage() {
                                 <div className="rounded-xl border border-[#2b416d] bg-[#102041] p-3">
                                     <p className="text-xs uppercase tracking-[0.12em] text-slate-500">Package Price</p>
                                     <p className="mt-1 text-2xl font-bold text-slate-100">
-                                        {parsePackagePrice(previewProduct.per_day_cost_usd, previewProduct.default_duration_days)}
+                                        {formatUsd(totalPriceUsd)}
                                     </p>
                                     <p className="text-xs text-slate-400">
-                                        ${Number.parseFloat(previewProduct.per_day_cost_usd || "0").toFixed(2)} per day · min. {previewProduct.default_duration_days} day(s)
+                                        {formatUsd(computedPerDayCostUsd)} per day (auto) · default {previewProduct.default_duration_days} day(s)
                                     </p>
                                 </div>
                             </div>

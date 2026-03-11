@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, RefreshCcw } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import api from "@/lib/api";
-import { PaginatedResponse, Product, labelForProductType, parsePackagePrice } from "@/lib/marketplace";
+import { PaginatedResponse, Product, labelForProductType, packagePerDayValue, packagePriceForProduct } from "@/lib/marketplace";
 import { cn } from "@/lib/utils";
 
 interface AdminProductUpdatePayload {
@@ -194,7 +194,7 @@ export default function AdminLabsInventoryPage() {
                                     <tr>
                                         <th className="px-3 py-3 text-left font-semibold">Lab</th>
                                         <th className="px-3 py-3 text-left font-semibold">Category</th>
-                                        <th className="px-3 py-3 text-left font-semibold">Price/Day</th>
+                                        <th className="px-3 py-3 text-left font-semibold">Total Price</th>
                                         <th className="px-3 py-3 text-left font-semibold">Duration</th>
                                         <th className="px-3 py-3 text-left font-semibold">Status</th>
                                         <th className="px-3 py-3 text-left font-semibold">Actions</th>
@@ -210,7 +210,12 @@ export default function AdminLabsInventoryPage() {
                                                     <p className="text-xs text-slate-400">{product.lab_name}</p>
                                                 </td>
                                                 <td className="px-3 py-3">{product.display_category || labelForProductType(product.product_type)}</td>
-                                                <td className="px-3 py-3">{parsePackagePrice(product.per_day_cost_usd, 1)}</td>
+                                                <td className="px-3 py-3">
+                                                    <p>{packagePriceForProduct(product)}</p>
+                                                    <p className="text-xs text-slate-400">
+                                                        auto {`$${packagePerDayValue(product).toFixed(2)}`}/day
+                                                    </p>
+                                                </td>
                                                 <td className="px-3 py-3">{product.default_duration_days} day(s)</td>
                                                 <td className="px-3 py-3">
                                                     <button

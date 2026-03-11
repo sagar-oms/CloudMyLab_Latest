@@ -39,6 +39,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "default_duration_days",
             "max_duration_days",
             "marketplace_status",
+            "is_featured",
             "display_category",
             "display_label",
             "skill_level",
@@ -128,6 +129,7 @@ class AdminProductUpdateSerializer(serializers.Serializer):
     max_duration_days = serializers.IntegerField(min_value=1, required=False)
     is_active = serializers.BooleanField(required=False)
     marketplace_status = serializers.ChoiceField(choices=Product.MarketplaceStatus.choices, required=False)
+    is_featured = serializers.BooleanField(required=False)
     display_category = serializers.CharField(max_length=100, required=False, allow_blank=True)
     display_label = serializers.CharField(max_length=100, required=False, allow_blank=True)
     skill_level = serializers.CharField(max_length=40, required=False, allow_blank=True)

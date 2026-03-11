@@ -3,6 +3,7 @@ from __future__ import annotations
 from copy import deepcopy
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from django.db import IntegrityError
 from django.shortcuts import get_object_or_404
@@ -86,6 +87,7 @@ EDITABLE_PRODUCT_FIELDS = (
     "max_duration_days",
     "is_active",
     "marketplace_status",
+    "is_featured",
     "display_category",
     "display_label",
     "skill_level",
@@ -119,12 +121,208 @@ def apply_product_snapshot(*, product: Product, snapshot: dict):
             setattr(product, field, snapshot[field])
 
 
+def _normalize_marketplace_status(value: object) -> str | None:
+    if not isinstance(value, str):
+        return None
+    normalized = value.strip().upper()
+    if normalized in {Product.MarketplaceStatus.LIVE, Product.MarketplaceStatus.OFFLINE}:
+        return normalized
+    return None
+
+
+def _to_decimal(value: object) -> Decimal | None:
+    if value is None:
+        return None
+    try:
+        parsed = Decimal(str(value))
+    except Exception:
+        return None
+    if parsed <= Decimal("0"):
+        return None
+    return parsed.quantize(Decimal("0.01"))
+
+
+def _to_int(value: object) -> int | None:
+    try:
+        parsed = int(value)
+    except Exception:
+        return None
+    if parsed <= 0:
+        return None
+    return parsed
+
+
+def _package_price_from_snapshot(snapshot: dict[str, Any]) -> Decimal | None:
+    metadata = snapshot.get("resource_metadata")
+    if isinstance(metadata, dict):
+        metadata_price = _to_decimal(metadata.get("package_price_usd"))
+        if metadata_price is not None:
+            return metadata_price
+
+    per_day_cost = _to_decimal(snapshot.get("per_day_cost_usd"))
+    duration_days = _to_int(snapshot.get("default_duration_days"))
+    if per_day_cost is None or duration_days is None:
+        return None
+    return (per_day_cost * Decimal(duration_days)).quantize(Decimal("0.01"))
+
+
+def _timeline_change(before_snapshot: dict[str, Any], after_snapshot: dict[str, Any], *, field: str, label: str) -> dict | None:
+    if field == "package_price_usd":
+        before_value = _package_price_from_snapshot(before_snapshot)
+        after_value = _package_price_from_snapshot(after_snapshot)
+        if before_value == after_value:
+            return None
+        return {
+            "field": field,
+            "label": label,
+            "from_value": f"${before_value}" if before_value is not None else "Not set",
+            "to_value": f"${after_value}" if after_value is not None else "Not set",
+        }
+
+    if field == "default_duration_days":
+        before_value = _to_int(before_snapshot.get(field))
+        after_value = _to_int(after_snapshot.get(field))
+        if before_value == after_value:
+            return None
+        return {
+            "field": field,
+            "label": label,
+            "from_value": f"{before_value} day(s)" if before_value is not None else "Not set",
+            "to_value": f"{after_value} day(s)" if after_value is not None else "Not set",
+        }
+
+    if field == "marketplace_status":
+        before_value = _normalize_marketplace_status(before_snapshot.get(field))
+        after_value = _normalize_marketplace_status(after_snapshot.get(field))
+        if before_value == after_value:
+            return None
+        return {
+            "field": field,
+            "label": label,
+            "from_value": before_value or "Not set",
+            "to_value": after_value or "Not set",
+        }
+
+    if field == "is_featured":
+        before_raw = before_snapshot.get(field)
+        after_raw = after_snapshot.get(field)
+        before_value = bool(before_raw) if before_raw is not None else False
+        after_value = bool(after_raw) if after_raw is not None else False
+        if before_value == after_value:
+            return None
+        return {
+            "field": field,
+            "label": label,
+            "from_value": "Featured" if before_value else "Not featured",
+            "to_value": "Featured" if after_value else "Not featured",
+        }
+
+    before_raw = before_snapshot.get(field)
+    after_raw = after_snapshot.get(field)
+    before_value = str(before_raw).strip() if before_raw is not None else ""
+    after_value = str(after_raw).strip() if after_raw is not None else ""
+    before_value = before_value or None
+    after_value = after_value or None
+    if before_value == after_value:
+        return None
+    return {
+        "field": field,
+        "label": label,
+        "from_value": before_value or "Not set",
+        "to_value": after_value or "Not set",
+    }
+
+
+def _timeline_changes(before_snapshot: dict[str, Any], after_snapshot: dict[str, Any]) -> list[dict]:
+    tracked_fields = (
+        ("marketplace_status", "Visibility"),
+        ("package_price_usd", "Total Price"),
+        ("default_duration_days", "Default Duration"),
+        ("is_featured", "Featured"),
+        ("display_label", "Product Label"),
+        ("display_category", "Category"),
+        ("skill_level", "Skill Level"),
+    )
+    changes: list[dict] = []
+    for field, label in tracked_fields:
+        change = _timeline_change(before_snapshot, after_snapshot, field=field, label=label)
+        if change is not None:
+            changes.append(change)
+    return changes
+
+
+def build_product_marketplace_timeline(*, product: Product) -> list[dict]:
+    revisions = list(
+        ProductRevision.objects.filter(product_id=product.id)
+        .select_related("actor")
+        .order_by("created_at", "id")
+    )
+
+    initial_status = (
+        _normalize_marketplace_status(revisions[0].snapshot.get("marketplace_status"))
+        if revisions
+        else None
+    )
+    if initial_status is None:
+        initial_status = _normalize_marketplace_status(product.marketplace_status) or Product.MarketplaceStatus.LIVE
+
+    timeline: list[dict] = [
+        {
+            "id": f"created-{product.id}",
+            "occurred_at": product.created_at,
+            "from_status": None,
+            "to_status": initial_status,
+            "trigger": "CREATED",
+            "note": "Initial marketplace status",
+            "actor_email": "",
+            "changes": [],
+        }
+    ]
+
+    current_snapshot = product_editable_snapshot(product)
+
+    for index, revision in enumerate(revisions):
+        before_snapshot = revision.snapshot if isinstance(revision.snapshot, dict) else {}
+        after_snapshot = (
+            revisions[index + 1].snapshot
+            if index + 1 < len(revisions) and isinstance(revisions[index + 1].snapshot, dict)
+            else current_snapshot
+        )
+
+        before_status = _normalize_marketplace_status(before_snapshot.get("marketplace_status"))
+        after_status = _normalize_marketplace_status(after_snapshot.get("marketplace_status"))
+        if before_status is None:
+            before_status = _normalize_marketplace_status(product.marketplace_status)
+        if after_status is None:
+            after_status = _normalize_marketplace_status(product.marketplace_status)
+
+        changes = _timeline_changes(before_snapshot, after_snapshot)
+        if not changes and before_status == after_status:
+            continue
+
+        timeline.append(
+            {
+                "id": str(revision.id),
+                "occurred_at": revision.created_at,
+                "from_status": before_status,
+                "to_status": after_status,
+                "trigger": revision.action,
+                "note": revision.note,
+                "actor_email": getattr(revision.actor, "email", "") if revision.actor else "",
+                "changes": changes,
+            }
+        )
+
+    return timeline
+
+
 def build_admin_product_response(*, product: Product, request) -> dict:
     payload = ProductSerializer(product, context={"request": request}).data
     if product.has_unpublished_changes and isinstance(product.draft_data, dict):
         for field in EDITABLE_PRODUCT_FIELDS:
             if field in product.draft_data:
                 payload[field] = product.draft_data[field]
+    payload["marketplace_timeline"] = build_product_marketplace_timeline(product=product)
     return payload
 
 

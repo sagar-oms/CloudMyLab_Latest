@@ -1,18 +1,21 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
     ArrowRight,
     Bookmark,
+    CheckCircle2,
     CalendarClock,
     Check,
+    CreditCard,
     ChevronLeft,
     ChevronRight,
     Clock3,
     LoaderCircle,
     Star,
+    X,
     Zap,
 } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
@@ -20,12 +23,12 @@ import api from "@/lib/api";
 import {
     CreateOrderResponse,
     extractApiErrorMessage,
-    formatSlotDay,
     formatSlotDate,
     formatSlotTime,
     labelForProductType,
     PaginatedResponse,
-    parsePackagePrice,
+    packagePriceForProduct,
+    packageTotalValue,
     pickImage,
     Product,
     resolveClientTimeZone,
@@ -39,8 +42,6 @@ import {
 import { cn } from "@/lib/utils";
 
 export default function MarketplacePage() {
-    const plannerRef = useRef<HTMLDivElement | null>(null);
-
     const [productTypeFilter, setProductTypeFilter] = useState("");
     const [sortBy, setSortBy] = useState("popularity");
     const [durationBand, setDurationBand] = useState("all");
@@ -61,6 +62,9 @@ export default function MarketplacePage() {
     const [slotsData, setSlotsData] = useState<ScheduleSlotsResponse | null>(null);
     const [slotError, setSlotError] = useState<string | null>(null);
     const [createOrderError, setCreateOrderError] = useState<string | null>(null);
+    const [isSchedulerOpen, setIsSchedulerOpen] = useState(false);
+    const [schedulerStep, setSchedulerStep] = useState<"schedule" | "confirm">("schedule");
+    const [paymentMethod, setPaymentMethod] = useState<"credits" | "card">("credits");
 
     const schedulerQuery = useQuery({
         queryKey: ["integrations", "status"],
@@ -168,8 +172,8 @@ export default function MarketplacePage() {
         });
 
         next = [...next].sort((a, b) => {
-            const totalA = Number.parseFloat(a.per_day_cost_usd) * a.default_duration_days;
-            const totalB = Number.parseFloat(b.per_day_cost_usd) * b.default_duration_days;
+            const totalA = packageTotalValue(a);
+            const totalB = packageTotalValue(b);
             if (sortBy === "price_low") {
                 return totalA - totalB;
             }
@@ -198,19 +202,14 @@ export default function MarketplacePage() {
     }, [selectedProduct, filteredProducts]);
 
     const featuredLabs = useMemo(() => {
-        return filteredProducts.slice(0, 2);
+        return filteredProducts.filter((product) => product.is_featured);
     }, [filteredProducts]);
 
     const estimatedTotal = useMemo(() => {
         if (!selectedProductEffective) {
             return "$0.00";
         }
-        const perDay = Number.parseFloat(selectedProductEffective.per_day_cost_usd);
-        const durationDays = selectedProductEffective.default_duration_days;
-        if (Number.isNaN(perDay)) {
-            return "$0.00";
-        }
-        return `$${(perDay * durationDays).toFixed(2)}`;
+        return packagePriceForProduct(selectedProductEffective);
     }, [selectedProductEffective]);
 
     const visibleSlots = useMemo(() => {
@@ -219,6 +218,9 @@ export default function MarketplacePage() {
     }, [slotsData?.slots, slotsData?.timezone, slotFilter, clientTimeZone]);
 
     const slotDisplayTimeZone = slotsData?.timezone ?? clientTimeZone;
+    const selectedSlotDisplay = selectedSlot
+        ? formatSlotDate(selectedSlot, slotDisplayTimeZone)
+        : "Not selected";
 
     function selectProduct(product: Product): void {
         setSelectedProduct(product);
@@ -228,8 +230,26 @@ export default function MarketplacePage() {
         setSlotError(null);
     }
 
+    function closeScheduler(): void {
+        setIsSchedulerOpen(false);
+        setSchedulerStep("schedule");
+        setCreateOrderError(null);
+    }
+
+    function continueToConfirmation(): void {
+        if (!selectedSlot) {
+            setCreateOrderError("Select an available slot to continue.");
+            return;
+        }
+        setCreateOrderError(null);
+        setSchedulerStep("confirm");
+    }
+
     function openPlannerAndCheckSlots(product: Product): void {
         selectProduct(product);
+        setIsSchedulerOpen(true);
+        setSchedulerStep("schedule");
+        setPaymentMethod("credits");
         if (product.marketplace_status === "OFFLINE") {
             setSlotError("This lab is currently offline. Scheduling and checkout are disabled.");
             return;
@@ -241,8 +261,6 @@ export default function MarketplacePage() {
             duration: product.default_duration_days,
             timezone: clientTimeZone,
         });
-
-        plannerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
     function checkSlots(): void {
@@ -356,7 +374,7 @@ export default function MarketplacePage() {
                     <div className="grid gap-4 md:grid-cols-2">
                         {featuredLabs.length === 0 && (
                             <div className="col-span-full rounded-2xl border border-dashed border-[#2d446f] px-4 py-6 text-sm text-slate-400">
-                                Featured labs will appear once products are available.
+                                Featured labs will appear after an admin marks labs as Featured in Lab Product Editor.
                             </div>
                         )}
 
@@ -476,9 +494,9 @@ export default function MarketplacePage() {
                                             </div>
 
                                             <div className="flex items-center justify-between text-sm text-slate-300">
-                                                <span className="inline-flex items-center gap-1"><Clock3 size={14} /> {product.default_duration_days * 24}h access</span>
+                                                <span className="inline-flex items-center gap-1"><Clock3 size={14} /> {product.default_duration_days} day(s) access</span>
                                                 <span className="text-lg font-semibold text-[#2f84ff]">
-                                                    {parsePackagePrice(product.per_day_cost_usd, product.default_duration_days)}
+                                                    {packagePriceForProduct(product)}
                                                 </span>
                                             </div>
 
@@ -531,201 +549,6 @@ export default function MarketplacePage() {
                     </section>
                 </section>
 
-                <section ref={plannerRef} className="rounded-3xl border border-[#1f3158] bg-[#09142d] p-5 sm:p-6">
-                    <div className="flex flex-wrap items-start justify-between gap-4">
-                        <div>
-                            <h2 className="text-3xl font-semibold tracking-tight text-slate-100">Lab Scheduler</h2>
-                            <p className="mt-1 text-sm text-slate-400">
-                                {selectedProductEffective
-                                    ? `Selected: ${selectedProductEffective.name}`
-                                    : "Select a product from the marketplace to plan slots."}
-                            </p>
-                        </div>
-                        <div className="rounded-xl border border-[#2a3f69] bg-[#101c39] px-3 py-2 text-xs text-slate-300">
-                            Booking window: {schedulerQuery.data?.scheduler.booking_horizon_days ?? "--"} days
-                        </div>
-                    </div>
-
-                    {selectedProductEffective && (
-                        <div className="mt-5 grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-                            <div className="space-y-4 rounded-2xl border border-[#24375e] bg-[#0d1935] p-4">
-                                {selectedProductEffective.marketplace_status === "OFFLINE" && (
-                                    <div className="rounded-xl border border-amber-400/40 bg-amber-950/30 px-3 py-2 text-sm text-amber-200">
-                                        This lab is listed in marketplace but currently offline. Slot checks and checkout are disabled.
-                                    </div>
-                                )}
-                                <div className="grid gap-3 md:grid-cols-3">
-                                    <label className="space-y-1 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
-                                        Start Date
-                                        <input
-                                            type="date"
-                                            value={startDate}
-                                            onChange={(event) => setStartDate(event.target.value)}
-                                            className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50"
-                                        />
-                                    </label>
-
-                                    <div className="space-y-1 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
-                                        Fixed Duration
-                                        <div className="flex h-11 w-full items-center rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm font-semibold text-slate-100">
-                                            {selectedProductEffective.default_duration_days} day(s)
-                                        </div>
-                                    </div>
-
-                                    <button
-                                        type="button"
-                                        onClick={checkSlots}
-                                        disabled={selectedProductEffective.marketplace_status === "OFFLINE"}
-                                        className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#3a63ac] bg-[#102752] px-4 text-sm font-semibold text-slate-100 transition hover:border-[#5c88da]"
-                                    >
-                                        {slotMutation.isPending ? <LoaderCircle size={15} className="animate-spin" /> : <CalendarClock size={15} />}
-                                        Check Slots
-                                    </button>
-                                </div>
-
-                                {slotError && (
-                                    <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 px-3 py-2 text-sm text-rose-200">
-                                        {slotError}
-                                    </div>
-                                )}
-
-                                {slotMutation.isPending && (
-                                    <div className="rounded-xl border border-[#2d426d] bg-[#102041] px-3 py-2 text-sm text-slate-200">
-                                        <LoaderCircle size={15} className="mr-2 inline animate-spin" />
-                                        Fetching available schedule slots...
-                                    </div>
-                                )}
-
-                                <div className="space-y-3">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <h3 className="text-xl font-semibold text-slate-100">Available Time Slots</h3>
-                                        <span className="rounded-full border border-[#2d4f88] bg-[#102246] px-2.5 py-1 text-xs font-semibold text-[#7eb2ff]">
-                                            {slotDisplayTimeZone}
-                                        </span>
-                                        {slotsData?.slots[0] && (
-                                            <span className="rounded-full border border-[#2d4f88] bg-[#102246] px-2.5 py-1 text-xs font-semibold text-[#7eb2ff]">
-                                                {formatSlotDay(slotsData.slots[0], slotDisplayTimeZone)}
-                                            </span>
-                                        )}
-                                        <span className="text-xs text-slate-400">
-                                            {visibleSlots.length} of {slotsData?.slots.length ?? 0} slot(s)
-                                        </span>
-                                    </div>
-
-                                    <div className="flex flex-wrap gap-2">
-                                        {([
-                                            { value: "all", label: "All" },
-                                            { value: "morning", label: "Morning" },
-                                            { value: "afternoon", label: "Afternoon" },
-                                            { value: "evening", label: "Evening" },
-                                        ] as const).map((filterOption) => (
-                                            <button
-                                                key={filterOption.value}
-                                                type="button"
-                                                onClick={() => setSlotFilter(filterOption.value)}
-                                                className={cn(
-                                                    "rounded-full border px-3 py-1 text-xs font-semibold transition",
-                                                    slotFilter === filterOption.value
-                                                        ? "border-[#2f76ff] bg-[#14326b] text-white"
-                                                        : "border-[#2d446f] bg-[#102041] text-slate-300 hover:border-[#406cb7]"
-                                                )}
-                                            >
-                                                {filterOption.label}
-                                            </button>
-                                        ))}
-                                    </div>
-
-                                    {slotsData?.slots.length ? (
-                                        <div className="max-h-[380px] overflow-y-auto pr-1">
-                                            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                                                {visibleSlots.map((slot) => {
-                                                    const selected = selectedSlot === slot;
-                                                    return (
-                                                        <button
-                                                            key={slot}
-                                                            type="button"
-                                                            onClick={() => setSelectedSlot(slot)}
-                                                            className={cn(
-                                                                "relative rounded-xl border p-3 text-left transition",
-                                                                selected
-                                                                    ? "border-[#2f76ff] bg-[#14326b] text-white"
-                                                                    : "border-[#2b416d] bg-[#102041] text-slate-200 hover:border-[#406cb7]"
-                                                            )}
-                                                        >
-                                                            <p className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-400">
-                                                                {slotDayPart(slot, slotDisplayTimeZone)}
-                                                            </p>
-                                                            <p className="mt-1 text-xl font-bold leading-none">{formatSlotTime(slot, slotDisplayTimeZone)}</p>
-                                                            <p className="mt-1 text-xs text-slate-300">{formatSlotDate(slot, slotDisplayTimeZone)}</p>
-                                                            {selected && (
-                                                                <span className="absolute right-3 top-3 inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#2f76ff] text-white">
-                                                                    <Check size={12} />
-                                                                </span>
-                                                            )}
-                                                        </button>
-                                                    );
-                                                })}
-                                            </div>
-                                        </div>
-                                    ) : (
-                                        <div className="rounded-xl border border-dashed border-[#2d446f] px-3 py-4 text-sm text-slate-400">
-                                            No slots loaded yet. Select a product and check slot availability.
-                                        </div>
-                                    )}
-
-                                    {(slotsData?.slots?.length ?? 0) > 0 && visibleSlots.length === 0 && (
-                                        <div className="rounded-xl border border-dashed border-[#2d446f] px-3 py-4 text-sm text-slate-400">
-                                            No slots match the selected time filter.
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-
-                            <aside className="space-y-4 rounded-2xl border border-[#24375e] bg-[#0d1935] p-4">
-                                <h3 className="text-lg font-semibold text-slate-100">Selection Summary</h3>
-                                <div className="space-y-3 text-sm text-slate-300">
-                                    <div className="rounded-xl border border-[#2b416d] bg-[#102041] p-3">
-                                        <p className="text-xs uppercase tracking-[0.12em] text-slate-500">Product</p>
-                                        <p className="mt-1 font-semibold text-slate-100">{selectedProductEffective.name}</p>
-                                    </div>
-                                    <div className="rounded-xl border border-[#2b416d] bg-[#102041] p-3">
-                                        <p className="text-xs uppercase tracking-[0.12em] text-slate-500">Selected Slot</p>
-                                        <p className="mt-1 font-semibold text-slate-100">{selectedSlot ? formatSlotDate(selectedSlot, slotDisplayTimeZone) : "Not selected"}</p>
-                                    </div>
-                                    <div className="rounded-xl border border-[#2b416d] bg-[#102041] p-3">
-                                        <p className="text-xs uppercase tracking-[0.12em] text-slate-500">Duration</p>
-                                        <p className="mt-1 font-semibold text-slate-100">{selectedProductEffective.default_duration_days} day(s)</p>
-                                    </div>
-                                    <div className="rounded-xl border border-[#2b416d] bg-[#102041] p-3">
-                                        <p className="text-xs uppercase tracking-[0.12em] text-slate-500">Estimated Total</p>
-                                        <p className="mt-1 font-semibold text-slate-100">{estimatedTotal}</p>
-                                    </div>
-                                </div>
-
-                                {createOrderError && (
-                                    <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 px-3 py-2 text-sm text-rose-200">
-                                        {createOrderError}
-                                    </div>
-                                )}
-
-                                <button
-                                    type="button"
-                                    disabled={
-                                        !selectedSlot
-                                        || createOrderMutation.isPending
-                                        || selectedProductEffective.marketplace_status === "OFFLINE"
-                                    }
-                                    onClick={createOrderFromSelection}
-                                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#225fe8] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1d54d0] disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                    {createOrderMutation.isPending ? <LoaderCircle size={15} className="animate-spin" /> : <ArrowRight size={15} />}
-                                    Continue to Create Order
-                                </button>
-                            </aside>
-                        </div>
-                    )}
-                </section>
-
                 <section className="rounded-3xl border border-[#1d3f86] bg-[#0d1a35] p-6">
                     <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                         <div>
@@ -750,6 +573,323 @@ export default function MarketplacePage() {
                         </div>
                     </div>
                 </section>
+
+                {isSchedulerOpen && selectedProductEffective && (
+                    <div className="fixed inset-0 z-50">
+                        <button
+                            type="button"
+                            aria-label="Close scheduler"
+                            onClick={closeScheduler}
+                            className="absolute inset-0 bg-[#050b17]/75 backdrop-blur-sm"
+                        />
+                        <div className="absolute inset-y-0 right-0 flex w-full justify-end">
+                            <section className="relative h-full w-full max-w-5xl overflow-y-auto border-l border-[#27406f] bg-[#0b1733] shadow-[0_30px_120px_-50px_rgba(0,0,0,0.9)]">
+                                <header className="sticky top-0 z-10 border-b border-[#223a67] bg-[#0d1a36]/95 px-4 py-4 backdrop-blur sm:px-6">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div>
+                                            <h2 className="text-3xl font-semibold text-slate-100">
+                                                {schedulerStep === "schedule" ? "Schedule Lab Session" : "Confirmation & Payment"}
+                                            </h2>
+                                            <p className="mt-1 text-sm text-slate-400">
+                                                Selected: <span className="font-semibold text-[#4a92ff]">{selectedProductEffective.name}</span>
+                                            </p>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <span className="rounded-full border border-[#44608f] bg-[#132446] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#97b8f3]">
+                                                Booking Window: {schedulerQuery.data?.scheduler.booking_horizon_days ?? "--"} days
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={closeScheduler}
+                                                className="rounded-lg border border-[#324d7e] bg-[#122446] p-2 text-slate-300 transition hover:text-white"
+                                            >
+                                                <X size={16} />
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div className="mt-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.11em]">
+                                        <span
+                                            className={cn(
+                                                "rounded-full border px-2.5 py-1",
+                                                schedulerStep === "schedule"
+                                                    ? "border-[#2f76ff] bg-[#133372] text-[#cfe0ff]"
+                                                    : "border-[#2d446f] bg-[#102041] text-slate-400"
+                                            )}
+                                        >
+                                            1. Schedule
+                                        </span>
+                                        <span
+                                            className={cn(
+                                                "rounded-full border px-2.5 py-1",
+                                                schedulerStep === "confirm"
+                                                    ? "border-[#2f76ff] bg-[#133372] text-[#cfe0ff]"
+                                                    : "border-[#2d446f] bg-[#102041] text-slate-400"
+                                            )}
+                                        >
+                                            2. Confirm
+                                        </span>
+                                    </div>
+                                </header>
+
+                                <div className="p-4 sm:p-6">
+                                    {schedulerStep === "schedule" && (
+                                        <div className="grid gap-4 lg:grid-cols-[1.45fr_0.95fr]">
+                                            <div className="space-y-4 rounded-2xl border border-[#24375e] bg-[#0d1935] p-4">
+                                                <div className="grid gap-3 md:grid-cols-3">
+                                                    <label className="space-y-1 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+                                                        Start Date
+                                                        <input
+                                                            type="date"
+                                                            value={startDate}
+                                                            onChange={(event) => setStartDate(event.target.value)}
+                                                            className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50"
+                                                        />
+                                                    </label>
+
+                                                    <div className="space-y-1 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+                                                        Fixed Duration
+                                                        <div className="flex h-11 w-full items-center rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm font-semibold text-slate-100">
+                                                            {selectedProductEffective.default_duration_days} day(s)
+                                                        </div>
+                                                    </div>
+
+                                                    <button
+                                                        type="button"
+                                                        onClick={checkSlots}
+                                                        disabled={selectedProductEffective.marketplace_status === "OFFLINE"}
+                                                        className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#3a63ac] bg-[#102752] px-4 text-sm font-semibold text-slate-100 transition hover:border-[#5c88da] disabled:cursor-not-allowed disabled:opacity-50"
+                                                    >
+                                                        {slotMutation.isPending ? <LoaderCircle size={15} className="animate-spin" /> : <CalendarClock size={15} />}
+                                                        Check Slots
+                                                    </button>
+                                                </div>
+
+                                                {slotError && (
+                                                    <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 px-3 py-2 text-sm text-rose-200">
+                                                        {slotError}
+                                                    </div>
+                                                )}
+
+                                                <div className="space-y-3">
+                                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <h3 className="text-2xl font-semibold text-slate-100">Available Time Slots</h3>
+                                                            <span className="rounded-full border border-[#2d4f88] bg-[#102246] px-2.5 py-1 text-xs font-semibold text-[#7eb2ff]">
+                                                                {slotDisplayTimeZone}
+                                                            </span>
+                                                        </div>
+                                                        <span className="text-sm text-slate-400">
+                                                            {visibleSlots.length} slot(s) available
+                                                        </span>
+                                                    </div>
+
+                                                    <div className="flex flex-wrap gap-2">
+                                                        {([
+                                                            { value: "all", label: "All" },
+                                                            { value: "morning", label: "Morning" },
+                                                            { value: "afternoon", label: "Afternoon" },
+                                                            { value: "evening", label: "Evening" },
+                                                        ] as const).map((filterOption) => (
+                                                            <button
+                                                                key={filterOption.value}
+                                                                type="button"
+                                                                onClick={() => setSlotFilter(filterOption.value)}
+                                                                className={cn(
+                                                                    "rounded-full border px-3 py-1 text-sm font-semibold transition",
+                                                                    slotFilter === filterOption.value
+                                                                        ? "border-[#2f76ff] bg-[#14326b] text-white"
+                                                                        : "border-[#2d446f] bg-[#102041] text-slate-300 hover:border-[#406cb7]"
+                                                                )}
+                                                            >
+                                                                {filterOption.label}
+                                                            </button>
+                                                        ))}
+                                                    </div>
+
+                                                    {slotsData?.slots.length ? (
+                                                        <div className="grid gap-2 sm:grid-cols-2">
+                                                            {visibleSlots.map((slot) => {
+                                                                const selected = selectedSlot === slot;
+                                                                return (
+                                                                    <button
+                                                                        key={slot}
+                                                                        type="button"
+                                                                        onClick={() => setSelectedSlot(slot)}
+                                                                        className={cn(
+                                                                            "relative rounded-xl border p-3 text-left transition",
+                                                                            selected
+                                                                                ? "border-[#2f76ff] bg-[#14326b] text-white"
+                                                                                : "border-[#2b416d] bg-[#102041] text-slate-200 hover:border-[#406cb7]"
+                                                                        )}
+                                                                    >
+                                                                        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-400">
+                                                                            {slotDayPart(slot, slotDisplayTimeZone)}
+                                                                        </p>
+                                                                        <p className="mt-1 text-xl font-bold leading-none">{formatSlotTime(slot, slotDisplayTimeZone)}</p>
+                                                                        <p className="mt-1 text-xs text-slate-300">{formatSlotDate(slot, slotDisplayTimeZone)}</p>
+                                                                        {selected && (
+                                                                            <span className="absolute right-3 top-3 inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#2f76ff] text-white">
+                                                                                <Check size={12} />
+                                                                            </span>
+                                                                        )}
+                                                                    </button>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    ) : (
+                                                        <div className="rounded-xl border border-dashed border-[#2d446f] px-3 py-4 text-sm text-slate-400">
+                                                            No slots loaded yet. Check availability to continue.
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            <aside className="space-y-4 rounded-2xl border border-[#334a73] bg-[#e8edf6] p-4 text-[#0f1c38]">
+                                                <h3 className="text-3xl font-semibold">Selection Summary</h3>
+                                                <div className="space-y-3">
+                                                    <div className="rounded-xl border border-[#c6d1e4] bg-[#f4f7fd] p-3">
+                                                        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#6a7f9f]">Product</p>
+                                                        <p className="mt-1 text-xl font-semibold">{selectedProductEffective.name}</p>
+                                                    </div>
+                                                    <div className="rounded-xl border border-[#c6d1e4] bg-[#f4f7fd] p-3">
+                                                        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#6a7f9f]">Selected Slot</p>
+                                                        <p className="mt-1 text-xl font-semibold">{selectedSlotDisplay}</p>
+                                                    </div>
+                                                    <div className="rounded-xl border border-[#c6d1e4] bg-[#f4f7fd] p-3">
+                                                        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#6a7f9f]">Duration</p>
+                                                        <p className="mt-1 text-xl font-semibold">{selectedProductEffective.default_duration_days} day(s)</p>
+                                                    </div>
+                                                </div>
+                                                <div className="border-t border-[#ccd6e8] pt-3">
+                                                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#6a7f9f]">Estimated Total</p>
+                                                    <p className="mt-2 text-4xl font-bold">{estimatedTotal}</p>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    disabled={slotMutation.isPending}
+                                                    onClick={continueToConfirmation}
+                                                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2d67e6] px-4 py-3 text-lg font-semibold text-white transition hover:bg-[#2558c8] disabled:cursor-not-allowed disabled:opacity-50"
+                                                >
+                                                    Continue to Confirmation
+                                                    <ArrowRight size={16} />
+                                                </button>
+                                                {createOrderError && (
+                                                    <div className="rounded-xl border border-rose-500/40 bg-rose-950/20 px-3 py-2 text-sm text-rose-200">
+                                                        {createOrderError}
+                                                    </div>
+                                                )}
+                                            </aside>
+                                        </div>
+                                    )}
+
+                                    {schedulerStep === "confirm" && (
+                                        <div className="grid gap-4 lg:grid-cols-[1.45fr_0.95fr]">
+                                            <div className="space-y-4 rounded-2xl border border-[#24375e] bg-[#0d1935] p-4">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setSchedulerStep("schedule")}
+                                                    className="inline-flex items-center gap-1 rounded-lg border border-[#2d446f] bg-[#102041] px-3 py-1.5 text-sm font-semibold text-slate-200"
+                                                >
+                                                    <ChevronLeft size={14} />
+                                                    Back to slots
+                                                </button>
+
+                                                <div className="grid gap-3 md:grid-cols-3">
+                                                    <div className="rounded-xl border border-[#2b416d] bg-[#102041] p-3">
+                                                        <p className="text-xs uppercase tracking-[0.12em] text-slate-500">Lab Name</p>
+                                                        <p className="mt-1 font-semibold text-slate-100">{selectedProductEffective.name}</p>
+                                                    </div>
+                                                    <div className="rounded-xl border border-[#2b416d] bg-[#102041] p-3">
+                                                        <p className="text-xs uppercase tracking-[0.12em] text-slate-500">Date & Time</p>
+                                                        <p className="mt-1 font-semibold text-slate-100">{selectedSlotDisplay}</p>
+                                                    </div>
+                                                    <div className="rounded-xl border border-[#2b416d] bg-[#102041] p-3">
+                                                        <p className="text-xs uppercase tracking-[0.12em] text-slate-500">Duration</p>
+                                                        <p className="mt-1 font-semibold text-slate-100">{selectedProductEffective.default_duration_days} day(s)</p>
+                                                    </div>
+                                                </div>
+
+                                                <div>
+                                                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">Payment Method</p>
+                                                    <div className="mt-2 grid gap-2 md:grid-cols-2">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setPaymentMethod("credits")}
+                                                            className={cn(
+                                                                "rounded-xl border p-3 text-left",
+                                                                paymentMethod === "credits"
+                                                                    ? "border-[#2f76ff] bg-[#14326b] text-white"
+                                                                    : "border-[#2d446f] bg-[#102041] text-slate-300"
+                                                            )}
+                                                        >
+                                                            <p className="text-sm font-semibold">Pay with Credits</p>
+                                                            <p className="mt-1 text-xs text-slate-300">Available balance: $425.50</p>
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setPaymentMethod("card")}
+                                                            className={cn(
+                                                                "rounded-xl border p-3 text-left",
+                                                                paymentMethod === "card"
+                                                                    ? "border-[#2f76ff] bg-[#14326b] text-white"
+                                                                    : "border-[#2d446f] bg-[#102041] text-slate-300"
+                                                            )}
+                                                        >
+                                                            <p className="inline-flex items-center gap-1 text-sm font-semibold">
+                                                                <CreditCard size={14} />
+                                                                Credit Card
+                                                            </p>
+                                                            <p className="mt-1 text-xs text-slate-300">Visa, Mastercard, AMEX</p>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <aside className="space-y-4 rounded-2xl border border-[#2b416d] bg-[#0a1732] p-4">
+                                                <h3 className="text-3xl font-semibold text-slate-100">Order Total</h3>
+                                                <div className="space-y-2 text-sm text-slate-300">
+                                                    <div className="flex items-center justify-between">
+                                                        <span>Lab Reservation</span>
+                                                        <span>{estimatedTotal}</span>
+                                                    </div>
+                                                    <div className="flex items-center justify-between">
+                                                        <span>Add-on: Premium Support</span>
+                                                        <span>$0.00</span>
+                                                    </div>
+                                                    <div className="flex items-center justify-between">
+                                                        <span>Taxes (calculated)</span>
+                                                        <span>$0.00</span>
+                                                    </div>
+                                                </div>
+                                                <div className="border-t border-[#29426f] pt-3">
+                                                    <p className="text-xs uppercase tracking-[0.12em] text-slate-500">Total Amount</p>
+                                                    <p className="mt-1 text-4xl font-bold text-slate-100">{estimatedTotal}</p>
+                                                </div>
+
+                                                {createOrderError && (
+                                                    <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 px-3 py-2 text-sm text-rose-200">
+                                                        {createOrderError}
+                                                    </div>
+                                                )}
+
+                                                <button
+                                                    type="button"
+                                                    disabled={!selectedSlot || createOrderMutation.isPending}
+                                                    onClick={createOrderFromSelection}
+                                                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2d67e6] px-4 py-3 text-lg font-semibold text-white transition hover:bg-[#2558c8] disabled:cursor-not-allowed disabled:opacity-50"
+                                                >
+                                                    {createOrderMutation.isPending ? <LoaderCircle size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+                                                    Confirm & Go to Payment
+                                                </button>
+                                                <p className="text-center text-xs text-slate-500">Encrypted secure checkout</p>
+                                            </aside>
+                                        </div>
+                                    )}
+                                </div>
+                            </section>
+                        </div>
+                    </div>
+                )}
             </div>
         </DashboardLayout>
     );

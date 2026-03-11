@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
     Activity,
     CalendarClock,
+    CreditCard,
     DraftingCompass,
     History,
     LayoutDashboard,
@@ -36,6 +37,7 @@ const sidebarItems: SidebarItem[] = [
     { title: "Support Roster", href: "/admin/roster", icon: CalendarClock, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
     { title: "Support Inbox", href: "/admin/support", icon: MessageSquareText, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
     { title: "Observability", href: "/admin/health", icon: Activity, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
+    { title: "Stripe Reconcile", href: "/admin/stripe", icon: CreditCard, roles: ["ADMIN"] },
     { title: "Lab Inventory", href: "/admin/labs", icon: ShoppingBag, roles: ["ADMIN"] },
     { title: "QA Templates", href: "/admin/qa-templates", icon: ListChecks, roles: ["ADMIN"] },
     { title: "Settings", href: "/settings", icon: Settings, roles: ["CUSTOMER", "L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
