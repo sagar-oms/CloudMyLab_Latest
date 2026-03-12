@@ -20,7 +20,8 @@
 | Phase 10 - Renew/Cancel/Expiry Foundation | Completed | Subscription cancel/renew APIs and expiry warning markers added for dashboard workflows. |
 | Phase 11 - Upgrade Size Foundation | Completed | Upgrade preview/apply APIs, validation guardrails, and persisted plan-change records implemented. |
 | Phase 12 - Admin Instance Actions | Completed | Admin action APIs/service layer for instance operations, observability endpoints, and audited control flows implemented. |
-| Phase 13+ | Pending | Not started. |
+| Phase 13 - Background Tasks / Scheduled Checks | Completed | Cloud recurring tasks for Stripe sync, expiry computation, decommission scheduling/execution, and monitoring placeholder ingestion implemented. |
+| Phase 14+ | Pending | Not started. |
 
 ## Phase 0 Summary
 - Existing backend apps in active use: accounts, products, orders, billing, qa, awx, notifications, audit, support.
@@ -816,6 +817,69 @@
   - provider calls for force-stop/reinstall/delete are still placeholder-mode in this phase.
   - audit observability endpoint currently filters by `metadata.subscription_id`; legacy/non-cloud actions without this metadata are intentionally excluded.
   - instance logs endpoint is placeholder-only until provider/log shipping integration is added.
+
+## Phase 13 Implementation (Actual)
+- Added Cloud Instances recurring task module:
+  - `sync_cloud_stripe_subscription_statuses`
+  - `compute_cloud_expiry_statuses`
+  - `schedule_decommission_for_expired_cloud_instances`
+  - `execute_due_cloud_decommission_placeholders`
+  - `ingest_cloud_monitoring_snapshots_placeholder`
+- Added Celery beat schedule entries for the above jobs in `config/celery.py`.
+- Implemented idempotent behavior:
+  - decommission scheduling only when not already scheduled
+  - decommission execution only for `expired` subscriptions that are due
+  - reruns do not duplicate decommission scheduling/execution side effects.
+- Added audit logging for task observability:
+  - stripe sync checks
+  - expiry status computation
+  - decommission scheduling/execution
+  - monitoring snapshot placeholder ingestion.
+
+### Phase 13 Files Changed
+- `backend/apps/cloud_instances/tasks.py`
+- `backend/apps/cloud_instances/tests/test_tasks_phase13.py`
+- `backend/config/celery.py`
+- `docs/plans/2026-03-12-cloud-instances-backend-implementation-log.md`
+
+### Phase 13 Verification
+- RED (expected): `docker compose exec backend pytest -q apps/cloud_instances/tests/test_tasks_phase13.py`
+  - failed initially with missing `apps.cloud_instances.tasks` module.
+- GREEN:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests/test_tasks_phase13.py`
+  - passed (5 tests).
+- Lint:
+  - `docker compose exec backend ruff check apps/cloud_instances config/celery.py`
+  - passed.
+- Django health:
+  - `docker compose exec backend python manage.py check`
+  - passed.
+- Combined cloud-instances suite:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests`
+  - passed.
+- Regression subset:
+  - `docker compose exec backend pytest -q apps/products/tests/test_views.py apps/orders/tests/test_tasks.py`
+  - passed.
+
+### Phase 13 Checklist
+- Files changed: listed above.
+- Migrations added: none.
+- Endpoints added/changed: none (background jobs only).
+- Manual test steps:
+  - create subscriptions with varying `expires_at` and run `compute_cloud_expiry_statuses`; verify transitions to `expiring_soon` / `expired`.
+  - run `schedule_decommission_for_expired_cloud_instances` twice; verify second run schedules zero additional rows.
+  - run `execute_due_cloud_decommission_placeholders` twice; verify first run marks decommissioned and second run is no-op.
+  - create subscription with `stripe_subscription_id` and run `sync_cloud_stripe_subscription_statuses`; verify metadata sync timestamp is updated.
+  - run `ingest_cloud_monitoring_snapshots_placeholder`; verify placeholder audit entries are created.
+- Sample request/response:
+  - task call: `compute_cloud_expiry_statuses()`
+  - return: integer count of changed subscriptions.
+  - task call: `execute_due_cloud_decommission_placeholders()`
+  - return: integer count of executed decommissions.
+- Risks/assumptions:
+  - Stripe sync task remains placeholder-mode and does not call Stripe API directly in this phase.
+  - monitoring snapshot ingestion is audit-only placeholder until telemetry pipeline is integrated.
+  - status mutation by background jobs may need additional guardrails once full provider-state reconciliation is introduced.
 
 ## Verification Checklist Template (Per Phase)
 - Files changed

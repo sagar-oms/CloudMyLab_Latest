@@ -22,4 +22,24 @@ app.conf.beat_schedule = {
         "task": "notifications.send_expiry_warnings",
         "schedule": crontab(minute=0),
     },
+    "cloud-sync-stripe-subscriptions": {
+        "task": "cloud_instances.sync_stripe_subscription_statuses",
+        "schedule": crontab(minute="*/10"),
+    },
+    "cloud-compute-expiry-statuses": {
+        "task": "cloud_instances.compute_expiry_statuses",
+        "schedule": crontab(minute="*/10"),
+    },
+    "cloud-schedule-decommission": {
+        "task": "cloud_instances.schedule_decommission_for_expired",
+        "schedule": crontab(minute="*/15"),
+    },
+    "cloud-execute-decommission-placeholder": {
+        "task": "cloud_instances.execute_due_decommission_placeholders",
+        "schedule": crontab(minute="*/15"),
+    },
+    "cloud-ingest-monitoring-placeholder": {
+        "task": "cloud_instances.ingest_monitoring_snapshots_placeholder",
+        "schedule": crontab(minute="*/20"),
+    },
 }
