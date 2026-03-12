@@ -14,7 +14,8 @@
 | Phase 4 - Admin CRUD/Pricing | Completed | Admin catalog/plan CRUD and seed pricing command implemented. |
 | Phase 5 - Stripe Subscription Foundation | Completed | Checkout + webhook skeleton with idempotency and status mapping implemented. |
 | Phase 6 - Subscription Activation Logic | Completed | Billing period/expiry/decommission metadata activation flows implemented. |
-| Phase 7+ | Pending | Not started. |
+| Phase 7 - Provisioning Orchestration Skeleton | Completed | Provisioning service boundary, deployment lifecycle, and idempotent trigger logic implemented. |
+| Phase 8+ | Pending | Not started. |
 
 ## Phase 0 Summary
 - Existing backend apps in active use: accounts, products, orders, billing, qa, awx, notifications, audit, support.
@@ -378,6 +379,67 @@
   - status remains `payment_confirmed` after successful billing; transition to `provisioning`/`ready` will be handled in Phase 7+.
   - decommission schedule currently uses period end or cancellation timestamp as placeholder; actual job orchestration is deferred.
   - webhook idempotency is event-id based, so distinct event ids with equivalent payloads still execute as separate lifecycle signals.
+
+## Phase 7 Implementation (Actual)
+- Added provisioning orchestration service skeleton with explicit integration boundary for AWX/Ansible + OpenStack:
+  - `CloudProvisioningAdapter` (mock/stub provider boundary)
+  - `CloudProvisioningService` (idempotent orchestration + lifecycle persistence)
+- Implemented deployment record orchestration behavior:
+  - creates `CloudDeploymentRecord` in `RUNNING` state
+  - persists request/response payload placeholders and external request id
+  - finalizes deployment as `SUCCESS` or `FAILURE`
+- Implemented subscription status transitions around provisioning:
+  - `payment_confirmed -> provisioning -> ready` on successful adapter result
+  - `payment_confirmed -> provisioning -> error` on failed adapter result
+- Added idempotent trigger logic:
+  - reusing existing deployment by same idempotency key
+  - avoiding duplicate provisioning when subscription already `ready`
+  - returning in-flight deployment while already provisioning.
+
+### Phase 7 Files Changed
+- `backend/apps/cloud_instances/provisioning_service.py`
+- `backend/apps/cloud_instances/tests/test_provisioning_phase7.py`
+- `docs/plans/2026-03-12-cloud-instances-backend-implementation-log.md`
+
+### Phase 7 Verification
+- RED (expected): `docker compose exec backend pytest -q apps/cloud_instances/tests/test_provisioning_phase7.py`
+  - failed before implementation with missing `provisioning_service` module.
+- GREEN:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests/test_provisioning_phase7.py`
+  - passed (4 tests).
+- Lint:
+  - `docker compose exec backend ruff check apps/cloud_instances`
+  - passed.
+- Django health:
+  - `docker compose exec backend python manage.py check`
+  - passed.
+- Combined cloud-instances suite:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests`
+  - passed.
+- Regression subset:
+  - `docker compose exec backend pytest -q apps/products/tests/test_views.py apps/orders/tests/test_tasks.py`
+  - passed.
+
+### Phase 7 Checklist
+- Files changed: listed above.
+- Migrations added: none.
+- Endpoints added/changed: none (service-layer skeleton only in this phase).
+- Manual test steps:
+  - create a `CustomerCloudSubscription` in `payment_confirmed`.
+  - call `CloudProvisioningService.trigger_provisioning(subscription=..., idempotency_key=...)`.
+  - verify one deployment record is created and transitions to `SUCCESS`/`FAILURE`.
+  - call trigger again with same idempotency key and verify same deployment is returned.
+  - call trigger when subscription is already `ready` and verify duplicate provisioning is skipped.
+- Sample request/response:
+  - service call:
+    - `CloudProvisioningService().trigger_provisioning(subscription=sub, idempotency_key="evt_123")`
+  - result excerpt:
+    - deployment: `{"status":"SUCCESS","provider":"openstack","external_request_id":"cloud-provision-..."}`
+    - subscription status: `ready`
+- Risks/assumptions:
+  - adapter currently returns mock payloads; AWX launch details and callback wiring are intentionally deferred.
+  - orchestration currently service-invoked (not auto-triggered from webhook in this phase) to keep rollout safe and explicit.
+  - provisioning retries/backoff policy is deferred to later phases.
 
 ## Verification Checklist Template (Per Phase)
 - Files changed
