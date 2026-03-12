@@ -9,7 +9,8 @@
 | --- | --- | --- |
 | Phase 0 - Discovery | Completed | Discovery report delivered; no code changes. |
 | Phase 1 - Enums/Contracts | Completed | Constants/contracts implemented with TDD and verification. |
-| Phase 2+ | Pending | Not started. |
+| Phase 2 - Database Schema | Completed | Minimal models/migration implemented and verified. |
+| Phase 3+ | Pending | Not started. |
 
 ## Phase 0 Summary
 - Existing backend apps in active use: accounts, products, orders, billing, qa, awx, notifications, audit, support.
@@ -64,6 +65,63 @@
 - Risks/assumptions:
   - baseline suite currently has pre-existing env/mode-sensitive failures, so full-green cannot be claimed from this run.
   - weekly interval included in enum to keep schema extensible and align with seeded pricing requirements.
+
+## Phase 2 Implementation (Actual)
+- Added minimal Cloud Instances models:
+  - `CloudProductFamily`
+  - `CloudInstancePlan`
+  - `CustomerCloudSubscription`
+  - `CloudInstanceResource`
+  - `CloudDeploymentRecord`
+- Reused existing cross-domain audit model (`apps.audit`) without schema change for this phase.
+- Added admin registrations for Phase 2 models.
+- Added initial migration `cloud_instances.0001_initial`.
+- Added explicit `db_table` names (`cml_cloud_*`) to avoid collision with legacy `cloud_instances_*` tables already present in this environment.
+
+### Phase 2 Files Changed
+- `backend/apps/cloud_instances/models.py`
+- `backend/apps/cloud_instances/admin.py`
+- `backend/apps/cloud_instances/migrations/__init__.py`
+- `backend/apps/cloud_instances/migrations/0001_initial.py`
+- `backend/apps/cloud_instances/tests/test_models_phase2.py`
+- `docs/plans/2026-03-12-cloud-instances-backend-implementation-log.md`
+
+### Phase 2 Verification
+- RED (expected): `docker compose exec backend pytest -q apps/cloud_instances/tests/test_models_phase2.py`
+  - failed with `ModuleNotFoundError` before model implementation.
+- GREEN:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests/test_models_phase2.py`
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests/test_constants.py apps/cloud_instances/tests/test_models_phase2.py`
+  - both passed.
+- Migration:
+  - `docker compose exec backend python manage.py makemigrations cloud_instances`
+  - `docker compose exec backend python manage.py migrate cloud_instances`
+  - applied successfully after table-name collision mitigation.
+- Django health:
+  - `docker compose exec backend python manage.py check`
+  - passed.
+- ORM shell smoke:
+  - created/read family, plan, subscription, resource, deployment records successfully.
+  - example IDs captured:
+    - family: `3789ef1b-6d75-4b59-9179-211f9cabc04d`
+    - plan: `6cf05c94-c63c-4374-9307-be5fe3a12e4a`
+    - subscription: `dff998ba-8ca5-449a-9147-af6b5908c813`
+    - resource: `2479370f-0fa9-485c-bce7-4ed66a7f077b`
+    - deployment: `da8b736e-c6ae-4edf-8414-839a8c49276b`
+
+### Phase 2 Checklist
+- Files changed: listed above.
+- Migrations added:
+  - `backend/apps/cloud_instances/migrations/0001_initial.py`
+- Endpoints added/changed: none (Phase 2 has no API scope).
+- Manual test steps:
+  - run cloud instances model tests
+  - run `manage.py check`
+  - run shell smoke create/read script.
+- Sample request/response: N/A (no API changes in this phase).
+- Risks/assumptions:
+  - environment contains legacy cloud_instances tables not tracked in current code; explicit `cml_cloud_*` table naming avoids unsafe modification of those tables.
+  - `manage.py migrate` reports an existing unrelated warning about pending `orders` model migration drift in this environment.
 
 ## Verification Checklist Template (Per Phase)
 - Files changed
