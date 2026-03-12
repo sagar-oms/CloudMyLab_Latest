@@ -11,6 +11,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import UserRole
 from apps.accounts.permissions import IsAdminOnly, IsCustomer
 from apps.cloud_instances.constants import CloudInstanceStatus
 from apps.cloud_instances.models import (
@@ -20,11 +21,13 @@ from apps.cloud_instances.models import (
     CloudStripeWebhookLog,
     CustomerCloudSubscription,
 )
+from apps.cloud_instances.power_service import CloudInstancePowerService
 from apps.cloud_instances.serializers import (
     CloudInstanceAccessDetailsSerializer,
     CloudInstanceMetricsPlaceholderSerializer,
     CloudInstancePlanAdminSerializer,
     CloudInstancePlanSerializer,
+    CloudInstancePowerActionSerializer,
     CloudInstanceResourceSerializer,
     CloudProductFamilyAdminSerializer,
     CloudProductFamilySerializer,
@@ -233,6 +236,58 @@ class CustomerCloudInstanceMetricsView(APIView):
         }
         serializer = CloudInstanceMetricsPlaceholderSerializer(payload)
         return Response(serializer.data)
+
+
+class CloudInstancePowerActionBaseView(APIView):
+    permission_classes = [IsAuthenticated]
+    action = ""
+
+    def post(self, request, resource_id, *args, **kwargs):
+        role = getattr(request.user, "role", "")
+        queryset = CloudInstanceResource.objects.select_related("subscription", "subscription__customer")
+        if role == UserRole.ADMIN:
+            resource = queryset.filter(id=resource_id).first()
+        elif role == UserRole.CUSTOMER:
+            resource = queryset.filter(id=resource_id, subscription__customer=request.user).first()
+        else:
+            return Response({"detail": "Forbidden."}, status=403)
+
+        if resource is None:
+            return Response({"detail": "Not found."}, status=404)
+
+        try:
+            payload = CloudInstancePowerService().execute(resource=resource, action=self.action, actor=request.user)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=400)
+        except RuntimeError as exc:
+            return Response({"detail": str(exc)}, status=502)
+
+        serializer = CloudInstancePowerActionSerializer(payload)
+        return Response(serializer.data, status=200)
+
+
+class CloudInstancePowerStartView(CloudInstancePowerActionBaseView):
+    action = "start"
+
+    @extend_schema(
+        tags=["Orders"],
+        summary="Start Cloud Instance",
+        responses={200: CloudInstancePowerActionSerializer},
+    )
+    def post(self, request, resource_id, *args, **kwargs):
+        return super().post(request, resource_id, *args, **kwargs)
+
+
+class CloudInstancePowerStopView(CloudInstancePowerActionBaseView):
+    action = "stop"
+
+    @extend_schema(
+        tags=["Orders"],
+        summary="Stop Cloud Instance",
+        responses={200: CloudInstancePowerActionSerializer},
+    )
+    def post(self, request, resource_id, *args, **kwargs):
+        return super().post(request, resource_id, *args, **kwargs)
 
 
 class AdminCloudProductFamilyListCreateView(APIView):

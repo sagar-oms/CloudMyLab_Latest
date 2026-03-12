@@ -6,6 +6,8 @@ from apps.cloud_instances.views import (
     AdminCloudProductFamilyDetailView,
     AdminCloudProductFamilyListCreateView,
     CloudInstancePlanListView,
+    CloudInstancePowerStartView,
+    CloudInstancePowerStopView,
     CloudProductFamilyListView,
     CloudStripeWebhookView,
     CloudSubscriptionCheckoutSessionView,
@@ -39,6 +41,16 @@ urlpatterns = [
         "cloud-instances/resources/<uuid:resource_id>/metrics",
         CustomerCloudInstanceMetricsView.as_view(),
         name="cloud-instance-resource-metrics",
+    ),
+    path(
+        "cloud-instances/resources/<uuid:resource_id>/power/start",
+        CloudInstancePowerStartView.as_view(),
+        name="cloud-instance-resource-power-start",
+    ),
+    path(
+        "cloud-instances/resources/<uuid:resource_id>/power/stop",
+        CloudInstancePowerStopView.as_view(),
+        name="cloud-instance-resource-power-stop",
     ),
     path(
         "cloud-instances/checkout/session",

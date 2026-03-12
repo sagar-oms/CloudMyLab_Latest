@@ -146,3 +146,10 @@ class CloudInstanceMetricsPlaceholderSerializer(serializers.Serializer):
     storage_usage_percent = serializers.FloatField(allow_null=True)
     network_rx_kbps = serializers.FloatField(allow_null=True)
     network_tx_kbps = serializers.FloatField(allow_null=True)
+
+
+class CloudInstancePowerActionSerializer(serializers.Serializer):
+    resource_id = serializers.UUIDField()
+    subscription_id = serializers.UUIDField()
+    action = serializers.CharField()
+    power_state = serializers.CharField()
