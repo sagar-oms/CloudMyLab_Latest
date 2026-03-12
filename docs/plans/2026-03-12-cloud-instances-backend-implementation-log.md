@@ -11,7 +11,8 @@
 | Phase 1 - Enums/Contracts | Completed | Constants/contracts implemented with TDD and verification. |
 | Phase 2 - Database Schema | Completed | Minimal models/migration implemented and verified. |
 | Phase 3 - Read-Only APIs | Completed | Customer JWT APIs added with ownership and filtering. |
-| Phase 4+ | Pending | Not started. |
+| Phase 4 - Admin CRUD/Pricing | Completed | Admin catalog/plan CRUD and seed pricing command implemented. |
+| Phase 5+ | Pending | Not started. |
 
 ## Phase 0 Summary
 - Existing backend apps in active use: accounts, products, orders, billing, qa, awx, notifications, audit, support.
@@ -185,6 +186,70 @@
     - `[{\"display_name\": \"EVE-NG Pro Medium Monthly\", \"family_code\": \"eve_ng_professional\", \"billing_interval\": \"monthly\", ...}]`
 - Risks/assumptions:
   - active subscription filter currently excludes only `expired` and `decommissioned`; can be tightened later if product rules require excluding `error`.
+
+## Phase 4 Implementation (Actual)
+- Added admin API endpoints for Cloud Instance catalog management:
+  - families list/create/update
+  - plans list/create/update
+- Added admin serializers for writable family/plan payloads.
+- Added pricing seed command: `seed_cloud_instance_plans`.
+- Added known pricing seed data for:
+  - EVE-NG Professional (weekly/monthly/yearly, all sizes)
+  - GNS3 (monthly, all sizes)
+- Updated plan schema so `stripe_price_id` is nullable (`null=True`) as required.
+
+### Phase 4 Files Changed
+- `backend/apps/cloud_instances/serializers.py`
+- `backend/apps/cloud_instances/views.py`
+- `backend/apps/cloud_instances/urls.py`
+- `backend/apps/cloud_instances/management/__init__.py`
+- `backend/apps/cloud_instances/management/commands/__init__.py`
+- `backend/apps/cloud_instances/management/commands/seed_cloud_instance_plans.py`
+- `backend/apps/cloud_instances/models.py`
+- `backend/apps/cloud_instances/migrations/0002_alter_cloudinstanceplan_stripe_price_id.py`
+- `backend/apps/cloud_instances/tests/test_admin_phase4.py`
+- `docs/plans/2026-03-12-cloud-instances-backend-implementation-log.md`
+
+### Phase 4 Verification
+- RED (expected): `docker compose exec backend pytest -q apps/cloud_instances/tests/test_admin_phase4.py`
+  - failed with 404s and missing command before implementation.
+- GREEN:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests/test_admin_phase4.py`
+  - passed (4 tests).
+- Migration + checks:
+  - `docker compose exec backend python manage.py migrate cloud_instances`
+  - applied `0002_alter_cloudinstanceplan_stripe_price_id` successfully.
+  - `docker compose exec backend python manage.py check` passed.
+- Combined cloud-instances suite:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests/test_constants.py apps/cloud_instances/tests/test_models_phase2.py apps/cloud_instances/tests/test_views_phase3.py apps/cloud_instances/tests/test_admin_phase4.py`
+  - passed.
+- Regression subset:
+  - `docker compose exec backend pytest -q apps/products/tests/test_views.py apps/orders/tests/test_tasks.py`
+  - passed.
+
+### Phase 4 Checklist
+- Files changed: listed above.
+- Migrations added:
+  - `backend/apps/cloud_instances/migrations/0002_alter_cloudinstanceplan_stripe_price_id.py`
+- Endpoints added/changed:
+  - `GET /api/v1/admin/cloud-instances/families`
+  - `POST /api/v1/admin/cloud-instances/families`
+  - `PATCH /api/v1/admin/cloud-instances/families/{family_id}`
+  - `GET /api/v1/admin/cloud-instances/plans`
+  - `POST /api/v1/admin/cloud-instances/plans`
+  - `PATCH /api/v1/admin/cloud-instances/plans/{plan_id}`
+- Manual test steps:
+  - run Phase 4 admin tests
+  - run seed command twice and confirm no duplicates:
+    - `docker compose exec backend python manage.py seed_cloud_instance_plans`
+  - verify customer plans endpoint reflects deactivation:
+    - deactivate plan via admin endpoint and call `GET /api/v1/cloud-instances/plans` as customer.
+- Sample request/response:
+  - request: `PATCH /api/v1/admin/cloud-instances/plans/{plan_id}` with `{\"is_active\": false}`
+  - response excerpt: `{\"id\": \"...\", \"is_active\": false, ...}`
+- Risks/assumptions:
+  - seed command intentionally does not create unspecified pricing combinations (e.g., quarterly currently unseeded by design).
+  - admin CRUD currently implemented via API (plus Django admin registration exists from Phase 2); no custom Django-admin UI extensions were added.
 
 ## Verification Checklist Template (Per Phase)
 - Files changed

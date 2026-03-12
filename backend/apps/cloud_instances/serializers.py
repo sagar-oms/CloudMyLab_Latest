@@ -86,3 +86,33 @@ class CloudInstanceResourceSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
+
+class CloudProductFamilyAdminSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CloudProductFamily
+        fields = ["id", "code", "display_name", "description", "is_active", "metadata", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+
+class CloudInstancePlanAdminSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CloudInstancePlan
+        fields = [
+            "id",
+            "family",
+            "size",
+            "billing_interval",
+            "display_name",
+            "description",
+            "price_usd",
+            "currency",
+            "stripe_price_id",
+            "vcpu",
+            "memory_gb",
+            "storage_gb",
+            "is_active",
+            "metadata",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]

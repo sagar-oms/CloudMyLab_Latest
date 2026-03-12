@@ -1,6 +1,10 @@
 from django.urls import path
 
 from apps.cloud_instances.views import (
+    AdminCloudInstancePlanDetailView,
+    AdminCloudInstancePlanListCreateView,
+    AdminCloudProductFamilyDetailView,
+    AdminCloudProductFamilyListCreateView,
     CloudInstancePlanListView,
     CloudProductFamilyListView,
     CustomerCloudInstanceDetailView,
@@ -22,5 +26,24 @@ urlpatterns = [
         CustomerCloudInstanceDetailView.as_view(),
         name="cloud-instance-resource-detail",
     ),
+    path(
+        "admin/cloud-instances/families",
+        AdminCloudProductFamilyListCreateView.as_view(),
+        name="admin-cloud-instance-family-list-create",
+    ),
+    path(
+        "admin/cloud-instances/families/<uuid:family_id>",
+        AdminCloudProductFamilyDetailView.as_view(),
+        name="admin-cloud-instance-family-detail",
+    ),
+    path(
+        "admin/cloud-instances/plans",
+        AdminCloudInstancePlanListCreateView.as_view(),
+        name="admin-cloud-instance-plan-list-create",
+    ),
+    path(
+        "admin/cloud-instances/plans/<uuid:plan_id>",
+        AdminCloudInstancePlanDetailView.as_view(),
+        name="admin-cloud-instance-plan-detail",
+    ),
 ]
-

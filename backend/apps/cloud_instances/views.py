@@ -6,7 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsCustomer
+from apps.accounts.permissions import IsAdminOnly, IsCustomer
 from apps.cloud_instances.constants import CloudInstanceStatus
 from apps.cloud_instances.models import (
     CloudInstancePlan,
@@ -15,8 +15,10 @@ from apps.cloud_instances.models import (
     CustomerCloudSubscription,
 )
 from apps.cloud_instances.serializers import (
+    CloudInstancePlanAdminSerializer,
     CloudInstancePlanSerializer,
     CloudInstanceResourceSerializer,
+    CloudProductFamilyAdminSerializer,
     CloudProductFamilySerializer,
     CustomerCloudSubscriptionSerializer,
 )
@@ -159,3 +161,72 @@ class CustomerCloudInstanceDetailView(APIView):
         serializer = CloudInstanceResourceSerializer(resource)
         return Response(serializer.data)
 
+
+class AdminCloudProductFamilyListCreateView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="List/Create Cloud Product Families",
+        responses={200: CloudProductFamilyAdminSerializer(many=True), 201: CloudProductFamilyAdminSerializer},
+    )
+    def get(self, request, *args, **kwargs):
+        queryset = CloudProductFamily.objects.all().order_by("display_name")
+        serializer = CloudProductFamilyAdminSerializer(queryset, many=True)
+        return Response(serializer.data)
+
+    def post(self, request, *args, **kwargs):
+        serializer = CloudProductFamilyAdminSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        family = serializer.save()
+        return Response(CloudProductFamilyAdminSerializer(family).data, status=201)
+
+
+class AdminCloudProductFamilyDetailView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    def patch(self, request, family_id, *args, **kwargs):
+        family = CloudProductFamily.objects.filter(id=family_id).first()
+        if family is None:
+            return Response({"detail": "Not found."}, status=404)
+        serializer = CloudProductFamilyAdminSerializer(family, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        family = serializer.save()
+        return Response(CloudProductFamilyAdminSerializer(family).data)
+
+
+class AdminCloudInstancePlanListCreateView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="List/Create Cloud Instance Plans",
+        responses={200: CloudInstancePlanAdminSerializer(many=True), 201: CloudInstancePlanAdminSerializer},
+    )
+    def get(self, request, *args, **kwargs):
+        queryset = CloudInstancePlan.objects.select_related("family").all().order_by(
+            "family__display_name",
+            "size",
+            "billing_interval",
+        )
+        serializer = CloudInstancePlanAdminSerializer(queryset, many=True)
+        return Response(serializer.data)
+
+    def post(self, request, *args, **kwargs):
+        serializer = CloudInstancePlanAdminSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        plan = serializer.save()
+        return Response(CloudInstancePlanAdminSerializer(plan).data, status=201)
+
+
+class AdminCloudInstancePlanDetailView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    def patch(self, request, plan_id, *args, **kwargs):
+        plan = CloudInstancePlan.objects.filter(id=plan_id).first()
+        if plan is None:
+            return Response({"detail": "Not found."}, status=404)
+        serializer = CloudInstancePlanAdminSerializer(plan, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        plan = serializer.save()
+        return Response(CloudInstancePlanAdminSerializer(plan).data)

@@ -1,10 +1,10 @@
 from apps.cloud_instances.constants import (
     CLOUD_INSTANCE_PRODUCT_TYPE,
+    CLOUD_INSTANCE_SIZE_SPECS,
     CloudInstanceBillingInterval,
     CloudInstanceFamily,
     CloudInstanceSize,
     CloudInstanceStatus,
-    CLOUD_INSTANCE_SIZE_SPECS,
 )
 
 

@@ -45,7 +45,7 @@ class CloudInstancePlan(models.Model):
     description = models.TextField(blank=True)
     price_usd = models.DecimalField(max_digits=10, decimal_places=2)
     currency = models.CharField(max_length=8, default="USD")
-    stripe_price_id = models.CharField(max_length=128, blank=True, db_index=True)
+    stripe_price_id = models.CharField(max_length=128, blank=True, null=True, db_index=True)
     vcpu = models.PositiveSmallIntegerField()
     memory_gb = models.PositiveIntegerField()
     storage_gb = models.PositiveIntegerField()
