@@ -18,7 +18,8 @@
 | Phase 8 - Instance Resource + Access APIs | Completed | Resource upsert on provisioning success plus access/metrics read APIs implemented. |
 | Phase 9 - Power Action Endpoints | Completed | Owner/admin start-stop endpoints, transition validation, service boundary, and audit logging implemented. |
 | Phase 10 - Renew/Cancel/Expiry Foundation | Completed | Subscription cancel/renew APIs and expiry warning markers added for dashboard workflows. |
-| Phase 11+ | Pending | Not started. |
+| Phase 11 - Upgrade Size Foundation | Completed | Upgrade preview/apply APIs, validation guardrails, and persisted plan-change records implemented. |
+| Phase 12+ | Pending | Not started. |
 
 ## Phase 0 Summary
 - Existing backend apps in active use: accounts, products, orders, billing, qa, awx, notifications, audit, support.
@@ -648,6 +649,84 @@
   - renew for expired subscriptions is intentionally placeholder-only in this phase (no Stripe mutation yet).
   - expiring-soon marker is computed at read time; no background materialization yet.
   - `display_status` is derived for dashboard convenience and may differ from stored `status`.
+
+## Phase 11 Implementation (Actual)
+- Added upgrade foundation model and migration:
+  - `CloudSubscriptionPlanChange` records previous plan, new plan, proration charge, effective date, and metadata.
+  - migration: `cloud_instances.0004_cloudsubscriptionplanchange`.
+- Added upgrade service layer:
+  - `CloudUpgradeService.preview_upgrade(...)` validates upgrade rules and computes proration quote.
+  - `CloudUpgradeService.apply_upgrade(...)` applies upgrade and persists `CloudSubscriptionPlanChange`.
+- Added customer endpoints:
+  - `POST /api/v1/cloud-instances/subscriptions/{subscription_id}/upgrade/preview`
+  - `POST /api/v1/cloud-instances/subscriptions/{subscription_id}/upgrade`
+- Implemented validation guardrails:
+  - same family only
+  - same billing interval only
+  - only higher-size upgrades allowed (small->medium/large, medium->large)
+  - state-gated by upgradable subscription statuses.
+- Persisted upgrade evidence:
+  - subscription plan changes safely
+  - change record stores proration, effective timestamp, and Stripe sync placeholder metadata.
+
+### Phase 11 Files Changed
+- `backend/apps/cloud_instances/models.py`
+- `backend/apps/cloud_instances/admin.py`
+- `backend/apps/cloud_instances/migrations/0004_cloudsubscriptionplanchange.py`
+- `backend/apps/cloud_instances/upgrade_service.py`
+- `backend/apps/cloud_instances/serializers.py`
+- `backend/apps/cloud_instances/views.py`
+- `backend/apps/cloud_instances/urls.py`
+- `backend/apps/cloud_instances/tests/test_upgrade_phase11.py`
+- `docs/plans/2026-03-12-cloud-instances-backend-implementation-log.md`
+
+### Phase 11 Verification
+- RED (expected): `docker compose exec backend pytest -q apps/cloud_instances/tests/test_upgrade_phase11.py`
+  - failed before implementation with missing `CloudSubscriptionPlanChange` model/import.
+- GREEN:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests/test_upgrade_phase11.py`
+  - passed (5 tests).
+- Migration:
+  - `docker compose exec backend python manage.py makemigrations cloud_instances`
+  - generated `0004_cloudsubscriptionplanchange`.
+  - `docker compose exec backend python manage.py migrate cloud_instances`
+  - applied successfully.
+- Lint:
+  - `docker compose exec backend ruff check apps/cloud_instances`
+  - passed.
+- Django health:
+  - `docker compose exec backend python manage.py check`
+  - passed.
+- Combined cloud-instances suite:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests`
+  - passed.
+- Regression subset:
+  - `docker compose exec backend pytest -q apps/products/tests/test_views.py apps/orders/tests/test_tasks.py`
+  - passed.
+
+### Phase 11 Checklist
+- Files changed: listed above.
+- Migrations added:
+  - `backend/apps/cloud_instances/migrations/0004_cloudsubscriptionplanchange.py`
+- Endpoints added/changed:
+  - `POST /api/v1/cloud-instances/subscriptions/{subscription_id}/upgrade/preview`
+  - `POST /api/v1/cloud-instances/subscriptions/{subscription_id}/upgrade`
+- Manual test steps:
+  - create customer subscription on `small` plan, preview upgrade to `medium`, verify proration quote returned.
+  - confirm upgrade to `large`, verify subscription plan updates and change record exists.
+  - try downgrade (`medium -> small`) and cross-family target; expect `400`.
+  - try upgrading another customer's subscription; expect `404`.
+- Sample request/response:
+  - request: `POST /api/v1/cloud-instances/subscriptions/{subscription_id}/upgrade/preview` with `{"target_plan_id":"<uuid>"}`
+  - response excerpt:
+    - `{"subscription_id":"...","current_plan_id":"...","target_plan_id":"...","proration_charge_usd":"40.00","upgrade_allowed":true,...}`
+  - request: `POST /api/v1/cloud-instances/subscriptions/{subscription_id}/upgrade` with `{"target_plan_id":"<uuid>"}`
+  - response excerpt:
+    - `{"change_id":"...","subscription_id":"...","previous_plan_id":"...","new_plan_id":"...","proration_charge_usd":"60.00"}`
+- Risks/assumptions:
+  - proration is currently computed via deterministic placeholder formula (50% of price delta) until live Stripe proration quote wiring is added.
+  - upgrade apply does not yet execute Stripe subscription item mutation; metadata flags this as pending sync.
+  - downgrade flows remain intentionally unsupported in this phase.
 
 ## Verification Checklist Template (Per Phase)
 - Files changed

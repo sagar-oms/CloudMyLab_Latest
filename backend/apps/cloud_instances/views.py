@@ -33,9 +33,13 @@ from apps.cloud_instances.serializers import (
     CloudProductFamilyAdminSerializer,
     CloudProductFamilySerializer,
     CloudSubscriptionCheckoutSessionSerializer,
+    CloudSubscriptionUpgradeApplySerializer,
+    CloudSubscriptionUpgradePreviewSerializer,
+    CloudSubscriptionUpgradeRequestSerializer,
     CustomerCloudSubscriptionSerializer,
 )
 from apps.cloud_instances.stripe_service import CloudStripeService
+from apps.cloud_instances.upgrade_service import CloudUpgradeService
 
 INACTIVE_SUBSCRIPTION_STATUSES = {
     CloudInstanceStatus.EXPIRED.value,
@@ -221,6 +225,100 @@ class CustomerCloudSubscriptionRenewView(APIView):
             ]
         )
         return Response(CustomerCloudSubscriptionSerializer(subscription).data, status=200)
+
+
+class CustomerCloudSubscriptionUpgradePreviewView(APIView):
+    permission_classes = [IsAuthenticated, IsCustomer]
+
+    @extend_schema(
+        tags=["Orders"],
+        summary="Preview Cloud Subscription Upgrade",
+        request=CloudSubscriptionUpgradeRequestSerializer,
+        responses={200: CloudSubscriptionUpgradePreviewSerializer},
+    )
+    def post(self, request, subscription_id, *args, **kwargs):
+        request_serializer = CloudSubscriptionUpgradeRequestSerializer(data=request.data)
+        request_serializer.is_valid(raise_exception=True)
+
+        subscription = (
+            CustomerCloudSubscription.objects.select_related("plan", "plan__family")
+            .filter(id=subscription_id, customer=request.user)
+            .first()
+        )
+        if subscription is None:
+            return Response({"detail": "Not found."}, status=404)
+
+        target_plan = (
+            CloudInstancePlan.objects.select_related("family")
+            .filter(id=request_serializer.validated_data["target_plan_id"])
+            .first()
+        )
+        if target_plan is None:
+            return Response({"detail": "Target plan not found."}, status=404)
+
+        try:
+            preview = CloudUpgradeService.preview_upgrade(subscription=subscription, target_plan=target_plan)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=400)
+
+        payload = {
+            "subscription_id": preview.subscription.id,
+            "current_plan_id": preview.current_plan.id,
+            "target_plan_id": preview.target_plan.id,
+            "currency": preview.target_plan.currency or "USD",
+            "proration_charge_usd": preview.proration_charge_usd,
+            "effective_at": preview.effective_at,
+            "upgrade_allowed": True,
+        }
+        serializer = CloudSubscriptionUpgradePreviewSerializer(payload)
+        return Response(serializer.data, status=200)
+
+
+class CustomerCloudSubscriptionUpgradeApplyView(APIView):
+    permission_classes = [IsAuthenticated, IsCustomer]
+
+    @extend_schema(
+        tags=["Orders"],
+        summary="Apply Cloud Subscription Upgrade",
+        request=CloudSubscriptionUpgradeRequestSerializer,
+        responses={200: CloudSubscriptionUpgradeApplySerializer},
+    )
+    def post(self, request, subscription_id, *args, **kwargs):
+        request_serializer = CloudSubscriptionUpgradeRequestSerializer(data=request.data)
+        request_serializer.is_valid(raise_exception=True)
+
+        subscription = (
+            CustomerCloudSubscription.objects.select_related("plan", "plan__family")
+            .filter(id=subscription_id, customer=request.user)
+            .first()
+        )
+        if subscription is None:
+            return Response({"detail": "Not found."}, status=404)
+
+        target_plan = (
+            CloudInstancePlan.objects.select_related("family")
+            .filter(id=request_serializer.validated_data["target_plan_id"])
+            .first()
+        )
+        if target_plan is None:
+            return Response({"detail": "Target plan not found."}, status=404)
+
+        try:
+            change = CloudUpgradeService.apply_upgrade(subscription=subscription, target_plan=target_plan)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=400)
+
+        payload = {
+            "change_id": change.id,
+            "subscription_id": change.subscription_id,
+            "previous_plan_id": change.previous_plan_id,
+            "new_plan_id": change.new_plan_id,
+            "currency": change.currency,
+            "proration_charge_usd": change.proration_charge_usd,
+            "effective_at": change.effective_at,
+        }
+        serializer = CloudSubscriptionUpgradeApplySerializer(payload)
+        return Response(serializer.data, status=200)
 
 
 class CustomerCloudInstanceListView(APIView):

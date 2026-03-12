@@ -212,6 +212,44 @@ class CloudDeploymentRecord(models.Model):
         return f"{self.subscription_id}:{self.status}"
 
 
+class CloudSubscriptionPlanChange(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    subscription = models.ForeignKey(
+        CustomerCloudSubscription,
+        on_delete=models.CASCADE,
+        related_name="plan_changes",
+    )
+    previous_plan = models.ForeignKey(
+        CloudInstancePlan,
+        on_delete=models.PROTECT,
+        related_name="upgrade_changes_from",
+    )
+    new_plan = models.ForeignKey(
+        CloudInstancePlan,
+        on_delete=models.PROTECT,
+        related_name="upgrade_changes_to",
+    )
+    change_type = models.CharField(max_length=20, default="upgrade")
+    proration_charge_usd = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    currency = models.CharField(max_length=8, default="USD")
+    effective_at = models.DateTimeField()
+    stripe_proration_mode = models.CharField(max_length=40, default="pending", blank=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        db_table = "cml_cloud_subscription_plan_changes"
+        indexes = [
+            models.Index(fields=["subscription", "created_at"]),
+            models.Index(fields=["change_type"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.subscription_id}:{self.previous_plan_id}->{self.new_plan_id}"
+
+
 class CloudStripeWebhookLog(models.Model):
     stripe_event_id = models.CharField(max_length=200, unique=True, primary_key=True)
     event_type = models.CharField(max_length=100)

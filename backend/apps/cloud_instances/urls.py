@@ -18,6 +18,8 @@ from apps.cloud_instances.views import (
     CustomerCloudSubscriptionCancelView,
     CustomerCloudSubscriptionListView,
     CustomerCloudSubscriptionRenewView,
+    CustomerCloudSubscriptionUpgradeApplyView,
+    CustomerCloudSubscriptionUpgradePreviewView,
 )
 
 urlpatterns = [
@@ -37,6 +39,16 @@ urlpatterns = [
         "cloud-instances/subscriptions/<uuid:subscription_id>/renew",
         CustomerCloudSubscriptionRenewView.as_view(),
         name="cloud-instance-subscription-renew",
+    ),
+    path(
+        "cloud-instances/subscriptions/<uuid:subscription_id>/upgrade/preview",
+        CustomerCloudSubscriptionUpgradePreviewView.as_view(),
+        name="cloud-instance-subscription-upgrade-preview",
+    ),
+    path(
+        "cloud-instances/subscriptions/<uuid:subscription_id>/upgrade",
+        CustomerCloudSubscriptionUpgradeApplyView.as_view(),
+        name="cloud-instance-subscription-upgrade-apply",
     ),
     path("cloud-instances/resources", CustomerCloudInstanceListView.as_view(), name="cloud-instance-resource-list"),
     path(

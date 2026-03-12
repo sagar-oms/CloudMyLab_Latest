@@ -6,6 +6,7 @@ from apps.cloud_instances.models import (
     CloudInstanceResource,
     CloudProductFamily,
     CloudStripeWebhookLog,
+    CloudSubscriptionPlanChange,
     CustomerCloudSubscription,
 )
 
@@ -55,6 +56,13 @@ class CloudDeploymentRecordAdmin(admin.ModelAdmin):
     list_display = ("id", "subscription", "status", "provider", "awx_job_id", "created_at")
     list_filter = ("status", "provider")
     search_fields = ("id", "idempotency_key", "external_request_id")
+
+
+@admin.register(CloudSubscriptionPlanChange)
+class CloudSubscriptionPlanChangeAdmin(admin.ModelAdmin):
+    list_display = ("id", "subscription", "previous_plan", "new_plan", "proration_charge_usd", "effective_at")
+    list_filter = ("change_type", "currency")
+    search_fields = ("id", "subscription__id", "subscription__customer__email")
 
 
 @admin.register(CloudStripeWebhookLog)

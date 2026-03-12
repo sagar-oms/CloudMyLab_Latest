@@ -202,3 +202,27 @@ class CloudInstancePowerActionSerializer(serializers.Serializer):
     subscription_id = serializers.UUIDField()
     action = serializers.CharField()
     power_state = serializers.CharField()
+
+
+class CloudSubscriptionUpgradeRequestSerializer(serializers.Serializer):
+    target_plan_id = serializers.UUIDField()
+
+
+class CloudSubscriptionUpgradePreviewSerializer(serializers.Serializer):
+    subscription_id = serializers.UUIDField()
+    current_plan_id = serializers.UUIDField()
+    target_plan_id = serializers.UUIDField()
+    currency = serializers.CharField()
+    proration_charge_usd = serializers.DecimalField(max_digits=10, decimal_places=2)
+    effective_at = serializers.DateTimeField()
+    upgrade_allowed = serializers.BooleanField()
+
+
+class CloudSubscriptionUpgradeApplySerializer(serializers.Serializer):
+    change_id = serializers.UUIDField()
+    subscription_id = serializers.UUIDField()
+    previous_plan_id = serializers.UUIDField()
+    new_plan_id = serializers.UUIDField()
+    currency = serializers.CharField()
+    proration_charge_usd = serializers.DecimalField(max_digits=10, decimal_places=2)
+    effective_at = serializers.DateTimeField()
