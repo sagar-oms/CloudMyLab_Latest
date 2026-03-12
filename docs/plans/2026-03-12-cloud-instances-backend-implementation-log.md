@@ -17,7 +17,8 @@
 | Phase 7 - Provisioning Orchestration Skeleton | Completed | Provisioning service boundary, deployment lifecycle, and idempotent trigger logic implemented. |
 | Phase 8 - Instance Resource + Access APIs | Completed | Resource upsert on provisioning success plus access/metrics read APIs implemented. |
 | Phase 9 - Power Action Endpoints | Completed | Owner/admin start-stop endpoints, transition validation, service boundary, and audit logging implemented. |
-| Phase 10+ | Pending | Not started. |
+| Phase 10 - Renew/Cancel/Expiry Foundation | Completed | Subscription cancel/renew APIs and expiry warning markers added for dashboard workflows. |
+| Phase 11+ | Pending | Not started. |
 
 ## Phase 0 Summary
 - Existing backend apps in active use: accounts, products, orders, billing, qa, awx, notifications, audit, support.
@@ -575,6 +576,78 @@
   - provider integration is mocked in this phase; live OpenStack state reconciliation is deferred.
   - transition map currently normalizes a small set of running/stopped aliases; can be expanded as provider semantics evolve.
   - failed action path audits error metadata but does not currently schedule retries.
+
+## Phase 10 Implementation (Actual)
+- Added subscription management customer endpoints:
+  - `POST /api/v1/cloud-instances/subscriptions/{subscription_id}/cancel`
+  - `POST /api/v1/cloud-instances/subscriptions/{subscription_id}/renew`
+- Implemented cancel-at-period-end foundation:
+  - cancel endpoint sets `cancel_at_period_end=true`
+  - schedules `decommission_scheduled_at` from `expires_at` / `billing_period_end`
+  - persists cancellation request timestamp in metadata.
+- Implemented renew/reactivate foundation:
+  - active subscription renew clears cancel/decommission schedule
+  - expired/decommissioned renew returns `202` placeholder response and records `reactivation_requested` metadata.
+- Extended subscription API response with dashboard-friendly lifecycle markers:
+  - `is_expiring_soon`
+  - `is_expired`
+  - `display_status`
+  - `days_until_expiry`
+  - `decommission_scheduled_at`
+- Added expiring-soon logic for subscriptions expiring within 7 days.
+
+### Phase 10 Files Changed
+- `backend/apps/cloud_instances/serializers.py`
+- `backend/apps/cloud_instances/views.py`
+- `backend/apps/cloud_instances/urls.py`
+- `backend/apps/cloud_instances/tests/test_subscription_management_phase10.py`
+- `docs/plans/2026-03-12-cloud-instances-backend-implementation-log.md`
+
+### Phase 10 Verification
+- RED (expected): `docker compose exec backend pytest -q apps/cloud_instances/tests/test_subscription_management_phase10.py`
+  - failed before implementation on:
+    - missing cancel/renew routes
+    - missing expiry marker fields in subscription API response.
+- GREEN:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests/test_subscription_management_phase10.py`
+  - passed (5 tests).
+- Lint:
+  - `docker compose exec backend ruff check apps/cloud_instances`
+  - passed.
+- Django health:
+  - `docker compose exec backend python manage.py check`
+  - passed.
+- Combined cloud-instances suite:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests`
+  - passed.
+- Regression subset:
+  - `docker compose exec backend pytest -q apps/products/tests/test_views.py apps/orders/tests/test_tasks.py`
+  - passed.
+
+### Phase 10 Checklist
+- Files changed: listed above.
+- Migrations added: none.
+- Endpoints added/changed:
+  - `POST /api/v1/cloud-instances/subscriptions/{subscription_id}/cancel`
+  - `POST /api/v1/cloud-instances/subscriptions/{subscription_id}/renew`
+  - `GET /api/v1/cloud-instances/subscriptions` response shape extended with expiry markers.
+- Manual test steps:
+  - create subscription expiring in <=7 days and call list subscriptions; verify `is_expiring_soon=true`.
+  - cancel a non-expired subscription; verify `cancel_at_period_end=true` and decommission schedule is visible.
+  - renew a canceled, non-expired subscription; verify cancel/schedule fields are cleared.
+  - renew an expired subscription; verify `202` placeholder response and metadata indicates reactivation requested.
+  - verify ownership controls by attempting cancel on another customer's subscription (expect 404).
+- Sample request/response:
+  - request: `POST /api/v1/cloud-instances/subscriptions/{subscription_id}/cancel`
+  - response excerpt:
+    - `{"id":"...","cancel_at_period_end":true,"decommission_scheduled_at":"...","display_status":"expiring_soon",...}`
+  - request: `POST /api/v1/cloud-instances/subscriptions/{subscription_id}/renew` (expired)
+  - response excerpt:
+    - `{"subscription_id":"...","reactivation_requested":true}`
+- Risks/assumptions:
+  - renew for expired subscriptions is intentionally placeholder-only in this phase (no Stripe mutation yet).
+  - expiring-soon marker is computed at read time; no background materialization yet.
+  - `display_status` is derived for dashboard convenience and may differ from stored `status`.
 
 ## Verification Checklist Template (Per Phase)
 - Files changed

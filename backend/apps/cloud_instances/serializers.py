@@ -1,7 +1,12 @@
 from __future__ import annotations
 
+import math
+from datetime import timedelta
+
+from django.utils import timezone
 from rest_framework import serializers
 
+from apps.cloud_instances.constants import CloudInstanceStatus
 from apps.cloud_instances.models import (
     CloudInstancePlan,
     CloudInstanceResource,
@@ -44,6 +49,10 @@ class CloudInstancePlanSerializer(serializers.ModelSerializer):
 class CustomerCloudSubscriptionSerializer(serializers.ModelSerializer):
     customer_id = serializers.UUIDField(source="customer.id", read_only=True)
     plan = CloudInstancePlanSerializer(read_only=True)
+    is_expiring_soon = serializers.SerializerMethodField()
+    is_expired = serializers.SerializerMethodField()
+    display_status = serializers.SerializerMethodField()
+    days_until_expiry = serializers.SerializerMethodField()
 
     class Meta:
         model = CustomerCloudSubscription
@@ -56,9 +65,49 @@ class CustomerCloudSubscriptionSerializer(serializers.ModelSerializer):
             "billing_period_end",
             "expires_at",
             "cancel_at_period_end",
+            "decommission_scheduled_at",
             "created_at",
             "updated_at",
+            "is_expiring_soon",
+            "is_expired",
+            "display_status",
+            "days_until_expiry",
         ]
+
+    @staticmethod
+    def _status_value(value: object) -> str:
+        return str(value or "").strip()
+
+    def get_is_expired(self, obj: CustomerCloudSubscription) -> bool:
+        status = self._status_value(obj.status)
+        if status in {CloudInstanceStatus.EXPIRED, CloudInstanceStatus.DECOMMISSIONED}:
+            return True
+        return bool(obj.expires_at and obj.expires_at <= timezone.now())
+
+    def get_is_expiring_soon(self, obj: CustomerCloudSubscription) -> bool:
+        if self.get_is_expired(obj):
+            return False
+        if obj.expires_at is None:
+            return False
+        return obj.expires_at <= timezone.now() + timedelta(days=7)
+
+    def get_display_status(self, obj: CustomerCloudSubscription) -> str:
+        status = self._status_value(obj.status)
+        if self.get_is_expired(obj):
+            if status == CloudInstanceStatus.DECOMMISSIONED:
+                return CloudInstanceStatus.DECOMMISSIONED.value
+            return CloudInstanceStatus.EXPIRED.value
+        if self.get_is_expiring_soon(obj):
+            return CloudInstanceStatus.EXPIRING_SOON.value
+        return status
+
+    def get_days_until_expiry(self, obj: CustomerCloudSubscription) -> int | None:
+        if obj.expires_at is None:
+            return None
+        seconds = (obj.expires_at - timezone.now()).total_seconds()
+        if seconds <= 0:
+            return 0
+        return int(math.ceil(seconds / 86400))
 
 
 class CloudInstanceResourceSerializer(serializers.ModelSerializer):

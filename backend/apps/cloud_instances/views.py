@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 import stripe
 from django.conf import settings
 from django.db.models import QuerySet
+from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -129,6 +130,97 @@ class CustomerCloudSubscriptionListView(APIView):
 
         serializer = CustomerCloudSubscriptionSerializer(queryset, many=True)
         return Response(serializer.data)
+
+
+class CustomerCloudSubscriptionCancelView(APIView):
+    permission_classes = [IsAuthenticated, IsCustomer]
+
+    @extend_schema(
+        tags=["Orders"],
+        summary="Cancel Cloud Subscription At Period End",
+        responses={200: CustomerCloudSubscriptionSerializer},
+    )
+    def post(self, request, subscription_id, *args, **kwargs):
+        subscription = (
+            CustomerCloudSubscription.objects.select_related("plan", "plan__family")
+            .filter(id=subscription_id, customer=request.user)
+            .first()
+        )
+        if subscription is None:
+            return Response({"detail": "Not found."}, status=404)
+
+        if subscription.status in {CloudInstanceStatus.EXPIRED, CloudInstanceStatus.DECOMMISSIONED}:
+            return Response({"detail": "Subscription is already expired."}, status=400)
+
+        schedule_at = subscription.expires_at or subscription.billing_period_end
+        metadata = dict(subscription.metadata or {})
+        metadata["cancel_requested_at"] = timezone.now().isoformat()
+
+        subscription.cancel_at_period_end = True
+        if schedule_at is not None:
+            subscription.decommission_scheduled_at = schedule_at
+        if subscription.expires_at is None and subscription.billing_period_end is not None:
+            subscription.expires_at = subscription.billing_period_end
+        subscription.metadata = metadata
+        subscription.save(
+            update_fields=[
+                "cancel_at_period_end",
+                "decommission_scheduled_at",
+                "expires_at",
+                "metadata",
+                "updated_at",
+            ]
+        )
+        return Response(CustomerCloudSubscriptionSerializer(subscription).data, status=200)
+
+
+class CustomerCloudSubscriptionRenewView(APIView):
+    permission_classes = [IsAuthenticated, IsCustomer]
+
+    @extend_schema(
+        tags=["Orders"],
+        summary="Renew or Reactivate Cloud Subscription Placeholder",
+        responses={200: CustomerCloudSubscriptionSerializer},
+    )
+    def post(self, request, subscription_id, *args, **kwargs):
+        subscription = (
+            CustomerCloudSubscription.objects.select_related("plan", "plan__family")
+            .filter(id=subscription_id, customer=request.user)
+            .first()
+        )
+        if subscription is None:
+            return Response({"detail": "Not found."}, status=404)
+
+        metadata = dict(subscription.metadata or {})
+        now_iso = timezone.now().isoformat()
+        if subscription.status in {CloudInstanceStatus.EXPIRED, CloudInstanceStatus.DECOMMISSIONED}:
+            metadata["reactivation_requested"] = True
+            metadata["reactivation_requested_at"] = now_iso
+            subscription.metadata = metadata
+            subscription.save(update_fields=["metadata", "updated_at"])
+            return Response(
+                {
+                    "subscription_id": str(subscription.id),
+                    "reactivation_requested": True,
+                },
+                status=202,
+            )
+
+        metadata["renew_requested_at"] = now_iso
+        subscription.cancel_at_period_end = False
+        subscription.decommission_scheduled_at = None
+        subscription.canceled_at = None
+        subscription.metadata = metadata
+        subscription.save(
+            update_fields=[
+                "cancel_at_period_end",
+                "decommission_scheduled_at",
+                "canceled_at",
+                "metadata",
+                "updated_at",
+            ]
+        )
+        return Response(CustomerCloudSubscriptionSerializer(subscription).data, status=200)
 
 
 class CustomerCloudInstanceListView(APIView):
