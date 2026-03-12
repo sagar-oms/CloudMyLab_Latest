@@ -10,7 +10,8 @@
 | Phase 0 - Discovery | Completed | Discovery report delivered; no code changes. |
 | Phase 1 - Enums/Contracts | Completed | Constants/contracts implemented with TDD and verification. |
 | Phase 2 - Database Schema | Completed | Minimal models/migration implemented and verified. |
-| Phase 3+ | Pending | Not started. |
+| Phase 3 - Read-Only APIs | Completed | Customer JWT APIs added with ownership and filtering. |
+| Phase 4+ | Pending | Not started. |
 
 ## Phase 0 Summary
 - Existing backend apps in active use: accounts, products, orders, billing, qa, awx, notifications, audit, support.
@@ -122,6 +123,68 @@
 - Risks/assumptions:
   - environment contains legacy cloud_instances tables not tracked in current code; explicit `cml_cloud_*` table naming avoids unsafe modification of those tables.
   - `manage.py migrate` reports an existing unrelated warning about pending `orders` model migration drift in this environment.
+
+## Housekeeping - Orders Migration Drift
+- Created dedicated branch `housekeeping/orders-migration-drift`.
+- Generated and committed `apps/orders/migrations/0002_alter_order_state_alter_orderitem_state.py`.
+- Cherry-picked housekeeping commit back into feature branch to keep baseline migration state clean while preserving Cloud Instances phase flow.
+
+## Phase 3 Implementation (Actual)
+- Added read-only customer APIs for Cloud Instances:
+  - `GET /api/v1/cloud-instances/families`
+  - `GET /api/v1/cloud-instances/plans`
+  - `GET /api/v1/cloud-instances/subscriptions`
+  - `GET /api/v1/cloud-instances/resources`
+  - `GET /api/v1/cloud-instances/resources/{resource_id}`
+- Added serializers and view contracts for stable frontend response shapes.
+- Added customer ownership isolation and active-state filtering where appropriate.
+- Added Cloud Instances URL registration in root API router.
+
+### Phase 3 Files Changed
+- `backend/apps/cloud_instances/serializers.py`
+- `backend/apps/cloud_instances/views.py`
+- `backend/apps/cloud_instances/urls.py`
+- `backend/apps/cloud_instances/tests/test_views_phase3.py`
+- `backend/config/urls.py`
+- `docs/plans/2026-03-12-cloud-instances-backend-implementation-log.md`
+
+### Phase 3 Verification
+- RED (expected): `docker compose exec backend pytest -q apps/cloud_instances/tests/test_views_phase3.py`
+  - failed with 404s before route/view implementation.
+- GREEN:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests/test_views_phase3.py`
+  - passed (6 tests).
+- Combined cloud-instances suite:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests/test_constants.py apps/cloud_instances/tests/test_models_phase2.py apps/cloud_instances/tests/test_views_phase3.py`
+  - passed (15 tests).
+- Django health:
+  - `docker compose exec backend python manage.py check`
+  - passed.
+- Regression subset:
+  - `docker compose exec backend pytest -q apps/products/tests/test_views.py apps/orders/tests/test_tasks.py`
+  - passed.
+  - note: initial attempt failed due parallel test-db lock; rerun serially passed.
+
+### Phase 3 Checklist
+- Files changed: listed above.
+- Migrations added: none for Phase 3.
+- Endpoints added/changed:
+  - `GET /api/v1/cloud-instances/families`
+  - `GET /api/v1/cloud-instances/plans`
+  - `GET /api/v1/cloud-instances/subscriptions`
+  - `GET /api/v1/cloud-instances/resources`
+  - `GET /api/v1/cloud-instances/resources/{resource_id}`
+- Manual test steps:
+  - run phase3 API tests
+  - run combined cloud_instances tests
+  - run `manage.py check`
+  - run regression subset.
+- Sample request/response:
+  - request: `GET /api/v1/cloud-instances/plans?family=eve_ng_professional&billing_interval=monthly&active=true`
+  - response excerpt:
+    - `[{\"display_name\": \"EVE-NG Pro Medium Monthly\", \"family_code\": \"eve_ng_professional\", \"billing_interval\": \"monthly\", ...}]`
+- Risks/assumptions:
+  - active subscription filter currently excludes only `expired` and `decommissioned`; can be tightened later if product rules require excluding `error`.
 
 ## Verification Checklist Template (Per Phase)
 - Files changed

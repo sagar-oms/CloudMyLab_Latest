@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+from rest_framework import serializers
+
+from apps.cloud_instances.models import (
+    CloudInstancePlan,
+    CloudInstanceResource,
+    CloudProductFamily,
+    CustomerCloudSubscription,
+)
+
+
+class CloudProductFamilySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CloudProductFamily
+        fields = ["id", "code", "display_name", "description", "is_active"]
+
+
+class CloudInstancePlanSerializer(serializers.ModelSerializer):
+    family_id = serializers.UUIDField(source="family.id", read_only=True)
+    family_code = serializers.CharField(source="family.code", read_only=True)
+    family_display_name = serializers.CharField(source="family.display_name", read_only=True)
+
+    class Meta:
+        model = CloudInstancePlan
+        fields = [
+            "id",
+            "family_id",
+            "family_code",
+            "family_display_name",
+            "size",
+            "billing_interval",
+            "display_name",
+            "description",
+            "price_usd",
+            "currency",
+            "vcpu",
+            "memory_gb",
+            "storage_gb",
+            "is_active",
+        ]
+
+
+class CustomerCloudSubscriptionSerializer(serializers.ModelSerializer):
+    customer_id = serializers.UUIDField(source="customer.id", read_only=True)
+    plan = CloudInstancePlanSerializer(read_only=True)
+
+    class Meta:
+        model = CustomerCloudSubscription
+        fields = [
+            "id",
+            "customer_id",
+            "plan",
+            "status",
+            "billing_period_start",
+            "billing_period_end",
+            "expires_at",
+            "cancel_at_period_end",
+            "created_at",
+            "updated_at",
+        ]
+
+
+class CloudInstanceResourceSerializer(serializers.ModelSerializer):
+    subscription_id = serializers.UUIDField(source="subscription.id", read_only=True)
+    subscription_status = serializers.CharField(source="subscription.status", read_only=True)
+
+    class Meta:
+        model = CloudInstanceResource
+        fields = [
+            "id",
+            "subscription_id",
+            "subscription_status",
+            "instance_name",
+            "openstack_instance_id",
+            "private_ip",
+            "vcpu",
+            "memory_gb",
+            "storage_gb",
+            "access_mode",
+            "jump_host_details",
+            "inuvika_username",
+            "power_state",
+            "provisioned_at",
+            "created_at",
+            "updated_at",
+        ]
+

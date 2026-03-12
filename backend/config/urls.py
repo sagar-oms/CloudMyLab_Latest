@@ -19,6 +19,7 @@ urlpatterns = [
     path("api/v1/", include("apps.accounts.urls")),
     path("api/v1/", include("apps.awx.urls")),
     path("api/v1/", include("apps.billing.urls")),
+    path("api/v1/", include("apps.cloud_instances.urls")),
     path("api/v1/", include("apps.notifications.urls")),
     path("api/v1/", include("apps.orders.urls")),
     path("api/v1/", include("apps.products.urls")),
