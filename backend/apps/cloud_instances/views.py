@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import UserRole
 from apps.accounts.permissions import IsAdminOnly, IsCustomer
+from apps.cloud_instances.admin_actions_service import CloudAdminActionsService
 from apps.cloud_instances.constants import CloudInstanceStatus
 from apps.cloud_instances.models import (
     CloudInstancePlan,
@@ -24,6 +25,19 @@ from apps.cloud_instances.models import (
 )
 from apps.cloud_instances.power_service import CloudInstancePowerService
 from apps.cloud_instances.serializers import (
+    AdminCloudAuditLogSerializer,
+    AdminCloudChangeSizeResponseSerializer,
+    AdminCloudChangeSizeSerializer,
+    AdminCloudConfirmReasonSerializer,
+    AdminCloudDeleteResponseSerializer,
+    AdminCloudDeploymentLogSerializer,
+    AdminCloudExtendResponseSerializer,
+    AdminCloudExtendSubscriptionSerializer,
+    AdminCloudForceStopResponseSerializer,
+    AdminCloudInstanceLogsPlaceholderSerializer,
+    AdminCloudInstanceSummarySerializer,
+    AdminCloudReasonSerializer,
+    AdminCloudReinstallResponseSerializer,
     CloudInstanceAccessDetailsSerializer,
     CloudInstanceMetricsPlaceholderSerializer,
     CloudInstancePlanAdminSerializer,
@@ -548,6 +562,243 @@ class AdminCloudInstancePlanDetailView(APIView):
         serializer.is_valid(raise_exception=True)
         plan = serializer.save()
         return Response(CloudInstancePlanAdminSerializer(plan).data)
+
+
+class AdminCloudInstanceListView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="List Cloud Instances (Admin)",
+        responses={200: AdminCloudInstanceSummarySerializer(many=True)},
+    )
+    def get(self, request, *args, **kwargs):
+        payload = CloudAdminActionsService.list_instances()
+        serializer = AdminCloudInstanceSummarySerializer(payload, many=True)
+        return Response(serializer.data)
+
+
+class AdminCloudInstanceForceStopView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Force Stop Cloud Instance (Admin)",
+        request=AdminCloudReasonSerializer,
+        responses={200: AdminCloudForceStopResponseSerializer},
+    )
+    def post(self, request, resource_id, *args, **kwargs):
+        resource = CloudInstanceResource.objects.filter(id=resource_id).first()
+        if resource is None:
+            return Response({"detail": "Not found."}, status=404)
+        request_serializer = AdminCloudReasonSerializer(data=request.data)
+        request_serializer.is_valid(raise_exception=True)
+        payload = CloudAdminActionsService.force_stop(
+            resource=resource,
+            actor=request.user,
+            reason=request_serializer.validated_data["reason"],
+        )
+        serializer = AdminCloudForceStopResponseSerializer(payload)
+        return Response(serializer.data, status=200)
+
+
+class AdminCloudSubscriptionExtendView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Extend Cloud Subscription (Admin)",
+        request=AdminCloudExtendSubscriptionSerializer,
+        responses={200: AdminCloudExtendResponseSerializer},
+    )
+    def post(self, request, subscription_id, *args, **kwargs):
+        subscription = CustomerCloudSubscription.objects.filter(id=subscription_id).first()
+        if subscription is None:
+            return Response({"detail": "Not found."}, status=404)
+        request_serializer = AdminCloudExtendSubscriptionSerializer(data=request.data)
+        request_serializer.is_valid(raise_exception=True)
+        try:
+            payload = CloudAdminActionsService.extend_subscription(
+                subscription=subscription,
+                actor=request.user,
+                extend_days=request_serializer.validated_data["extend_days"],
+                reason=request_serializer.validated_data["reason"],
+            )
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=400)
+        serializer = AdminCloudExtendResponseSerializer(payload)
+        return Response(serializer.data, status=200)
+
+
+class AdminCloudSubscriptionChangeSizeView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Change Cloud Subscription Size (Admin)",
+        request=AdminCloudChangeSizeSerializer,
+        responses={200: AdminCloudChangeSizeResponseSerializer},
+    )
+    def post(self, request, subscription_id, *args, **kwargs):
+        subscription = (
+            CustomerCloudSubscription.objects.select_related("plan", "plan__family")
+            .filter(id=subscription_id)
+            .first()
+        )
+        if subscription is None:
+            return Response({"detail": "Not found."}, status=404)
+
+        request_serializer = AdminCloudChangeSizeSerializer(data=request.data)
+        request_serializer.is_valid(raise_exception=True)
+        target_plan = (
+            CloudInstancePlan.objects.select_related("family")
+            .filter(id=request_serializer.validated_data["target_plan_id"])
+            .first()
+        )
+        if target_plan is None:
+            return Response({"detail": "Target plan not found."}, status=404)
+
+        try:
+            change = CloudAdminActionsService.change_size(
+                subscription=subscription,
+                target_plan=target_plan,
+                actor=request.user,
+                reason=request_serializer.validated_data["reason"],
+            )
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=400)
+
+        serializer = AdminCloudChangeSizeResponseSerializer(
+            {
+                "change_id": change.id,
+                "subscription_id": change.subscription_id,
+                "previous_plan_id": change.previous_plan_id,
+                "new_plan_id": change.new_plan_id,
+                "proration_charge_usd": change.proration_charge_usd,
+                "effective_at": change.effective_at,
+            }
+        )
+        return Response(serializer.data, status=200)
+
+
+class AdminCloudInstanceReinstallView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Request Cloud Instance Reinstall (Admin)",
+        request=AdminCloudConfirmReasonSerializer,
+        responses={202: AdminCloudReinstallResponseSerializer},
+    )
+    def post(self, request, resource_id, *args, **kwargs):
+        resource = CloudInstanceResource.objects.select_related("subscription").filter(id=resource_id).first()
+        if resource is None:
+            return Response({"detail": "Not found."}, status=404)
+
+        request_serializer = AdminCloudConfirmReasonSerializer(data=request.data)
+        request_serializer.is_valid(raise_exception=True)
+        if not request_serializer.validated_data["confirm"]:
+            return Response(
+                {"detail": "Confirmation is required for reinstall.", "confirmation_required": True},
+                status=400,
+            )
+
+        deployment = CloudAdminActionsService.request_reinstall(
+            resource=resource,
+            actor=request.user,
+            reason=request_serializer.validated_data["reason"],
+        )
+        serializer = AdminCloudReinstallResponseSerializer(
+            {
+                "accepted": True,
+                "deployment_id": deployment.id,
+                "subscription_id": deployment.subscription_id,
+                "resource_id": resource.id,
+            }
+        )
+        return Response(serializer.data, status=202)
+
+
+class AdminCloudInstanceDeleteView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Delete Cloud Instance (Admin)",
+        request=AdminCloudConfirmReasonSerializer,
+        responses={202: AdminCloudDeleteResponseSerializer},
+    )
+    def post(self, request, resource_id, *args, **kwargs):
+        resource = CloudInstanceResource.objects.select_related("subscription").filter(id=resource_id).first()
+        if resource is None:
+            return Response({"detail": "Not found."}, status=404)
+
+        request_serializer = AdminCloudConfirmReasonSerializer(data=request.data)
+        request_serializer.is_valid(raise_exception=True)
+        if not request_serializer.validated_data["confirm"]:
+            return Response(
+                {"detail": "Confirmation is required for delete.", "confirmation_required": True},
+                status=400,
+            )
+
+        payload = CloudAdminActionsService.delete_instance(
+            resource=resource,
+            actor=request.user,
+            reason=request_serializer.validated_data["reason"],
+        )
+        serializer = AdminCloudDeleteResponseSerializer({"accepted": True, **payload})
+        return Response(serializer.data, status=202)
+
+
+class AdminCloudSubscriptionDeploymentLogsView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Inspect Cloud Subscription Deployment Logs (Admin)",
+        responses={200: AdminCloudDeploymentLogSerializer(many=True)},
+    )
+    def get(self, request, subscription_id, *args, **kwargs):
+        subscription = CustomerCloudSubscription.objects.filter(id=subscription_id).first()
+        if subscription is None:
+            return Response({"detail": "Not found."}, status=404)
+        payload = CloudAdminActionsService.list_deployments(subscription=subscription)
+        serializer = AdminCloudDeploymentLogSerializer(payload, many=True)
+        return Response(serializer.data)
+
+
+class AdminCloudSubscriptionAuditLogsView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Inspect Cloud Subscription Audit Logs (Admin)",
+        responses={200: AdminCloudAuditLogSerializer(many=True)},
+    )
+    def get(self, request, subscription_id, *args, **kwargs):
+        subscription = CustomerCloudSubscription.objects.filter(id=subscription_id).first()
+        if subscription is None:
+            return Response({"detail": "Not found."}, status=404)
+        payload = CloudAdminActionsService.list_audit_entries(subscription=subscription)
+        serializer = AdminCloudAuditLogSerializer(payload, many=True)
+        return Response(serializer.data)
+
+
+class AdminCloudInstanceLogsView(APIView):
+    permission_classes = [IsAuthenticated, IsAdminOnly]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Inspect Cloud Instance Logs Placeholder (Admin)",
+        responses={200: AdminCloudInstanceLogsPlaceholderSerializer},
+    )
+    def get(self, request, resource_id, *args, **kwargs):
+        resource = CloudInstanceResource.objects.filter(id=resource_id).first()
+        if resource is None:
+            return Response({"detail": "Not found."}, status=404)
+        payload = CloudAdminActionsService.instance_logs_placeholder(resource=resource)
+        serializer = AdminCloudInstanceLogsPlaceholderSerializer(payload)
+        return Response(serializer.data)
 
 
 class CloudSubscriptionCheckoutSessionView(APIView):

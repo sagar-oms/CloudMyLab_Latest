@@ -226,3 +226,108 @@ class CloudSubscriptionUpgradeApplySerializer(serializers.Serializer):
     currency = serializers.CharField()
     proration_charge_usd = serializers.DecimalField(max_digits=10, decimal_places=2)
     effective_at = serializers.DateTimeField()
+
+
+class AdminCloudInstanceSummarySerializer(serializers.Serializer):
+    resource_id = serializers.UUIDField()
+    subscription_id = serializers.UUIDField()
+    customer_id = serializers.UUIDField()
+    customer_email = serializers.EmailField()
+    subscription_status = serializers.CharField()
+    family_code = serializers.CharField()
+    plan_size = serializers.CharField()
+    instance_name = serializers.CharField()
+    openstack_instance_id = serializers.CharField(allow_blank=True)
+    private_ip = serializers.IPAddressField(allow_null=True)
+    power_state = serializers.CharField(allow_blank=True)
+    created_at = serializers.DateTimeField()
+    updated_at = serializers.DateTimeField()
+
+
+class AdminCloudReasonSerializer(serializers.Serializer):
+    reason = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class AdminCloudConfirmReasonSerializer(serializers.Serializer):
+    confirm = serializers.BooleanField(default=False)
+    reason = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class AdminCloudExtendSubscriptionSerializer(serializers.Serializer):
+    extend_days = serializers.IntegerField(min_value=1, max_value=365, default=30)
+    reason = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class AdminCloudChangeSizeSerializer(serializers.Serializer):
+    target_plan_id = serializers.UUIDField()
+    reason = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class AdminCloudForceStopResponseSerializer(serializers.Serializer):
+    resource_id = serializers.UUIDField()
+    subscription_id = serializers.UUIDField()
+    power_state = serializers.CharField()
+
+
+class AdminCloudExtendResponseSerializer(serializers.Serializer):
+    subscription_id = serializers.UUIDField()
+    old_expires_at = serializers.DateTimeField(allow_null=True)
+    new_expires_at = serializers.DateTimeField(allow_null=True)
+    extended_by_days = serializers.IntegerField()
+
+
+class AdminCloudChangeSizeResponseSerializer(serializers.Serializer):
+    change_id = serializers.UUIDField()
+    subscription_id = serializers.UUIDField()
+    previous_plan_id = serializers.UUIDField()
+    new_plan_id = serializers.UUIDField()
+    proration_charge_usd = serializers.DecimalField(max_digits=10, decimal_places=2)
+    effective_at = serializers.DateTimeField()
+
+
+class AdminCloudReinstallResponseSerializer(serializers.Serializer):
+    accepted = serializers.BooleanField()
+    deployment_id = serializers.UUIDField()
+    subscription_id = serializers.UUIDField()
+    resource_id = serializers.UUIDField()
+
+
+class AdminCloudDeleteResponseSerializer(serializers.Serializer):
+    accepted = serializers.BooleanField()
+    resource_id = serializers.UUIDField()
+    subscription_id = serializers.UUIDField()
+    status = serializers.CharField()
+    power_state = serializers.CharField()
+
+
+class AdminCloudDeploymentLogSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    status = serializers.CharField()
+    provider = serializers.CharField()
+    triggered_by = serializers.CharField()
+    awx_job_id = serializers.IntegerField(allow_null=True)
+    external_request_id = serializers.CharField(allow_blank=True)
+    request_payload = serializers.JSONField()
+    response_payload = serializers.JSONField()
+    error_message = serializers.CharField(allow_blank=True)
+    started_at = serializers.DateTimeField(allow_null=True)
+    completed_at = serializers.DateTimeField(allow_null=True)
+    created_at = serializers.DateTimeField()
+
+
+class AdminCloudAuditLogSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    event_type = serializers.CharField()
+    triggered_by = serializers.CharField()
+    before_state = serializers.CharField(allow_blank=True)
+    after_state = serializers.CharField(allow_blank=True)
+    metadata = serializers.JSONField()
+    created_at = serializers.DateTimeField()
+    actor_id = serializers.UUIDField(allow_null=True)
+
+
+class AdminCloudInstanceLogsPlaceholderSerializer(serializers.Serializer):
+    resource_id = serializers.UUIDField()
+    subscription_id = serializers.UUIDField()
+    source = serializers.CharField()
+    entries = serializers.JSONField()

@@ -19,7 +19,8 @@
 | Phase 9 - Power Action Endpoints | Completed | Owner/admin start-stop endpoints, transition validation, service boundary, and audit logging implemented. |
 | Phase 10 - Renew/Cancel/Expiry Foundation | Completed | Subscription cancel/renew APIs and expiry warning markers added for dashboard workflows. |
 | Phase 11 - Upgrade Size Foundation | Completed | Upgrade preview/apply APIs, validation guardrails, and persisted plan-change records implemented. |
-| Phase 12+ | Pending | Not started. |
+| Phase 12 - Admin Instance Actions | Completed | Admin action APIs/service layer for instance operations, observability endpoints, and audited control flows implemented. |
+| Phase 13+ | Pending | Not started. |
 
 ## Phase 0 Summary
 - Existing backend apps in active use: accounts, products, orders, billing, qa, awx, notifications, audit, support.
@@ -727,6 +728,94 @@
   - proration is currently computed via deterministic placeholder formula (50% of price delta) until live Stripe proration quote wiring is added.
   - upgrade apply does not yet execute Stripe subscription item mutation; metadata flags this as pending sync.
   - downgrade flows remain intentionally unsupported in this phase.
+
+## Phase 12 Implementation (Actual)
+- Added admin action service layer:
+  - `CloudAdminActionsService` for admin-side instance/subscription operations.
+  - all actions execute through service methods, not direct provider logic in views.
+- Implemented admin action endpoints:
+  - list instances
+  - force stop
+  - extend subscription
+  - change size
+  - reinstall request (confirmation required)
+  - delete instance (confirmation required)
+  - inspect deployment logs
+  - inspect audit logs
+  - inspect instance logs placeholder
+- Added confirmation-friendly shape for destructive actions:
+  - reinstall and delete endpoints require `confirm=true`.
+  - responses include `confirmation_required` when confirmation is missing.
+- Added audit coverage for every admin action via `write_audit(...)`:
+  - `cloud_instance_admin_force_stop`
+  - `cloud_instance_admin_extend_subscription`
+  - `cloud_instance_admin_change_size`
+  - `cloud_instance_admin_reinstall_requested`
+  - `cloud_instance_admin_delete`
+- Integrated with existing phase services:
+  - change-size action uses `CloudUpgradeService`.
+  - reinstall action creates `CloudDeploymentRecord` placeholder and sets subscription to provisioning.
+
+### Phase 12 Files Changed
+- `backend/apps/cloud_instances/admin_actions_service.py`
+- `backend/apps/cloud_instances/serializers.py`
+- `backend/apps/cloud_instances/views.py`
+- `backend/apps/cloud_instances/urls.py`
+- `backend/apps/cloud_instances/tests/test_admin_actions_phase12.py`
+- `docs/plans/2026-03-12-cloud-instances-backend-implementation-log.md`
+
+### Phase 12 Verification
+- RED (expected): `docker compose exec backend pytest -q apps/cloud_instances/tests/test_admin_actions_phase12.py`
+  - initially failed with missing admin routes/actions (404).
+- GREEN:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests/test_admin_actions_phase12.py`
+  - passed (8 tests).
+- Lint:
+  - `docker compose exec backend ruff check apps/cloud_instances`
+  - passed.
+- Django health:
+  - `docker compose exec backend python manage.py check`
+  - passed.
+- Combined cloud-instances suite:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests`
+  - passed.
+- Regression subset:
+  - `docker compose exec backend pytest -q apps/products/tests/test_views.py apps/orders/tests/test_tasks.py`
+  - passed.
+
+### Phase 12 Checklist
+- Files changed: listed above.
+- Migrations added: none.
+- Endpoints added/changed:
+  - `GET /api/v1/admin/cloud-instances/instances`
+  - `POST /api/v1/admin/cloud-instances/resources/{resource_id}/force-stop`
+  - `POST /api/v1/admin/cloud-instances/subscriptions/{subscription_id}/extend`
+  - `POST /api/v1/admin/cloud-instances/subscriptions/{subscription_id}/change-size`
+  - `POST /api/v1/admin/cloud-instances/resources/{resource_id}/reinstall`
+  - `POST /api/v1/admin/cloud-instances/resources/{resource_id}/delete`
+  - `GET /api/v1/admin/cloud-instances/subscriptions/{subscription_id}/deployments`
+  - `GET /api/v1/admin/cloud-instances/subscriptions/{subscription_id}/audit`
+  - `GET /api/v1/admin/cloud-instances/resources/{resource_id}/logs`
+- Manual test steps:
+  - call instance list as admin and verify customer/subscription/resource summary rows.
+  - call force-stop and verify `power_state=stopped` plus audit row.
+  - call extend subscription and verify expiry dates updated plus audit row.
+  - call change-size and verify subscription plan update, plan-change record, and audit row.
+  - call reinstall/delete without confirm and verify `400` + `confirmation_required`.
+  - call reinstall/delete with confirm and verify accepted response plus side effects + audit rows.
+  - inspect deployment/audit/logs endpoints and verify structured data is returned.
+  - call admin endpoint as customer and verify `403`.
+- Sample request/response:
+  - request: `POST /api/v1/admin/cloud-instances/resources/{resource_id}/reinstall` with `{"confirm":true,"reason":"reset"}`
+  - response excerpt:
+    - `{"accepted":true,"deployment_id":"...","subscription_id":"...","resource_id":"..."}`
+  - request: `POST /api/v1/admin/cloud-instances/resources/{resource_id}/delete` with `{"confirm":true,"reason":"abuse"}`
+  - response excerpt:
+    - `{"accepted":true,"resource_id":"...","status":"decommissioned","power_state":"deleted"}`
+- Risks/assumptions:
+  - provider calls for force-stop/reinstall/delete are still placeholder-mode in this phase.
+  - audit observability endpoint currently filters by `metadata.subscription_id`; legacy/non-cloud actions without this metadata are intentionally excluded.
+  - instance logs endpoint is placeholder-only until provider/log shipping integration is added.
 
 ## Verification Checklist Template (Per Phase)
 - Files changed

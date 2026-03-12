@@ -1,10 +1,19 @@
 from django.urls import path
 
 from apps.cloud_instances.views import (
+    AdminCloudInstanceDeleteView,
+    AdminCloudInstanceForceStopView,
+    AdminCloudInstanceListView,
+    AdminCloudInstanceLogsView,
     AdminCloudInstancePlanDetailView,
     AdminCloudInstancePlanListCreateView,
+    AdminCloudInstanceReinstallView,
     AdminCloudProductFamilyDetailView,
     AdminCloudProductFamilyListCreateView,
+    AdminCloudSubscriptionAuditLogsView,
+    AdminCloudSubscriptionChangeSizeView,
+    AdminCloudSubscriptionDeploymentLogsView,
+    AdminCloudSubscriptionExtendView,
     CloudInstancePlanListView,
     CloudInstancePowerStartView,
     CloudInstancePowerStopView,
@@ -105,5 +114,50 @@ urlpatterns = [
         "admin/cloud-instances/plans/<uuid:plan_id>",
         AdminCloudInstancePlanDetailView.as_view(),
         name="admin-cloud-instance-plan-detail",
+    ),
+    path(
+        "admin/cloud-instances/instances",
+        AdminCloudInstanceListView.as_view(),
+        name="admin-cloud-instance-list",
+    ),
+    path(
+        "admin/cloud-instances/resources/<uuid:resource_id>/force-stop",
+        AdminCloudInstanceForceStopView.as_view(),
+        name="admin-cloud-instance-force-stop",
+    ),
+    path(
+        "admin/cloud-instances/subscriptions/<uuid:subscription_id>/extend",
+        AdminCloudSubscriptionExtendView.as_view(),
+        name="admin-cloud-instance-subscription-extend",
+    ),
+    path(
+        "admin/cloud-instances/subscriptions/<uuid:subscription_id>/change-size",
+        AdminCloudSubscriptionChangeSizeView.as_view(),
+        name="admin-cloud-instance-subscription-change-size",
+    ),
+    path(
+        "admin/cloud-instances/resources/<uuid:resource_id>/reinstall",
+        AdminCloudInstanceReinstallView.as_view(),
+        name="admin-cloud-instance-reinstall",
+    ),
+    path(
+        "admin/cloud-instances/resources/<uuid:resource_id>/delete",
+        AdminCloudInstanceDeleteView.as_view(),
+        name="admin-cloud-instance-delete",
+    ),
+    path(
+        "admin/cloud-instances/subscriptions/<uuid:subscription_id>/deployments",
+        AdminCloudSubscriptionDeploymentLogsView.as_view(),
+        name="admin-cloud-instance-subscription-deployments",
+    ),
+    path(
+        "admin/cloud-instances/subscriptions/<uuid:subscription_id>/audit",
+        AdminCloudSubscriptionAuditLogsView.as_view(),
+        name="admin-cloud-instance-subscription-audit",
+    ),
+    path(
+        "admin/cloud-instances/resources/<uuid:resource_id>/logs",
+        AdminCloudInstanceLogsView.as_view(),
+        name="admin-cloud-instance-logs",
     ),
 ]
