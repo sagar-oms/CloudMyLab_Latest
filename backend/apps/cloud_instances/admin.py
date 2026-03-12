@@ -5,6 +5,7 @@ from apps.cloud_instances.models import (
     CloudInstancePlan,
     CloudInstanceResource,
     CloudProductFamily,
+    CloudStripeWebhookLog,
     CustomerCloudSubscription,
 )
 
@@ -55,3 +56,8 @@ class CloudDeploymentRecordAdmin(admin.ModelAdmin):
     list_filter = ("status", "provider")
     search_fields = ("id", "idempotency_key", "external_request_id")
 
+
+@admin.register(CloudStripeWebhookLog)
+class CloudStripeWebhookLogAdmin(admin.ModelAdmin):
+    list_display = ("stripe_event_id", "event_type", "processed_at")
+    search_fields = ("stripe_event_id", "event_type")

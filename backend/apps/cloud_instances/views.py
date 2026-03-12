@@ -1,5 +1,10 @@
 from __future__ import annotations
 
+import json
+from datetime import UTC, datetime
+
+import stripe
+from django.conf import settings
 from django.db.models import QuerySet
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.permissions import IsAuthenticated
@@ -12,6 +17,7 @@ from apps.cloud_instances.models import (
     CloudInstancePlan,
     CloudInstanceResource,
     CloudProductFamily,
+    CloudStripeWebhookLog,
     CustomerCloudSubscription,
 )
 from apps.cloud_instances.serializers import (
@@ -20,8 +26,10 @@ from apps.cloud_instances.serializers import (
     CloudInstanceResourceSerializer,
     CloudProductFamilyAdminSerializer,
     CloudProductFamilySerializer,
+    CloudSubscriptionCheckoutSessionSerializer,
     CustomerCloudSubscriptionSerializer,
 )
+from apps.cloud_instances.stripe_service import CloudStripeService
 
 INACTIVE_SUBSCRIPTION_STATUSES = {
     CloudInstanceStatus.EXPIRED.value,
@@ -230,3 +238,253 @@ class AdminCloudInstancePlanDetailView(APIView):
         serializer.is_valid(raise_exception=True)
         plan = serializer.save()
         return Response(CloudInstancePlanAdminSerializer(plan).data)
+
+
+class CloudSubscriptionCheckoutSessionView(APIView):
+    permission_classes = [IsAuthenticated, IsCustomer]
+
+    @extend_schema(
+        tags=["Billing"],
+        summary="Create Cloud Subscription Checkout Session",
+        request=CloudSubscriptionCheckoutSessionSerializer,
+    )
+    def post(self, request, *args, **kwargs):
+        serializer = CloudSubscriptionCheckoutSessionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        plan = (
+            CloudInstancePlan.objects.select_related("family")
+            .filter(id=serializer.validated_data["plan_id"], is_active=True, family__is_active=True)
+            .first()
+        )
+        if plan is None:
+            return Response({"detail": "Plan not found or inactive."}, status=404)
+
+        subscription = CustomerCloudSubscription.objects.create(
+            customer=request.user,
+            plan=plan,
+            status=CloudInstanceStatus.PAYMENT_PENDING.value,
+        )
+
+        checkout_url, session_id = CloudStripeService.create_subscription_checkout_session(
+            subscription=subscription,
+            success_url=serializer.validated_data["success_url"],
+            cancel_url=serializer.validated_data["cancel_url"],
+        )
+        subscription.stripe_checkout_session_id = session_id
+        subscription.save(update_fields=["stripe_checkout_session_id", "updated_at"])
+
+        return Response(
+            {
+                "subscription_id": str(subscription.id),
+                "checkout_url": checkout_url,
+                "stripe_session_id": session_id,
+            },
+            status=201,
+        )
+
+
+class CloudStripeWebhookView(APIView):
+    authentication_classes = []
+    permission_classes = []
+
+    @extend_schema(
+        tags=["Billing"],
+        summary="Cloud Instance Stripe Webhook",
+    )
+    def post(self, request, *args, **kwargs):
+        payload_bytes = request.body
+        if not payload_bytes:
+            return Response({"received": True}, status=200)
+
+        event = self._parse_event(payload_bytes=payload_bytes, request=request)
+        if event is None:
+            return Response({"received": True}, status=200)
+
+        event_id = str(event.get("id", "")).strip()
+        event_type = str(event.get("type", "")).strip()
+        if not event_id:
+            return Response({"received": True}, status=200)
+
+        if CloudStripeWebhookLog.objects.filter(stripe_event_id=event_id).exists():
+            return Response({"received": True, "duplicate": True}, status=200)
+
+        CloudStripeWebhookLog.objects.create(
+            stripe_event_id=event_id,
+            event_type=event_type,
+            payload=event,
+        )
+
+        if event_type == "checkout.session.completed":
+            self._handle_checkout_completed(event)
+        elif event_type == "invoice.paid":
+            self._handle_invoice_paid(event)
+        elif event_type == "invoice.payment_failed":
+            self._handle_invoice_payment_failed(event)
+        elif event_type == "customer.subscription.updated":
+            self._handle_subscription_updated(event)
+        elif event_type in {"customer.subscription.deleted", "customer.subscription.canceled"}:
+            self._handle_subscription_deleted(event)
+
+        return Response({"received": True}, status=200)
+
+    @staticmethod
+    def _parse_event(*, payload_bytes: bytes, request):
+        if settings.STRIPE_MOCK_MODE:
+            try:
+                return json.loads(payload_bytes.decode("utf-8"))
+            except json.JSONDecodeError:
+                return None
+
+        signature = request.headers.get("Stripe-Signature")
+        if not signature:
+            return None
+
+        try:
+            return stripe.Webhook.construct_event(
+                payload_bytes,
+                signature,
+                settings.STRIPE_WEBHOOK_SECRET,
+                tolerance=300,
+            )
+        except Exception:
+            return None
+
+    @staticmethod
+    def _data_object(event: dict) -> dict:
+        data = event.get("data", {})
+        if not isinstance(data, dict):
+            return {}
+        obj = data.get("object", {})
+        return obj if isinstance(obj, dict) else {}
+
+    @staticmethod
+    def _metadata(data_object: dict) -> dict:
+        metadata = data_object.get("metadata")
+        return metadata if isinstance(metadata, dict) else {}
+
+    @staticmethod
+    def _parse_timestamp(value: object):
+        if isinstance(value, int):
+            return datetime.fromtimestamp(value, tz=UTC)
+        return None
+
+    @staticmethod
+    def _subscription_from_metadata(metadata: dict) -> CustomerCloudSubscription | None:
+        internal_id = metadata.get("internal_subscription_id")
+        if not isinstance(internal_id, str) or not internal_id.strip():
+            return None
+        return CustomerCloudSubscription.objects.filter(id=internal_id).first()
+
+    @staticmethod
+    def _subscription_by_stripe_id(stripe_subscription_id: object) -> CustomerCloudSubscription | None:
+        if not isinstance(stripe_subscription_id, str) or not stripe_subscription_id.strip():
+            return None
+        return CustomerCloudSubscription.objects.filter(stripe_subscription_id=stripe_subscription_id).first()
+
+    @staticmethod
+    def _handle_checkout_completed(event: dict) -> None:
+        data_object = CloudStripeWebhookView._data_object(event)
+        metadata = CloudStripeWebhookView._metadata(data_object)
+        if metadata.get("payment_scope") != "cloud_instance":
+            return
+
+        subscription = CloudStripeWebhookView._subscription_from_metadata(metadata)
+        if subscription is None:
+            session_id = data_object.get("id")
+            if isinstance(session_id, str) and session_id:
+                subscription = CustomerCloudSubscription.objects.filter(stripe_checkout_session_id=session_id).first()
+        if subscription is None:
+            return
+
+        stripe_customer_id = data_object.get("customer")
+        stripe_subscription_id = data_object.get("subscription")
+        stripe_checkout_session_id = data_object.get("id")
+        if isinstance(stripe_customer_id, str):
+            subscription.stripe_customer_id = stripe_customer_id
+        if isinstance(stripe_subscription_id, str):
+            subscription.stripe_subscription_id = stripe_subscription_id
+        if isinstance(stripe_checkout_session_id, str):
+            subscription.stripe_checkout_session_id = stripe_checkout_session_id
+        subscription.save(
+            update_fields=[
+                "stripe_customer_id",
+                "stripe_subscription_id",
+                "stripe_checkout_session_id",
+                "updated_at",
+            ]
+        )
+
+    @staticmethod
+    def _handle_invoice_paid(event: dict) -> None:
+        data_object = CloudStripeWebhookView._data_object(event)
+        subscription = CloudStripeWebhookView._subscription_by_stripe_id(data_object.get("subscription"))
+        if subscription is None:
+            return
+        customer_id = data_object.get("customer")
+        if isinstance(customer_id, str):
+            subscription.stripe_customer_id = customer_id
+        subscription.status = CloudInstanceStatus.PAYMENT_CONFIRMED.value
+        subscription.save(update_fields=["stripe_customer_id", "status", "updated_at"])
+
+    @staticmethod
+    def _handle_invoice_payment_failed(event: dict) -> None:
+        data_object = CloudStripeWebhookView._data_object(event)
+        subscription = CloudStripeWebhookView._subscription_by_stripe_id(data_object.get("subscription"))
+        if subscription is None:
+            return
+        customer_id = data_object.get("customer")
+        if isinstance(customer_id, str):
+            subscription.stripe_customer_id = customer_id
+        subscription.status = CloudInstanceStatus.ERROR.value
+        subscription.save(update_fields=["stripe_customer_id", "status", "updated_at"])
+
+    @staticmethod
+    def _handle_subscription_updated(event: dict) -> None:
+        data_object = CloudStripeWebhookView._data_object(event)
+        stripe_subscription_id = data_object.get("id")
+        subscription = CloudStripeWebhookView._subscription_by_stripe_id(stripe_subscription_id)
+        if subscription is None:
+            return
+        customer_id = data_object.get("customer")
+        if isinstance(customer_id, str):
+            subscription.stripe_customer_id = customer_id
+        subscription.cancel_at_period_end = bool(data_object.get("cancel_at_period_end", False))
+        billing_start = CloudStripeWebhookView._parse_timestamp(data_object.get("current_period_start"))
+        billing_end = CloudStripeWebhookView._parse_timestamp(data_object.get("current_period_end"))
+        if billing_start is not None:
+            subscription.billing_period_start = billing_start
+        if billing_end is not None:
+            subscription.billing_period_end = billing_end
+        subscription.save(
+            update_fields=[
+                "stripe_customer_id",
+                "cancel_at_period_end",
+                "billing_period_start",
+                "billing_period_end",
+                "updated_at",
+            ]
+        )
+
+    @staticmethod
+    def _handle_subscription_deleted(event: dict) -> None:
+        data_object = CloudStripeWebhookView._data_object(event)
+        stripe_subscription_id = data_object.get("id")
+        subscription = CloudStripeWebhookView._subscription_by_stripe_id(stripe_subscription_id)
+        if subscription is None:
+            return
+        customer_id = data_object.get("customer")
+        if isinstance(customer_id, str):
+            subscription.stripe_customer_id = customer_id
+        subscription.status = CloudInstanceStatus.EXPIRED.value
+        subscription.cancel_at_period_end = False
+        subscription.canceled_at = datetime.now(tz=UTC)
+        subscription.save(
+            update_fields=[
+                "stripe_customer_id",
+                "status",
+                "cancel_at_period_end",
+                "canceled_at",
+                "updated_at",
+            ]
+        )

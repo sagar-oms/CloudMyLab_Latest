@@ -12,7 +12,8 @@
 | Phase 2 - Database Schema | Completed | Minimal models/migration implemented and verified. |
 | Phase 3 - Read-Only APIs | Completed | Customer JWT APIs added with ownership and filtering. |
 | Phase 4 - Admin CRUD/Pricing | Completed | Admin catalog/plan CRUD and seed pricing command implemented. |
-| Phase 5+ | Pending | Not started. |
+| Phase 5 - Stripe Subscription Foundation | Completed | Checkout + webhook skeleton with idempotency and status mapping implemented. |
+| Phase 6+ | Pending | Not started. |
 
 ## Phase 0 Summary
 - Existing backend apps in active use: accounts, products, orders, billing, qa, awx, notifications, audit, support.
@@ -250,6 +251,76 @@
 - Risks/assumptions:
   - seed command intentionally does not create unspecified pricing combinations (e.g., quarterly currently unseeded by design).
   - admin CRUD currently implemented via API (plus Django admin registration exists from Phase 2); no custom Django-admin UI extensions were added.
+
+## Phase 5 Implementation (Actual)
+- Added Stripe subscription foundation endpoints for Cloud Instances:
+  - customer checkout session creation
+  - Stripe webhook ingest endpoint
+- Added subscription checkout request serializer and dedicated Stripe service wrapper.
+- Added webhook idempotency persistence model `CloudStripeWebhookLog`.
+- Implemented minimal webhook handlers for:
+  - `checkout.session.completed`
+  - `invoice.paid`
+  - `invoice.payment_failed`
+  - `customer.subscription.updated`
+  - `customer.subscription.deleted` / `customer.subscription.canceled`
+- Kept scope strict:
+  - no provisioning orchestration trigger
+  - no changes to existing one-time payment flows
+  - event handling gated by `payment_scope=cloud_instance` where metadata is used.
+
+### Phase 5 Files Changed
+- `backend/apps/cloud_instances/models.py`
+- `backend/apps/cloud_instances/admin.py`
+- `backend/apps/cloud_instances/serializers.py`
+- `backend/apps/cloud_instances/views.py`
+- `backend/apps/cloud_instances/urls.py`
+- `backend/apps/cloud_instances/stripe_service.py`
+- `backend/apps/cloud_instances/migrations/0003_cloudstripewebhooklog.py`
+- `backend/apps/cloud_instances/tests/test_checkout_webhook_phase5.py`
+- `docs/plans/2026-03-12-cloud-instances-backend-implementation-log.md`
+
+### Phase 5 Verification
+- RED (expected): `docker compose exec backend pytest -q apps/cloud_instances/tests/test_checkout_webhook_phase5.py`
+  - initially failed with 404/missing foundation behavior before endpoint/model implementation.
+- GREEN:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests/test_checkout_webhook_phase5.py`
+  - passed (5 tests).
+- Migration + checks:
+  - `docker compose exec backend python manage.py migrate cloud_instances`
+  - reported no pending migrations after `0003_cloudstripewebhooklog` was generated/applied in this environment.
+  - `docker compose exec backend python manage.py check`
+  - passed.
+- Lint:
+  - `docker compose exec backend ruff check apps/cloud_instances`
+  - passed.
+- Combined cloud-instances suite:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests`
+  - passed.
+- Regression subset:
+  - `docker compose exec backend pytest -q apps/products/tests/test_views.py apps/orders/tests/test_tasks.py`
+  - passed.
+
+### Phase 5 Checklist
+- Files changed: listed above.
+- Migrations added:
+  - `backend/apps/cloud_instances/migrations/0003_cloudstripewebhooklog.py`
+- Endpoints added/changed:
+  - `POST /api/v1/cloud-instances/checkout/session`
+  - `POST /api/v1/cloud-instances/webhooks/stripe`
+- Manual test steps:
+  - create checkout session using customer JWT and active plan id.
+  - verify subscription record is created with `payment_pending` and `stripe_checkout_session_id`.
+  - POST Stripe webhook payloads for each supported event type.
+  - resend same webhook event id and verify duplicate response plus single webhook-log record.
+- Sample request/response:
+  - request: `POST /api/v1/cloud-instances/checkout/session`
+    - body: `{"plan_id":"<uuid>","success_url":"https://example.com/cloud/success","cancel_url":"https://example.com/cloud/cancel"}`
+  - response excerpt: `{"subscription_id":"<uuid>","checkout_url":"https://...","stripe_session_id":"cs_..."}`
+- Risks/assumptions:
+  - webhook endpoint intentionally returns `200` for unknown/invalid payloads to avoid noisy retry storms; detailed failure telemetry can be added later.
+  - `invoice.paid` currently transitions to `payment_confirmed`; full activation/expiry lifecycle will be formalized in Phase 6.
+  - timestamp parsing currently expects Stripe epoch-second fields.
 
 ## Verification Checklist Template (Per Phase)
 - Files changed

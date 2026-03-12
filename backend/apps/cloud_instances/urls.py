@@ -7,6 +7,8 @@ from apps.cloud_instances.views import (
     AdminCloudProductFamilyListCreateView,
     CloudInstancePlanListView,
     CloudProductFamilyListView,
+    CloudStripeWebhookView,
+    CloudSubscriptionCheckoutSessionView,
     CustomerCloudInstanceDetailView,
     CustomerCloudInstanceListView,
     CustomerCloudSubscriptionListView,
@@ -25,6 +27,16 @@ urlpatterns = [
         "cloud-instances/resources/<uuid:resource_id>",
         CustomerCloudInstanceDetailView.as_view(),
         name="cloud-instance-resource-detail",
+    ),
+    path(
+        "cloud-instances/checkout/session",
+        CloudSubscriptionCheckoutSessionView.as_view(),
+        name="cloud-instance-checkout-session",
+    ),
+    path(
+        "cloud-instances/webhooks/stripe",
+        CloudStripeWebhookView.as_view(),
+        name="cloud-instance-webhook-stripe",
     ),
     path(
         "admin/cloud-instances/families",

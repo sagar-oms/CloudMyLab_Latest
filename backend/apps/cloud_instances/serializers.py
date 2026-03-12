@@ -116,3 +116,9 @@ class CloudInstancePlanAdminSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
+
+
+class CloudSubscriptionCheckoutSessionSerializer(serializers.Serializer):
+    plan_id = serializers.UUIDField()
+    success_url = serializers.URLField()
+    cancel_url = serializers.URLField()

@@ -210,3 +210,17 @@ class CloudDeploymentRecord(models.Model):
 
     def __str__(self) -> str:
         return f"{self.subscription_id}:{self.status}"
+
+
+class CloudStripeWebhookLog(models.Model):
+    stripe_event_id = models.CharField(max_length=200, unique=True, primary_key=True)
+    event_type = models.CharField(max_length=100)
+    processed_at = models.DateTimeField(auto_now_add=True)
+    payload = models.JSONField(default=dict)
+
+    class Meta:
+        ordering = ["-processed_at"]
+        db_table = "cml_cloud_stripe_webhook_logs"
+
+    def __str__(self) -> str:
+        return self.stripe_event_id
