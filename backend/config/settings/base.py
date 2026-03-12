@@ -28,6 +28,7 @@ INSTALLED_APPS = [
     "apps.products",
     "apps.orders",
     "apps.billing",
+    "apps.cloud_instances",
     "apps.qa",
     "apps.awx",
     "apps.notifications",
