@@ -21,7 +21,8 @@
 | Phase 11 - Upgrade Size Foundation | Completed | Upgrade preview/apply APIs, validation guardrails, and persisted plan-change records implemented. |
 | Phase 12 - Admin Instance Actions | Completed | Admin action APIs/service layer for instance operations, observability endpoints, and audited control flows implemented. |
 | Phase 13 - Background Tasks / Scheduled Checks | Completed | Cloud recurring tasks for Stripe sync, expiry computation, decommission scheduling/execution, and monitoring placeholder ingestion implemented. |
-| Phase 14+ | Pending | Not started. |
+| Phase 14 - Focused Test Matrix | Completed | Added explicit regression matrix tests for required cloud backend capabilities. |
+| Phase 15+ | Pending | Not started. |
 
 ## Phase 0 Summary
 - Existing backend apps in active use: accounts, products, orders, billing, qa, awx, notifications, audit, support.
@@ -880,6 +881,54 @@
   - Stripe sync task remains placeholder-mode and does not call Stripe API directly in this phase.
   - monitoring snapshot ingestion is audit-only placeholder until telemetry pipeline is integrated.
   - status mutation by background jobs may need additional guardrails once full provider-state reconciliation is introduced.
+
+## Phase 14 Implementation (Actual)
+- Added focused Cloud Instances backend regression matrix tests covering required minimum capabilities:
+  - plan listing API
+  - customer instance isolation
+  - checkout session creation
+  - webhook idempotency
+  - subscription activation path
+  - provisioning idempotency
+  - expiry warning logic
+  - valid upgrade path
+  - invalid upgrade rejection
+- Kept implementation scope test-only (no endpoint/model behavior changes in this phase).
+
+### Phase 14 Files Changed
+- `backend/apps/cloud_instances/tests/test_phase14_regression_matrix.py`
+- `docs/plans/2026-03-12-cloud-instances-backend-implementation-log.md`
+
+### Phase 14 Verification
+- RED (expected): `docker compose exec backend pytest -q apps/cloud_instances/tests/test_phase14_regression_matrix.py`
+  - initially failed with missing test module before implementation.
+- GREEN:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests/test_phase14_regression_matrix.py`
+  - passed (9 tests).
+- Lint:
+  - `docker compose exec backend ruff check apps/cloud_instances config/celery.py`
+  - passed.
+- Django health:
+  - `docker compose exec backend python manage.py check`
+  - passed.
+- Combined cloud-instances suite:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests`
+  - passed.
+- Regression subset:
+  - `docker compose exec backend pytest -q apps/products/tests/test_views.py apps/orders/tests/test_tasks.py`
+  - passed.
+
+### Phase 14 Checklist
+- Files changed: listed above.
+- Migrations added: none.
+- Endpoints added/changed: none (test-only phase).
+- Manual test steps:
+  - run `pytest -q apps/cloud_instances/tests/test_phase14_regression_matrix.py`.
+  - run full cloud instances suite and regression subset to verify no regressions.
+- Sample request/response: N/A (this phase adds tests only; no new runtime endpoints).
+- Risks/assumptions:
+  - matrix tests intentionally overlap existing phase-specific tests to provide a concise acceptance baseline.
+  - full project test suite outside cloud/regression subset was not executed in this phase.
 
 ## Verification Checklist Template (Per Phase)
 - Files changed
