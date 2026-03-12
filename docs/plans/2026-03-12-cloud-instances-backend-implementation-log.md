@@ -13,7 +13,8 @@
 | Phase 3 - Read-Only APIs | Completed | Customer JWT APIs added with ownership and filtering. |
 | Phase 4 - Admin CRUD/Pricing | Completed | Admin catalog/plan CRUD and seed pricing command implemented. |
 | Phase 5 - Stripe Subscription Foundation | Completed | Checkout + webhook skeleton with idempotency and status mapping implemented. |
-| Phase 6+ | Pending | Not started. |
+| Phase 6 - Subscription Activation Logic | Completed | Billing period/expiry/decommission metadata activation flows implemented. |
+| Phase 7+ | Pending | Not started. |
 
 ## Phase 0 Summary
 - Existing backend apps in active use: accounts, products, orders, billing, qa, awx, notifications, audit, support.
@@ -321,6 +322,62 @@
   - webhook endpoint intentionally returns `200` for unknown/invalid payloads to avoid noisy retry storms; detailed failure telemetry can be added later.
   - `invoice.paid` currently transitions to `payment_confirmed`; full activation/expiry lifecycle will be formalized in Phase 6.
   - timestamp parsing currently expects Stripe epoch-second fields.
+
+## Phase 6 Implementation (Actual)
+- Implemented subscription activation/lifecycle field updates on Stripe webhook flows.
+- Added activation-focused webhook behavior:
+  - `invoice.paid` now persists billing period start/end (from invoice fields or line period data) and computes `expires_at`.
+  - `customer.subscription.updated` now updates `expires_at`, `cancel_at_period_end`, and schedules/clears `decommission_scheduled_at`.
+  - `customer.subscription.deleted` now sets `expired` state and captures `canceled_at`, `expires_at`, and `decommission_scheduled_at`.
+- Preserved Phase 6 guardrails:
+  - no provisioning trigger added
+  - no changes to existing one-time payment paths.
+
+### Phase 6 Files Changed
+- `backend/apps/cloud_instances/views.py`
+- `backend/apps/cloud_instances/tests/test_activation_phase6.py`
+- `docs/plans/2026-03-12-cloud-instances-backend-implementation-log.md`
+
+### Phase 6 Verification
+- RED (expected): `docker compose exec backend pytest -q apps/cloud_instances/tests/test_activation_phase6.py`
+  - failed before implementation on missing period/expiry/decommission updates.
+- GREEN:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests/test_activation_phase6.py`
+  - passed (4 tests).
+- Lint:
+  - `docker compose exec backend ruff check apps/cloud_instances`
+  - passed.
+- Django health:
+  - `docker compose exec backend python manage.py check`
+  - passed.
+- Combined cloud-instances suite:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests`
+  - passed.
+- Regression subset:
+  - `docker compose exec backend pytest -q apps/products/tests/test_views.py apps/orders/tests/test_tasks.py`
+  - passed.
+
+### Phase 6 Checklist
+- Files changed: listed above.
+- Migrations added: none.
+- Endpoints added/changed: none (logic update to existing webhook endpoint).
+- Manual test steps:
+  - create a cloud subscription with `payment_pending` and `stripe_subscription_id`.
+  - POST `invoice.paid` webhook containing line-item period timestamps and confirm:
+    - status => `payment_confirmed`
+    - `billing_period_start` and `billing_period_end` saved
+    - `expires_at` equals period end.
+  - POST `customer.subscription.updated` with `cancel_at_period_end=true` and verify `decommission_scheduled_at` equals period end.
+  - POST `customer.subscription.updated` with `cancel_at_period_end=false` and verify decommission schedule is cleared.
+  - POST `customer.subscription.deleted` and verify expired/decommission metadata set.
+- Sample request/response:
+  - request: `POST /api/v1/cloud-instances/webhooks/stripe`
+    - payload excerpt: `{"type":"invoice.paid","data":{"object":{"subscription":"sub_x","lines":{"data":[{"period":{"start":1700000000,"end":1702592000}}]}}}}`
+  - response excerpt: `{"received": true}`
+- Risks/assumptions:
+  - status remains `payment_confirmed` after successful billing; transition to `provisioning`/`ready` will be handled in Phase 7+.
+  - decommission schedule currently uses period end or cancellation timestamp as placeholder; actual job orchestration is deferred.
+  - webhook idempotency is event-id based, so distinct event ids with equivalent payloads still execute as separate lifecycle signals.
 
 ## Verification Checklist Template (Per Phase)
 - Files changed

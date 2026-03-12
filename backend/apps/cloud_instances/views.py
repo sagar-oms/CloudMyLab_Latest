@@ -370,6 +370,30 @@ class CloudStripeWebhookView(APIView):
         return None
 
     @staticmethod
+    def _invoice_period(data_object: dict) -> tuple[datetime | None, datetime | None]:
+        period_start = CloudStripeWebhookView._parse_timestamp(data_object.get("period_start"))
+        period_end = CloudStripeWebhookView._parse_timestamp(data_object.get("period_end"))
+        if period_start is not None or period_end is not None:
+            return period_start, period_end
+
+        lines = data_object.get("lines")
+        if not isinstance(lines, dict):
+            return None, None
+        line_items = lines.get("data")
+        if not isinstance(line_items, list) or not line_items:
+            return None, None
+        first_item = line_items[0]
+        if not isinstance(first_item, dict):
+            return None, None
+        period = first_item.get("period")
+        if not isinstance(period, dict):
+            return None, None
+        return (
+            CloudStripeWebhookView._parse_timestamp(period.get("start")),
+            CloudStripeWebhookView._parse_timestamp(period.get("end")),
+        )
+
+    @staticmethod
     def _subscription_from_metadata(metadata: dict) -> CustomerCloudSubscription | None:
         internal_id = metadata.get("internal_subscription_id")
         if not isinstance(internal_id, str) or not internal_id.strip():
@@ -424,8 +448,28 @@ class CloudStripeWebhookView(APIView):
         customer_id = data_object.get("customer")
         if isinstance(customer_id, str):
             subscription.stripe_customer_id = customer_id
+        billing_start, billing_end = CloudStripeWebhookView._invoice_period(data_object)
+        if billing_start is not None:
+            subscription.billing_period_start = billing_start
+        if billing_end is not None:
+            subscription.billing_period_end = billing_end
+            subscription.expires_at = billing_end
+            if subscription.cancel_at_period_end:
+                subscription.decommission_scheduled_at = billing_end
+            else:
+                subscription.decommission_scheduled_at = None
         subscription.status = CloudInstanceStatus.PAYMENT_CONFIRMED.value
-        subscription.save(update_fields=["stripe_customer_id", "status", "updated_at"])
+        subscription.save(
+            update_fields=[
+                "stripe_customer_id",
+                "status",
+                "billing_period_start",
+                "billing_period_end",
+                "expires_at",
+                "decommission_scheduled_at",
+                "updated_at",
+            ]
+        )
 
     @staticmethod
     def _handle_invoice_payment_failed(event: dict) -> None:
@@ -456,12 +500,25 @@ class CloudStripeWebhookView(APIView):
             subscription.billing_period_start = billing_start
         if billing_end is not None:
             subscription.billing_period_end = billing_end
+            subscription.expires_at = billing_end
+        canceled_at = CloudStripeWebhookView._parse_timestamp(data_object.get("canceled_at"))
+        if subscription.cancel_at_period_end:
+            if billing_end is not None:
+                subscription.decommission_scheduled_at = billing_end
+            if canceled_at is not None:
+                subscription.canceled_at = canceled_at
+        else:
+            subscription.decommission_scheduled_at = None
+            subscription.canceled_at = None
         subscription.save(
             update_fields=[
                 "stripe_customer_id",
                 "cancel_at_period_end",
                 "billing_period_start",
                 "billing_period_end",
+                "expires_at",
+                "decommission_scheduled_at",
+                "canceled_at",
                 "updated_at",
             ]
         )
@@ -476,15 +533,20 @@ class CloudStripeWebhookView(APIView):
         customer_id = data_object.get("customer")
         if isinstance(customer_id, str):
             subscription.stripe_customer_id = customer_id
+        canceled_at = CloudStripeWebhookView._parse_timestamp(data_object.get("canceled_at")) or datetime.now(tz=UTC)
         subscription.status = CloudInstanceStatus.EXPIRED.value
         subscription.cancel_at_period_end = False
-        subscription.canceled_at = datetime.now(tz=UTC)
+        subscription.canceled_at = canceled_at
+        subscription.expires_at = canceled_at
+        subscription.decommission_scheduled_at = canceled_at
         subscription.save(
             update_fields=[
                 "stripe_customer_id",
                 "status",
                 "cancel_at_period_end",
                 "canceled_at",
+                "expires_at",
+                "decommission_scheduled_at",
                 "updated_at",
             ]
         )
