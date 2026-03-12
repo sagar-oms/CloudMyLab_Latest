@@ -21,6 +21,8 @@ from apps.cloud_instances.models import (
     CustomerCloudSubscription,
 )
 from apps.cloud_instances.serializers import (
+    CloudInstanceAccessDetailsSerializer,
+    CloudInstanceMetricsPlaceholderSerializer,
     CloudInstancePlanAdminSerializer,
     CloudInstancePlanSerializer,
     CloudInstanceResourceSerializer,
@@ -167,6 +169,69 @@ class CustomerCloudInstanceDetailView(APIView):
         if resource is None:
             return Response({"detail": "Not found."}, status=404)
         serializer = CloudInstanceResourceSerializer(resource)
+        return Response(serializer.data)
+
+
+class CustomerCloudInstanceAccessDetailView(APIView):
+    permission_classes = [IsAuthenticated, IsCustomer]
+
+    @extend_schema(
+        tags=["Orders"],
+        summary="Get Current User Cloud Instance Access Details",
+        responses={200: CloudInstanceAccessDetailsSerializer},
+    )
+    def get(self, request, resource_id, *args, **kwargs):
+        resource = (
+            CloudInstanceResource.objects.select_related("subscription")
+            .filter(id=resource_id, subscription__customer=request.user)
+            .first()
+        )
+        if resource is None:
+            return Response({"detail": "Not found."}, status=404)
+
+        payload = {
+            "resource_id": resource.id,
+            "subscription_id": resource.subscription_id,
+            "instance_name": resource.instance_name,
+            "access_mode": resource.access_mode,
+            "jump_host_details": resource.jump_host_details,
+            "inuvika_username": resource.inuvika_username,
+            "private_ip": resource.private_ip,
+            "power_state": resource.power_state,
+            "provisioned_at": resource.provisioned_at,
+            "has_credentials": bool(resource.credential_reference),
+        }
+        serializer = CloudInstanceAccessDetailsSerializer(payload)
+        return Response(serializer.data)
+
+
+class CustomerCloudInstanceMetricsView(APIView):
+    permission_classes = [IsAuthenticated, IsCustomer]
+
+    @extend_schema(
+        tags=["Orders"],
+        summary="Get Current User Cloud Instance Metrics Placeholder",
+        responses={200: CloudInstanceMetricsPlaceholderSerializer},
+    )
+    def get(self, request, resource_id, *args, **kwargs):
+        resource_exists = CloudInstanceResource.objects.filter(
+            id=resource_id,
+            subscription__customer=request.user,
+        ).exists()
+        if not resource_exists:
+            return Response({"detail": "Not found."}, status=404)
+
+        payload = {
+            "resource_id": resource_id,
+            "source": "placeholder",
+            "collected_at": None,
+            "cpu_usage_percent": None,
+            "memory_usage_percent": None,
+            "storage_usage_percent": None,
+            "network_rx_kbps": None,
+            "network_tx_kbps": None,
+        }
+        serializer = CloudInstanceMetricsPlaceholderSerializer(payload)
         return Response(serializer.data)
 
 

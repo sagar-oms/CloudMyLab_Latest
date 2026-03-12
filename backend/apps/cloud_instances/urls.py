@@ -9,8 +9,10 @@ from apps.cloud_instances.views import (
     CloudProductFamilyListView,
     CloudStripeWebhookView,
     CloudSubscriptionCheckoutSessionView,
+    CustomerCloudInstanceAccessDetailView,
     CustomerCloudInstanceDetailView,
     CustomerCloudInstanceListView,
+    CustomerCloudInstanceMetricsView,
     CustomerCloudSubscriptionListView,
 )
 
@@ -27,6 +29,16 @@ urlpatterns = [
         "cloud-instances/resources/<uuid:resource_id>",
         CustomerCloudInstanceDetailView.as_view(),
         name="cloud-instance-resource-detail",
+    ),
+    path(
+        "cloud-instances/resources/<uuid:resource_id>/access",
+        CustomerCloudInstanceAccessDetailView.as_view(),
+        name="cloud-instance-resource-access-detail",
+    ),
+    path(
+        "cloud-instances/resources/<uuid:resource_id>/metrics",
+        CustomerCloudInstanceMetricsView.as_view(),
+        name="cloud-instance-resource-metrics",
     ),
     path(
         "cloud-instances/checkout/session",

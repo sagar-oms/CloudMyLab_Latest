@@ -9,6 +9,8 @@ from apps.cloud_instances.constants import CloudInstanceStatus
 from apps.cloud_instances.models import (
     CloudDeploymentRecord,
     CloudDeploymentStatus,
+    CloudInstanceAccessMode,
+    CloudInstanceResource,
     CustomerCloudSubscription,
 )
 
@@ -114,6 +116,10 @@ class CloudProvisioningService:
         deployment.completed_at = datetime.now(tz=UTC)
 
         if success:
+            self._upsert_resource(
+                subscription=locked_subscription,
+                resource_payload=result.get("resource"),
+            )
             deployment.status = CloudDeploymentStatus.SUCCESS
             locked_subscription.status = CloudInstanceStatus.READY.value
         else:
@@ -134,3 +140,43 @@ class CloudProvisioningService:
         )
         locked_subscription.save(update_fields=["status", "updated_at"])
         return deployment
+
+    @staticmethod
+    def _upsert_resource(*, subscription: CustomerCloudSubscription, resource_payload: object) -> CloudInstanceResource:
+        payload = resource_payload if isinstance(resource_payload, dict) else {}
+
+        access_mode = str(payload.get("access_mode", CloudInstanceAccessMode.WEB_RDP)).strip()
+        if access_mode not in {CloudInstanceAccessMode.WEB_RDP, CloudInstanceAccessMode.JUMP_HOST}:
+            access_mode = CloudInstanceAccessMode.WEB_RDP
+
+        provisioned_at = payload.get("provisioned_at")
+        if not isinstance(provisioned_at, datetime):
+            provisioned_at = datetime.now(tz=UTC)
+
+        instance_name = str(payload.get("instance_name", "")).strip() or f"cloud-{subscription.id.hex[:8]}"
+        openstack_instance_id = str(payload.get("openstack_instance_id", "")).strip()
+        inuvika_username = str(payload.get("inuvika_username", "")).strip()
+        credential_reference = str(payload.get("credential_reference", "")).strip()
+        power_state = str(payload.get("power_state", "")).strip()
+        private_ip_value = payload.get("private_ip")
+        private_ip = str(private_ip_value).strip() if private_ip_value else None
+        jump_host_details = payload.get("jump_host_details")
+        if not isinstance(jump_host_details, dict):
+            jump_host_details = {}
+
+        defaults = {
+            "instance_name": instance_name,
+            "openstack_instance_id": openstack_instance_id,
+            "private_ip": private_ip,
+            "vcpu": int(payload.get("vcpu") or subscription.plan.vcpu),
+            "memory_gb": int(payload.get("memory_gb") or subscription.plan.memory_gb),
+            "storage_gb": int(payload.get("storage_gb") or subscription.plan.storage_gb),
+            "access_mode": access_mode,
+            "jump_host_details": jump_host_details,
+            "inuvika_username": inuvika_username,
+            "credential_reference": credential_reference,
+            "power_state": power_state,
+            "provisioned_at": provisioned_at,
+        }
+        resource, _ = CloudInstanceResource.objects.update_or_create(subscription=subscription, defaults=defaults)
+        return resource

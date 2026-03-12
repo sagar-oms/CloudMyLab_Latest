@@ -122,3 +122,27 @@ class CloudSubscriptionCheckoutSessionSerializer(serializers.Serializer):
     plan_id = serializers.UUIDField()
     success_url = serializers.URLField()
     cancel_url = serializers.URLField()
+
+
+class CloudInstanceAccessDetailsSerializer(serializers.Serializer):
+    resource_id = serializers.UUIDField()
+    subscription_id = serializers.UUIDField()
+    instance_name = serializers.CharField()
+    access_mode = serializers.CharField()
+    jump_host_details = serializers.JSONField()
+    inuvika_username = serializers.CharField(allow_blank=True)
+    private_ip = serializers.IPAddressField(allow_null=True)
+    power_state = serializers.CharField(allow_blank=True)
+    provisioned_at = serializers.DateTimeField(allow_null=True)
+    has_credentials = serializers.BooleanField()
+
+
+class CloudInstanceMetricsPlaceholderSerializer(serializers.Serializer):
+    resource_id = serializers.UUIDField()
+    source = serializers.CharField()
+    collected_at = serializers.DateTimeField(allow_null=True)
+    cpu_usage_percent = serializers.FloatField(allow_null=True)
+    memory_usage_percent = serializers.FloatField(allow_null=True)
+    storage_usage_percent = serializers.FloatField(allow_null=True)
+    network_rx_kbps = serializers.FloatField(allow_null=True)
+    network_tx_kbps = serializers.FloatField(allow_null=True)

@@ -15,7 +15,8 @@
 | Phase 5 - Stripe Subscription Foundation | Completed | Checkout + webhook skeleton with idempotency and status mapping implemented. |
 | Phase 6 - Subscription Activation Logic | Completed | Billing period/expiry/decommission metadata activation flows implemented. |
 | Phase 7 - Provisioning Orchestration Skeleton | Completed | Provisioning service boundary, deployment lifecycle, and idempotent trigger logic implemented. |
-| Phase 8+ | Pending | Not started. |
+| Phase 8 - Instance Resource + Access APIs | Completed | Resource upsert on provisioning success plus access/metrics read APIs implemented. |
+| Phase 9+ | Pending | Not started. |
 
 ## Phase 0 Summary
 - Existing backend apps in active use: accounts, products, orders, billing, qa, awx, notifications, audit, support.
@@ -440,6 +441,70 @@
   - adapter currently returns mock payloads; AWX launch details and callback wiring are intentionally deferred.
   - orchestration currently service-invoked (not auto-triggered from webhook in this phase) to keep rollout safe and explicit.
   - provisioning retries/backoff policy is deferred to later phases.
+
+## Phase 8 Implementation (Actual)
+- Added resource persistence on provisioning success in service layer:
+  - `CloudProvisioningService` now upserts `CloudInstanceResource` using adapter-returned resource payload.
+  - persisted fields include instance identity, sizing, access mode/details, Inuvika username, credential reference placeholder, power state, and provision timestamp.
+- Added customer read APIs for access and metrics placeholder:
+  - `GET /api/v1/cloud-instances/resources/{resource_id}/access`
+  - `GET /api/v1/cloud-instances/resources/{resource_id}/metrics`
+- Added response serializers for stable frontend contracts:
+  - access details serializer excludes secret reference value and returns `has_credentials` flag.
+  - metrics endpoint currently returns explicit placeholder/null values with `source=placeholder`.
+
+### Phase 8 Files Changed
+- `backend/apps/cloud_instances/provisioning_service.py`
+- `backend/apps/cloud_instances/serializers.py`
+- `backend/apps/cloud_instances/views.py`
+- `backend/apps/cloud_instances/urls.py`
+- `backend/apps/cloud_instances/tests/test_resources_phase8.py`
+- `docs/plans/2026-03-12-cloud-instances-backend-implementation-log.md`
+
+### Phase 8 Verification
+- RED (expected): `docker compose exec backend pytest -q apps/cloud_instances/tests/test_resources_phase8.py`
+  - failed before implementation:
+    - no resource persisted by provisioning service
+    - new access/metrics endpoints returned 404.
+- GREEN:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests/test_resources_phase8.py`
+  - passed (3 tests).
+- Lint:
+  - `docker compose exec backend ruff check apps/cloud_instances`
+  - passed.
+- Django health:
+  - `docker compose exec backend python manage.py check`
+  - passed.
+- Combined cloud-instances suite:
+  - `docker compose exec backend pytest -q apps/cloud_instances/tests`
+  - passed.
+- Regression subset:
+  - `docker compose exec backend pytest -q apps/products/tests/test_views.py apps/orders/tests/test_tasks.py`
+  - passed.
+
+### Phase 8 Checklist
+- Files changed: listed above.
+- Migrations added: none.
+- Endpoints added/changed:
+  - `GET /api/v1/cloud-instances/resources/{resource_id}/access`
+  - `GET /api/v1/cloud-instances/resources/{resource_id}/metrics`
+- Manual test steps:
+  - run successful provisioning via service with adapter returning a `resource` payload.
+  - verify `CloudInstanceResource` exists/updated for the subscription.
+  - call access endpoint as owner and verify fields plus `has_credentials=true/false`.
+  - call access endpoint as non-owner and verify 404.
+  - call metrics endpoint and verify stable placeholder payload shape.
+- Sample request/response:
+  - request: `GET /api/v1/cloud-instances/resources/{resource_id}/access`
+  - response excerpt:
+    - `{"resource_id":"...","instance_name":"cml-phase8-vm","access_mode":"web_rdp","has_credentials":true,...}`
+  - request: `GET /api/v1/cloud-instances/resources/{resource_id}/metrics`
+  - response excerpt:
+    - `{"resource_id":"...","source":"placeholder","cpu_usage_percent":null,...}`
+- Risks/assumptions:
+  - metrics endpoint is intentionally placeholder-only in this phase; provider telemetry integration is deferred.
+  - `credential_reference` remains persisted server-side but is intentionally not returned via API payload.
+  - provisioning resource payload validation is minimal and assumes trusted adapter boundary.
 
 ## Verification Checklist Template (Per Phase)
 - Files changed
