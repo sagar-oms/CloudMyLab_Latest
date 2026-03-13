@@ -1,21 +1,66 @@
 "use client";
 
 import { useEffect } from "react";
+import { driver } from "driver.js";
+import "driver.js/dist/driver.css";
 
 const TOUR_KEY = "cloudmylab_tour_done";
+
+const STEPS = [
+    {
+        element: "[data-tour='sidebar']",
+        popover: {
+            title: "Navigation Sidebar",
+            description: "Use the sidebar to navigate between Dashboard, Marketplace, Orders, Support, and Settings.",
+            side: "right" as const,
+            align: "start" as const,
+        },
+    },
+    {
+        element: "[data-tour='marketplace-link']",
+        popover: {
+            title: "Lab Marketplace",
+            description: "Browse and book virtual labs. Filter by duration, type, and price.",
+            side: "right" as const,
+            align: "start" as const,
+        },
+    },
+    {
+        element: "[data-tour='notifications']",
+        popover: {
+            title: "Notifications",
+            description: "Get real-time updates on your lab orders, ticket replies, and system alerts here.",
+            side: "bottom" as const,
+            align: "end" as const,
+        },
+    },
+    {
+        element: "[data-tour='theme-toggle']",
+        popover: {
+            title: "Theme Toggle",
+            description: "Switch between dark and light mode to suit your preference.",
+            side: "bottom" as const,
+            align: "end" as const,
+        },
+    },
+    {
+        element: "[data-tour='user-avatar']",
+        popover: {
+            title: "Your Profile",
+            description: "View your account details and manage your subscription from here.",
+            side: "bottom" as const,
+            align: "end" as const,
+        },
+    },
+];
 
 export function OnboardingTour() {
     useEffect(() => {
         const done = localStorage.getItem(TOUR_KEY);
         if (done) return;
 
-        let driverInstance: { drive: () => void; destroy: () => void } | null = null;
-
-        const initTour = async () => {
-            const { driver } = await import("driver.js");
-            await import("driver.js/dist/driver.css");
-
-            driverInstance = driver({
+        const t = setTimeout(() => {
+            const driverObj = driver({
                 showProgress: true,
                 animate: true,
                 overlayOpacity: 0.6,
@@ -24,61 +69,13 @@ export function OnboardingTour() {
                 doneBtnText: "Finish",
                 onDestroyStarted: () => {
                     localStorage.setItem(TOUR_KEY, "1");
-                    driverInstance?.destroy();
+                    driverObj.destroy();
                 },
-                steps: [
-                    {
-                        element: "[data-tour='sidebar']",
-                        popover: {
-                            title: "Navigation Sidebar",
-                            description: "Use the sidebar to navigate between Dashboard, Marketplace, Orders, Support, and Settings.",
-                            side: "right",
-                            align: "start",
-                        },
-                    },
-                    {
-                        element: "[data-tour='marketplace-link']",
-                        popover: {
-                            title: "Lab Marketplace",
-                            description: "Browse and book virtual labs. Filter by duration, type, and price.",
-                            side: "right",
-                            align: "start",
-                        },
-                    },
-                    {
-                        element: "[data-tour='notifications']",
-                        popover: {
-                            title: "Notifications",
-                            description: "Get real-time updates on your lab orders, ticket replies, and system alerts here.",
-                            side: "bottom",
-                            align: "end",
-                        },
-                    },
-                    {
-                        element: "[data-tour='theme-toggle']",
-                        popover: {
-                            title: "Theme Toggle",
-                            description: "Switch between dark and light mode to suit your preference.",
-                            side: "bottom",
-                            align: "end",
-                        },
-                    },
-                    {
-                        element: "[data-tour='user-avatar']",
-                        popover: {
-                            title: "Your Profile",
-                            description: "View your account details and manage your subscription from here.",
-                            side: "bottom",
-                            align: "end",
-                        },
-                    },
-                ],
+                steps: STEPS,
             });
+            driverObj.drive();
+        }, 1500);
 
-            setTimeout(() => driverInstance?.drive(), 800);
-        };
-
-        const t = setTimeout(() => { void initTour(); }, 1200);
         return () => clearTimeout(t);
     }, []);
 
