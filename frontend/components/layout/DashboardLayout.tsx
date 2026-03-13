@@ -21,7 +21,10 @@ export function DashboardLayout({
         const rawUser = localStorage.getItem("user");
         const token = localStorage.getItem("access_token");
         if (!rawUser || !token) {
-            router.replace("/auth/login");
+            // Only redirect if we're not already heading to login
+            if (typeof window !== "undefined" && !window.location.pathname.startsWith("/auth/")) {
+                router.replace("/auth/login");
+            }
             return;
         }
 
