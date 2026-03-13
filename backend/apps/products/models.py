@@ -36,6 +36,13 @@ class Product(models.Model):
     thumbnail_image = models.ImageField(upload_to="product-thumbnails/", blank=True, null=True)
     thumbnail_focus_x = models.PositiveSmallIntegerField(default=50)
     thumbnail_focus_y = models.PositiveSmallIntegerField(default=50)
+    unl_file = models.FileField(
+        storage="apps.core.storage.EVENGStorage",
+        upload_to="unl-files/",
+        null=True,
+        blank=True,
+        help_text="EVE-NG .unl topology file for this lab product",
+    )
     draft_data = models.JSONField(default=dict, blank=True)
     has_unpublished_changes = models.BooleanField(default=False)
     draft_updated_at = models.DateTimeField(blank=True, null=True)

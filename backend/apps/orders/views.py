@@ -225,11 +225,17 @@ class OrderInvoiceView(APIView):
     @extend_schema(
         tags=["Orders"],
         summary="Download Order Invoice",
-        description="Download an order invoice as CSV for the current customer.",
-        responses={200: OpenApiResponse(description="Invoice CSV download")},
+        description="Download an order invoice as PDF (when MinIO is enabled) or CSV fallback.",
+        responses={200: OpenApiResponse(description="Invoice download")},
     )
     def get(self, request, order_id, *args, **kwargs):
         order = get_object_or_404(Order.objects.prefetch_related("items__product"), id=order_id, customer=request.user)
+
+        # Return PDF via presigned MinIO URL if available
+        invoice = getattr(order, "invoice", None)
+        if invoice and invoice.pdf_file:
+            from django.shortcuts import redirect
+            return redirect(invoice.pdf_file.url)
 
         buffer = StringIO()
         writer = csv.writer(buffer)

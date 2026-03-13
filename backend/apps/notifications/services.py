@@ -15,6 +15,25 @@ from apps.accounts.models import UserRole
 from apps.orders.models import Order, OrderState
 
 
+def generate_and_store_invoice_pdf(order) -> str | None:
+    """Generate PDF from the invoice HTML template, store in MinIO, return presigned URL."""
+    from django.conf import settings
+    if not settings.USE_MINIO:
+        return None
+    from django.core.files.base import ContentFile
+    from weasyprint import HTML
+    from apps.billing.models import Invoice
+
+    items = list(order.items.select_related("product").order_by("created_at"))
+    html_body = get_payment_confirmation_email_html(order, items)
+    pdf_bytes = HTML(string=html_body, base_url=settings.FRONTEND_URL).write_pdf()
+
+    invoice, _ = Invoice.objects.get_or_create(order=order)
+    filename = f"INV-{str(order.id).replace('-', '').upper()[:8]}.pdf"
+    invoice.pdf_file.save(filename, ContentFile(pdf_bytes), save=True)
+    return invoice.pdf_file.url
+
+
 def send_payment_confirmation_email(order) -> int:
     recipient = order.customer.email
     if not recipient:

@@ -30,6 +30,12 @@ class AWXJob(models.Model):
     callback_payload = models.JSONField(default=dict)
     failure_step = models.CharField(max_length=50, blank=True)
     error_message = models.TextField(blank=True)
+    log_file = models.FileField(
+        storage="apps.core.storage.AnsibleLogStorage",
+        upload_to="ansible-logs/%Y/%m/",
+        null=True,
+        blank=True,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

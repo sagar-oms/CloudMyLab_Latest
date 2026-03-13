@@ -37,3 +37,8 @@ sentry-sdk[django]==2.*
 
 # ── Utilities ─────────────────────────────────────────────────
 Pillow==10.*
+
+# ── Object Storage ────────────────────────────────────────────
+django-storages[s3]==1.14.*
+boto3>=1.34,<2
+weasyprint>=62.0

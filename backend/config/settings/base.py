@@ -19,6 +19,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "storages",
     "corsheaders",
     "rest_framework",
     "drf_spectacular",
@@ -168,6 +169,29 @@ UNSPLASH_ACCESS_KEY = config("UNSPLASH_ACCESS_KEY", default="")
 UNSPLASH_SECRET_KEY = config("UNSPLASH_SECRET_KEY", default=config("UNPSLASH_SECRET_KEY", default=""))
 UNSPLASH_BASE_URL = config("UNSPLASH_BASE_URL", default="https://api.unsplash.com")
 UNSPLASH_TIMEOUT_SECONDS = config("UNSPLASH_TIMEOUT_SECONDS", default=30, cast=int)
+
+# ── MinIO / S3 Object Storage ─────────────────────────────────
+USE_MINIO = config("USE_MINIO", default=False, cast=bool)
+MINIO_ENDPOINT_URL = config("MINIO_ENDPOINT_URL", default="http://minio:9000")
+MINIO_PUBLIC_URL = config("MINIO_PUBLIC_URL", default="http://localhost:9000")
+AWS_S3_ENDPOINT_URL = MINIO_ENDPOINT_URL
+AWS_ACCESS_KEY_ID = config("MINIO_ROOT_USER", default="minioadmin")
+AWS_SECRET_ACCESS_KEY = config("MINIO_ROOT_PASSWORD", default="minioadmin")
+AWS_S3_REGION_NAME = config("MINIO_REGION", default="us-east-1")
+AWS_S3_ADDRESSING_STYLE = "path"  # required for MinIO path-style URLs
+AWS_S3_FILE_OVERWRITE = False
+AWS_QUERYSTRING_AUTH = True
+
+MINIO_MEDIA_BUCKET = config("MINIO_MEDIA_BUCKET", default="cloudmylab-media")
+MINIO_EVENG_BUCKET = config("MINIO_EVENG_BUCKET", default="cloudmylab-eveng")
+MINIO_INVOICES_BUCKET = config("MINIO_INVOICES_BUCKET", default="cloudmylab-invoices")
+MINIO_ANSIBLE_LOGS_BUCKET = config("MINIO_ANSIBLE_LOGS_BUCKET", default="cloudmylab-ansible-logs")
+
+if USE_MINIO:
+    STORAGES = {
+        "default": {"BACKEND": "apps.core.storage.MediaStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "CloudMyLab API",

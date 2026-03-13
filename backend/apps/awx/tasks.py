@@ -120,8 +120,10 @@ def run_ansible_job(awx_job_id: str) -> bool:
     output = ""
     status = "failure"
     callback_payload: dict = {}
+    use_minio = getattr(settings, "USE_MINIO", False)
     log_dir = Path(settings.ANSIBLE_LOG_DIR)
-    log_dir.mkdir(parents=True, exist_ok=True)
+    if not use_minio:
+        log_dir.mkdir(parents=True, exist_ok=True)
     log_path = log_dir / f"{awx_job.awx_job_id}.log"
     run_env = dict(os.environ)
     # Prevent ansible from treating an empty vault env var as an executable script path.
@@ -162,7 +164,18 @@ def run_ansible_job(awx_job_id: str) -> bool:
         except Exception:
             pass
 
-    log_path.write_text(output + "\n", encoding="utf-8")
+    if use_minio:
+        from django.core.files.base import ContentFile
+        awx_job.log_file.save(
+            f"{awx_job.awx_job_id}.log",
+            ContentFile(output.encode()),
+            save=True,
+        )
+        log_ref = awx_job.log_file.name
+    else:
+        log_path.write_text(output + "\n", encoding="utf-8")
+        log_ref = str(log_path)
+
     existing_callback = AWXWebhookLog.objects.filter(awx_job_id=awx_job.awx_job_id).order_by("-received_at").first()
     if existing_callback is not None:
         awx_job.refresh_from_db()
@@ -170,7 +183,7 @@ def run_ansible_job(awx_job_id: str) -> bool:
         runner_payload = callback_payload.get("runner")
         if not isinstance(runner_payload, dict):
             runner_payload = {}
-        runner_payload["log_path"] = str(log_path)
+        runner_payload["log_path"] = log_ref
         callback_payload["runner"] = runner_payload
         awx_job.callback_payload = callback_payload
         awx_job.save(update_fields=["callback_payload", "updated_at"])
@@ -181,7 +194,7 @@ def run_ansible_job(awx_job_id: str) -> bool:
         launch_payload=launch_payload,
         status=status,
         output=output,
-        log_path=str(log_path),
+        log_path=log_ref,
     )
 
     awx_job.callback_payload = callback_payload
