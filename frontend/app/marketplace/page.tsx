@@ -7,7 +7,6 @@ import {
     ArrowRight,
     Bookmark,
     CheckCircle2,
-    CalendarClock,
     Check,
     CreditCard,
     ChevronLeft,
@@ -64,7 +63,7 @@ export default function MarketplacePage() {
     const [createOrderError, setCreateOrderError] = useState<string | null>(null);
     const [isSchedulerOpen, setIsSchedulerOpen] = useState(false);
     const [schedulerStep, setSchedulerStep] = useState<"schedule" | "confirm">("schedule");
-    const [paymentMethod, setPaymentMethod] = useState<"credits" | "card">("credits");
+    const [paymentMethod, setPaymentMethod] = useState<"credits" | "card">("card");
 
     const schedulerQuery = useQuery({
         queryKey: ["integrations", "status"],
@@ -249,7 +248,7 @@ export default function MarketplacePage() {
         selectProduct(product);
         setIsSchedulerOpen(true);
         setSchedulerStep("schedule");
-        setPaymentMethod("credits");
+        setPaymentMethod("card");
         if (product.marketplace_status === "OFFLINE") {
             setSlotError("This lab is currently offline. Scheduling and checkout are disabled.");
             return;
@@ -279,6 +278,19 @@ export default function MarketplacePage() {
             timezone: clientTimeZone,
         });
     }
+
+    useEffect(() => {
+        if (!isSchedulerOpen || !selectedProductEffective || selectedProductEffective.marketplace_status === "OFFLINE") {
+            return;
+        }
+        slotMutation.mutate({
+            product: selectedProductEffective,
+            start: startDate,
+            duration: selectedProductEffective.default_duration_days,
+            timezone: clientTimeZone,
+        });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [startDate]);
 
     function createOrderFromSelection(): void {
         if (!selectedProductEffective || !selectedSlot) {
@@ -641,6 +653,8 @@ export default function MarketplacePage() {
                                                         <input
                                                             type="date"
                                                             value={startDate}
+                                                            min={toDateInputValue(new Date())}
+                                                            max={(() => { const d = new Date(); d.setDate(d.getDate() + (schedulerQuery.data?.scheduler.booking_horizon_days ?? 30)); return toDateInputValue(d); })()}
                                                             onChange={(event) => setStartDate(event.target.value)}
                                                             className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50"
                                                         />
@@ -653,15 +667,12 @@ export default function MarketplacePage() {
                                                         </div>
                                                     </div>
 
-                                                    <button
-                                                        type="button"
-                                                        onClick={checkSlots}
-                                                        disabled={selectedProductEffective.marketplace_status === "OFFLINE"}
-                                                        className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#3a63ac] bg-[#102752] px-4 text-sm font-semibold text-slate-100 transition hover:border-[#5c88da] disabled:cursor-not-allowed disabled:opacity-50"
-                                                    >
-                                                        {slotMutation.isPending ? <LoaderCircle size={15} className="animate-spin" /> : <CalendarClock size={15} />}
-                                                        Check Slots
-                                                    </button>
+                                                    {slotMutation.isPending && (
+                                                        <div className="mt-5 flex h-11 items-center justify-center gap-2 text-sm text-slate-400">
+                                                            <LoaderCircle size={15} className="animate-spin" />
+                                                            Loading slots...
+                                                        </div>
+                                                    )}
                                                 </div>
 
                                                 {slotError && (
@@ -812,19 +823,13 @@ export default function MarketplacePage() {
                                                 <div>
                                                     <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">Payment Method</p>
                                                     <div className="mt-2 grid gap-2 md:grid-cols-2">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setPaymentMethod("credits")}
-                                                            className={cn(
-                                                                "rounded-xl border p-3 text-left",
-                                                                paymentMethod === "credits"
-                                                                    ? "border-[#2f76ff] bg-[#14326b] text-white"
-                                                                    : "border-[#2d446f] bg-[#102041] text-slate-300"
-                                                            )}
-                                                        >
-                                                            <p className="text-sm font-semibold">Pay with Credits</p>
-                                                            <p className="mt-1 text-xs text-slate-300">Available balance: $425.50</p>
-                                                        </button>
+                                                        <div className="relative rounded-xl border border-[#2d446f] bg-[#102041] p-3 text-left opacity-60 cursor-not-allowed">
+                                                            <p className="text-sm font-semibold text-slate-300">Pay with Credits</p>
+                                                            <p className="mt-1 text-xs text-slate-400">Coming soon</p>
+                                                            <span className="absolute right-2 top-2 rounded-full border border-amber-500/50 bg-amber-950/50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
+                                                                Coming Soon
+                                                            </span>
+                                                        </div>
                                                         <button
                                                             type="button"
                                                             onClick={() => setPaymentMethod("card")}

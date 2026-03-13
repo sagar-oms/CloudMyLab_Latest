@@ -7,7 +7,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import {
     ArrowRight,
-    CalendarClock,
     Check,
     ChevronRight,
     CircleCheck,
@@ -267,16 +266,13 @@ export default function MarketplaceProductDetailsPage() {
     const fixedDurationDays = product?.default_duration_days ?? 1;
     const aboutBlocks = useMemo(() => (product ? aboutParagraphs(product) : []), [product]);
 
-    function checkSlots(): void {
-        if (!product) {
+    useEffect(() => {
+        if (!product || product.marketplace_status === "OFFLINE" || !initialSlotsLoadedFor.current) {
             return;
         }
-        if (product.marketplace_status === "OFFLINE") {
-            setSlotError("This lab is currently offline. Scheduling and checkout are disabled.");
-            return;
-        }
-        slotMutation.mutate({ start: startDate, duration: fixedDurationDays, timezone: clientTimeZone });
-    }
+        slotMutation.mutate({ start: startDate, duration: product.default_duration_days, timezone: clientTimeZone });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [startDate]);
 
     function createOrder(): void {
         if (!product || !selectedSlot) {
@@ -453,6 +449,8 @@ export default function MarketplaceProductDetailsPage() {
                                         <input
                                             type="date"
                                             value={startDate}
+                                            min={toDateInputValue(new Date())}
+                                            max={(() => { const d = new Date(); d.setDate(d.getDate() + (schedulerQuery.data?.scheduler.booking_horizon_days ?? 30)); return toDateInputValue(d); })()}
                                             onChange={(event) => setStartDate(event.target.value)}
                                             className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/50"
                                         />
@@ -465,15 +463,12 @@ export default function MarketplaceProductDetailsPage() {
                                         </div>
                                     </div>
 
-                                    <button
-                                        type="button"
-                                        onClick={checkSlots}
-                                        disabled={isOffline}
-                                        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#3a63ac] bg-[#102752] px-4 text-sm font-semibold text-slate-100 transition hover:border-[#5c88da] disabled:cursor-not-allowed disabled:opacity-60"
-                                    >
-                                        {slotMutation.isPending ? <LoaderCircle size={15} className="animate-spin" /> : <CalendarClock size={15} />}
-                                        Check Slot Availability
-                                    </button>
+                                    {slotMutation.isPending && (
+                                        <div className="inline-flex h-11 w-full items-center justify-center gap-2 text-sm text-slate-400">
+                                            <LoaderCircle size={15} className="animate-spin" />
+                                            Loading slots...
+                                        </div>
+                                    )}
 
                                     {slotError && (
                                         <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 px-3 py-2 text-sm text-rose-200">
