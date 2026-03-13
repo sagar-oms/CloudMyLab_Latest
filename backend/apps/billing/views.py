@@ -21,6 +21,7 @@ from apps.billing.models import StripeWebhookLog
 from apps.billing.serializers import ApplyCouponSerializer, CheckoutSessionSerializer
 from apps.billing.stripe_service import StripeService
 from apps.orders.models import Order, OrderExtension, OrderState, TriggeredBy
+from apps.notifications.services import send_payment_confirmation_email
 from apps.orders.services import InvalidStateTransitionError, OrderStateMachine
 
 StripeWebhookPayloadSerializer = inline_serializer(
@@ -236,6 +237,8 @@ class StripeWebhookView(APIView):
                 order.items.update(state=OrderState.PROVISIONING_SCHEDULED, updated_at=timezone.now())
         except InvalidStateTransitionError:
             return
+
+        send_payment_confirmation_email(order)
 
     @staticmethod
     def _handle_extension_payment_succeeded(data_object: dict, metadata: dict) -> None:

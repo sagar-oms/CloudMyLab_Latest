@@ -3,12 +3,36 @@ from __future__ import annotations
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives, send_mail
 from django.db.models import Max
 from django.utils import timezone
 
+from apps.accounts.email_templates import (
+    get_payment_confirmation_email_html,
+    get_payment_confirmation_email_text,
+)
 from apps.accounts.models import UserRole
 from apps.orders.models import Order, OrderState
+
+
+def send_payment_confirmation_email(order) -> int:
+    recipient = order.customer.email
+    if not recipient:
+        return 0
+
+    items = list(order.items.select_related("product").order_by("created_at"))
+    text_body = get_payment_confirmation_email_text(order, items)
+    html_body = get_payment_confirmation_email_html(order, items)
+
+    msg = EmailMultiAlternatives(
+        subject=f"[CloudMyLab] Payment Confirmed - Order INV-{str(order.id).upper()[:8]}",
+        body=text_body,
+        from_email=None,
+        to=[recipient],
+    )
+    msg.attach_alternative(html_body, "text/html")
+    msg.send(fail_silently=True)
+    return 1
 
 
 def send_staff_qa_ready_email(order) -> int:
