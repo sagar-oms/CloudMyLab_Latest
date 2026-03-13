@@ -1,0 +1,6 @@
+{
+  "projectId": "",
+  "projectName": "CloudMyLab Cloud Instances UI",
+  "fallbackProjectId": "15994102999124850561",
+  "notes": "Set projectId after Stitch MCP auth; fallbackProjectId points to the current shared project."
+}
