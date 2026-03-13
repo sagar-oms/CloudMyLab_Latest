@@ -33,7 +33,7 @@ const api = axios.create({
 });
 
 const PUBLIC_API_PATTERNS: RegExp[] = [
-    /^\/api\/v1\/auth\/(login|staff-login|register|verify-email|refresh|logout)$/,
+    /^\/api\/v1\/auth\/(login|staff-login|register|verify-email|refresh|logout|forgot-password|reset-password)$/,
     /^\/api\/v1\/products$/,
     /^\/api\/v1\/products\/[^/]+$/,
     /^\/api\/v1\/products\/[^/]+\/schedule-slots$/,

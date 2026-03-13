@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import logging
 import secrets
 from dataclasses import dataclass
 from datetime import timedelta
+
+logger = logging.getLogger(__name__)
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
@@ -10,8 +13,13 @@ from django.utils import timezone
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.accounts.email_templates import get_verification_email_body, get_verification_email_html
-from apps.accounts.models import EmailVerificationToken, User, UserRole
+from apps.accounts.email_templates import (
+    get_password_reset_email_body,
+    get_password_reset_email_html,
+    get_verification_email_body,
+    get_verification_email_html,
+)
+from apps.accounts.models import EmailVerificationToken, PasswordResetToken, User, UserRole
 
 
 class AuthServiceError(Exception):
@@ -31,6 +39,10 @@ class RoleNotAllowedError(AuthServiceError):
 
 
 class EmailNotVerifiedError(AuthServiceError):
+    pass
+
+
+class PasswordResetError(AuthServiceError):
     pass
 
 
@@ -137,6 +149,65 @@ class AuthService:
             path="/",
             samesite="Lax",
         )
+
+    def request_password_reset(self, *, email: str) -> None:
+        try:
+            user = User.objects.get(email=email.lower())
+        except User.DoesNotExist:
+            return  # silently ignore unknown emails
+        reset_token = self._create_or_rotate_password_reset_token(user)
+        try:
+            self._send_password_reset_email(user, reset_token.token)
+        except Exception:
+            logger.exception("Failed to send password reset email to %s", user.email)
+
+    def confirm_password_reset(self, *, email: str, token: str, new_password: str) -> None:
+        try:
+            user = User.objects.get(email=email.lower())
+        except User.DoesNotExist as exc:
+            raise PasswordResetError("Invalid reset credentials") from exc
+
+        try:
+            reset = user.password_reset_token
+        except PasswordResetToken.DoesNotExist as exc:
+            raise PasswordResetError("Reset token does not exist") from exc
+
+        if reset.used_at is not None:
+            raise PasswordResetError("Reset token has already been used")
+        if reset.expires_at <= timezone.now():
+            raise PasswordResetError("Reset token has expired")
+        if not secrets.compare_digest(reset.token, token):
+            raise PasswordResetError("Invalid reset credentials")
+
+        reset.used_at = timezone.now()
+        reset.save(update_fields=["used_at", "updated_at"])
+        user.set_password(new_password)
+        user.save(update_fields=["password", "updated_at"])
+
+    def _create_or_rotate_password_reset_token(self, user: User) -> PasswordResetToken:
+        token = secrets.token_urlsafe(32)
+        expires_at = timezone.now() + timedelta(hours=1)
+        reset, _ = PasswordResetToken.objects.update_or_create(
+            user=user,
+            defaults={"token": token, "expires_at": expires_at, "used_at": None},
+        )
+        return reset
+
+    @staticmethod
+    def _send_password_reset_email(user: User, token: str) -> None:
+        from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@cloudmylab.local")
+        subject = "CloudMyLab - Password Reset Request"
+        text_content = get_password_reset_email_body(token, user.email)
+        html_content = get_password_reset_email_html(token, user.email)
+
+        msg = EmailMultiAlternatives(
+            subject=subject,
+            body=text_content,
+            from_email=from_email,
+            to=[user.email],
+        )
+        msg.attach_alternative(html_content, "text/html")
+        msg.send(fail_silently=False)
 
     def _create_or_rotate_verification_token(self, user: User) -> EmailVerificationToken:
         token = secrets.token_urlsafe(32)

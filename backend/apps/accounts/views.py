@@ -15,11 +15,13 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import UserRole
 from apps.accounts.serializers import (
+    ForgotPasswordSerializer,
     LoginSerializer,
     PasswordChangeSerializer,
     ProfileBillingSerializer,
     ProfileUpdateSerializer,
     RegisterSerializer,
+    ResetPasswordSerializer,
     UserSerializer,
     VerifyEmailSerializer,
 )
@@ -28,6 +30,7 @@ from apps.accounts.services import (
     AuthService,
     EmailNotVerifiedError,
     EmailVerificationError,
+    PasswordResetError,
     RoleNotAllowedError,
 )
 from apps.orders.models import Order, OrderExtension
@@ -242,6 +245,51 @@ class ProfileView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(UserSerializer(request.user).data, status=status.HTTP_200_OK)
+
+
+@extend_schema_view(
+    post=extend_schema(
+        tags=["Auth"],
+        summary="Forgot Password",
+        description="Request a password reset email. Always returns 200 to avoid user enumeration.",
+        request=ForgotPasswordSerializer,
+        responses={200: AuthSuccessMessageSerializer},
+    )
+)
+class ForgotPasswordView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request, *args, **kwargs):
+        serializer = ForgotPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        auth_service.request_password_reset(email=serializer.validated_data["email"])
+        return Response({"message": "If an account exists, a reset email has been sent."}, status=status.HTTP_200_OK)
+
+
+@extend_schema_view(
+    post=extend_schema(
+        tags=["Auth"],
+        summary="Reset Password",
+        description="Reset password using the token sent by email.",
+        request=ResetPasswordSerializer,
+        responses={200: AuthSuccessMessageSerializer, 400: OpenApiResponse(description="Invalid/expired token")},
+    )
+)
+class ResetPasswordView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request, *args, **kwargs):
+        serializer = ResetPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            auth_service.confirm_password_reset(
+                email=serializer.validated_data["email"],
+                token=serializer.validated_data["token"],
+                new_password=serializer.validated_data["new_password"],
+            )
+        except PasswordResetError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"message": "Password reset successfully."}, status=status.HTTP_200_OK)
 
 
 @extend_schema_view(
