@@ -16,14 +16,56 @@ const STEPS: Step[] = [
     {
         target: "[data-tour='sidebar']",
         title: "Navigation Sidebar",
-        description: "Use the sidebar to navigate between Dashboard, Marketplace, Orders, Support, and Settings.",
+        description: "Your main navigation hub. All pages are accessible from here — let's walk through each one.",
+        side: "right",
+    },
+    {
+        target: "[data-tour='nav-dashboard']",
+        title: "Dashboard",
+        description: "Your home base. See an overview of active labs, recent orders, usage stats, and quick actions at a glance.",
         side: "right",
     },
     {
         target: "[data-tour='marketplace-link']",
         title: "Lab Marketplace",
-        description: "Browse and book virtual labs. Filter by duration, type, and price.",
+        description: "Browse and book virtual labs. Filter by duration, type, and price. New labs are added regularly.",
         side: "right",
+    },
+    {
+        target: "[data-tour='nav-custom-lab']",
+        title: "Custom Lab",
+        description: "Need something specific? Request a fully customised lab environment tailored to your requirements.",
+        side: "right",
+    },
+    {
+        target: "[data-tour='nav-cloud-instances']",
+        title: "Cloud Instances",
+        description: "Manage your active cloud lab instances — view status, connect, upgrade, or terminate them from one place.",
+        side: "right",
+    },
+    {
+        target: "[data-tour='nav-order-history']",
+        title: "Order History",
+        description: "View all past and active lab orders, track provisioning status, and download invoices.",
+        side: "right",
+    },
+    {
+        target: "[data-tour='nav-support']",
+        title: "Support",
+        description: "Open a support ticket, check the status of existing tickets, or chat with our team for help with any issue.",
+        side: "right",
+    },
+    {
+        target: "[data-tour='nav-settings']",
+        title: "Settings",
+        description: "Manage your profile, change your password, update billing details, and configure notification preferences.",
+        side: "right",
+    },
+    {
+        target: "[data-tour='nav-quota']",
+        title: "Monthly Quota",
+        description: "Track your credit usage for the month here. Upgrade your plan anytime to get more lab hours.",
+        side: "top",
     },
     {
         target: "[data-tour='notifications']",
@@ -40,7 +82,7 @@ const STEPS: Step[] = [
     {
         target: "[data-tour='user-avatar']",
         title: "Your Profile",
-        description: "View your account details and manage your subscription from here.",
+        description: "View your account details, manage your subscription, and sign out from here.",
         side: "bottom",
     },
 ];

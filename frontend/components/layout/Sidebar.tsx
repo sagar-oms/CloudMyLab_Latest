@@ -11,6 +11,7 @@ import {
     LayoutDashboard,
     Library,
     ListChecks,
+    Monitor,
     ServerCog,
     Settings,
     ShoppingBag,
@@ -31,6 +32,7 @@ const sidebarItems: SidebarItem[] = [
     { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard, roles: ["CUSTOMER", "L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
     { title: "Marketplace", href: "/marketplace", icon: ShoppingBag, roles: ["CUSTOMER"] },
     { title: "Custom Lab", href: "/custom-lab", icon: DraftingCompass, roles: ["CUSTOMER"] },
+    { title: "Cloud Instances", href: "/cloud-instances", icon: Monitor, roles: ["CUSTOMER"] },
     { title: "Order History", href: "/orders/history", icon: History, roles: ["CUSTOMER"] },
     { title: "Support", href: "/support", icon: MessageSquareText, roles: ["CUSTOMER"] },
     { title: "Support Queue", href: "/admin/queue", icon: Library, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
@@ -93,7 +95,23 @@ export function Sidebar({ role }: { role: UserRole }) {
                         <Link
                             key={`${item.href}-${item.title}`}
                             href={item.href}
-                            data-tour={item.href === "/marketplace" ? "marketplace-link" : undefined}
+                            data-tour={
+                                item.href === "/dashboard" ? "nav-dashboard" :
+                                item.href === "/marketplace" ? "marketplace-link" :
+                                item.href === "/custom-lab" ? "nav-custom-lab" :
+                                item.href === "/cloud-instances" ? "nav-cloud-instances" :
+                                item.href === "/orders/history" ? "nav-order-history" :
+                                item.href === "/support" ? "nav-support" :
+                                item.href === "/admin/queue" ? "nav-queue" :
+                                item.href === "/admin/roster" ? "nav-roster" :
+                                item.href === "/admin/support" ? "nav-inbox" :
+                                item.href === "/admin/health" ? "nav-observability" :
+                                item.href === "/admin/stripe" ? "nav-stripe" :
+                                item.href === "/admin/labs" ? "nav-labs" :
+                                item.href === "/admin/qa-templates" ? "nav-qa" :
+                                item.href === "/settings" ? "nav-settings" :
+                                undefined
+                            }
                             className={cn(
                                 "group flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-semibold transition",
                                 active
@@ -114,7 +132,7 @@ export function Sidebar({ role }: { role: UserRole }) {
             </nav>
 
             <div className="p-4">
-                <div className="rounded-2xl border border-[#1f3158] bg-gradient-to-b from-[#101d3a] to-[#0d1730] p-4">
+                <div data-tour="nav-quota" className="rounded-2xl border border-[#1f3158] bg-gradient-to-b from-[#101d3a] to-[#0d1730] p-4">
                     <p className="text-xs font-semibold text-slate-400">{usage.title}</p>
                     <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#1a2b4e]">
                         <div className="h-full rounded-full bg-gradient-to-r from-[#1f67ff] to-[#2f87ff]" style={{ width: `${usage.percentage}%` }} />

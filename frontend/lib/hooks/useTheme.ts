@@ -12,7 +12,6 @@ export function useTheme() {
         const resolved = stored ?? "dark";
         setTheme(resolved);
         document.documentElement.classList.toggle("dark", resolved === "dark");
-        document.documentElement.classList.toggle("light", resolved === "light");
     }, []);
 
     const toggle = () => {
@@ -20,7 +19,6 @@ export function useTheme() {
         setTheme(next);
         localStorage.setItem("theme", next);
         document.documentElement.classList.toggle("dark", next === "dark");
-        document.documentElement.classList.toggle("light", next === "light");
     };
 
     return { theme, toggle };
