@@ -1,98 +1,155 @@
 "use client";
 
-import { useEffect } from "react";
-import { driver } from "driver.js";
-import "driver.js/dist/driver.css";
+import { useEffect, useRef, useState } from "react";
+import { X, ChevronRight, ChevronLeft } from "lucide-react";
 
 const TOUR_KEY = "cloudmylab_tour_done";
 
-const STEPS = [
+interface Step {
+    target: string;
+    title: string;
+    description: string;
+    side?: "right" | "bottom" | "left" | "top";
+}
+
+const STEPS: Step[] = [
     {
-        element: "[data-tour='sidebar']",
-        popover: {
-            title: "Navigation Sidebar",
-            description: "Use the sidebar to navigate between Dashboard, Marketplace, Orders, Support, and Settings.",
-            side: "right" as const,
-            align: "start" as const,
-        },
+        target: "[data-tour='sidebar']",
+        title: "Navigation Sidebar",
+        description: "Use the sidebar to navigate between Dashboard, Marketplace, Orders, Support, and Settings.",
+        side: "right",
     },
     {
-        element: "[data-tour='marketplace-link']",
-        popover: {
-            title: "Lab Marketplace",
-            description: "Browse and book virtual labs. Filter by duration, type, and price.",
-            side: "right" as const,
-            align: "start" as const,
-        },
+        target: "[data-tour='marketplace-link']",
+        title: "Lab Marketplace",
+        description: "Browse and book virtual labs. Filter by duration, type, and price.",
+        side: "right",
     },
     {
-        element: "[data-tour='notifications']",
-        popover: {
-            title: "Notifications",
-            description: "Get real-time updates on your lab orders, ticket replies, and system alerts here.",
-            side: "bottom" as const,
-            align: "end" as const,
-        },
+        target: "[data-tour='notifications']",
+        title: "Notifications",
+        description: "Get real-time updates on your lab orders, ticket replies, and system alerts here.",
+        side: "bottom",
     },
     {
-        element: "[data-tour='theme-toggle']",
-        popover: {
-            title: "Theme Toggle",
-            description: "Switch between dark and light mode to suit your preference.",
-            side: "bottom" as const,
-            align: "end" as const,
-        },
+        target: "[data-tour='theme-toggle']",
+        title: "Theme Toggle",
+        description: "Switch between dark and light mode to suit your preference.",
+        side: "bottom",
     },
     {
-        element: "[data-tour='user-avatar']",
-        popover: {
-            title: "Your Profile",
-            description: "View your account details and manage your subscription from here.",
-            side: "bottom" as const,
-            align: "end" as const,
-        },
+        target: "[data-tour='user-avatar']",
+        title: "Your Profile",
+        description: "View your account details and manage your subscription from here.",
+        side: "bottom",
     },
 ];
 
-export function OnboardingTour() {
-    useEffect(() => {
-        const done = localStorage.getItem(TOUR_KEY);
-        if (done) return;
+interface Rect { top: number; left: number; width: number; height: number }
 
-        const t = setTimeout(() => {
-            const driverObj = driver({
-                showProgress: true,
-                animate: true,
-                overlayOpacity: 0.6,
-                nextBtnText: "Next →",
-                prevBtnText: "← Back",
-                doneBtnText: "Finish",
-                onDestroyStarted: () => {
-                    localStorage.setItem(TOUR_KEY, "1");
-                    driverObj.destroy();
-                },
-                steps: STEPS,
-            });
-            driverObj.drive();
-        }, 1500);
-
-        return () => clearTimeout(t);
-    }, []);
-
-    return null;
+function getPopoverStyle(rect: Rect, side: Step["side"]): React.CSSProperties {
+    const gap = 12;
+    const popW = 288;
+    switch (side) {
+        case "right":
+            return { position: "fixed", top: rect.top, left: rect.left + rect.width + gap, width: popW };
+        case "left":
+            return { position: "fixed", top: rect.top, left: rect.left - popW - gap, width: popW };
+        case "top":
+            return { position: "fixed", top: rect.top - gap - 140, left: Math.max(8, rect.left + rect.width / 2 - popW / 2), width: popW };
+        case "bottom":
+        default:
+            return { position: "fixed", top: rect.bottom + gap, left: Math.max(8, rect.left + rect.width / 2 - popW / 2), width: popW };
+    }
 }
 
-/** Button to manually re-trigger the tour */
+export function OnboardingTour() {
+    const [step, setStep] = useState(-1);
+    const [rect, setRect] = useState<Rect | null>(null);
+    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        if (localStorage.getItem(TOUR_KEY)) return;
+        timerRef.current = setTimeout(() => setStep(0), 1500);
+        return () => { if (timerRef.current) clearTimeout(timerRef.current); };
+    }, []);
+
+    useEffect(() => {
+        if (step < 0 || step >= STEPS.length) return;
+        const el = document.querySelector(STEPS[step].target);
+        if (el) {
+            const r = el.getBoundingClientRect();
+            setRect({ top: r.top, left: r.left, width: r.width, height: r.height });
+            el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        } else {
+            setRect(null);
+        }
+    }, [step]);
+
+    const dismiss = () => {
+        localStorage.setItem(TOUR_KEY, "1");
+        setStep(-1);
+    };
+
+    const next = () => step < STEPS.length - 1 ? setStep(s => s + 1) : dismiss();
+    const prev = () => step > 0 && setStep(s => s - 1);
+
+    if (step < 0 || step >= STEPS.length) return null;
+
+    const current = STEPS[step];
+
+    return (
+        <>
+            {/* Overlay */}
+            <div className="fixed inset-0 z-[9998] bg-black/55 pointer-events-none" />
+
+            {/* Highlight ring */}
+            {rect && (
+                <div
+                    className="fixed z-[9999] rounded-lg ring-2 ring-blue-400 pointer-events-none"
+                    style={{ top: rect.top - 3, left: rect.left - 3, width: rect.width + 6, height: rect.height + 6 }}
+                />
+            )}
+
+            {/* Popover */}
+            {rect && (
+                <div
+                    className="z-[10000] rounded-xl border border-blue-500/40 bg-[#0d1f44] shadow-2xl shadow-blue-900/50 p-4"
+                    style={getPopoverStyle(rect, current.side)}
+                >
+                    <div className="flex items-start justify-between gap-2 mb-2">
+                        <h3 className="text-sm font-semibold text-slate-100">{current.title}</h3>
+                        <button onClick={dismiss} className="text-slate-400 hover:text-slate-200 transition shrink-0">
+                            <X size={14} />
+                        </button>
+                    </div>
+                    <p className="text-xs text-slate-300 leading-relaxed mb-4">{current.description}</p>
+                    <div className="flex items-center justify-between">
+                        <span className="text-[10px] text-slate-500">{step + 1} / {STEPS.length}</span>
+                        <div className="flex gap-2">
+                            {step > 0 && (
+                                <button onClick={prev} className="flex items-center gap-1 rounded-full border border-slate-600 px-2.5 py-1 text-xs text-slate-300 hover:text-white transition">
+                                    <ChevronLeft size={12} /> Back
+                                </button>
+                            )}
+                            <button onClick={next} className="flex items-center gap-1 rounded-full bg-blue-600 hover:bg-blue-500 px-3 py-1 text-xs font-semibold text-white transition">
+                                {step < STEPS.length - 1 ? <><span>Next</span><ChevronRight size={12} /></> : "Finish"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </>
+    );
+}
+
 export function RestartTourButton() {
     const restart = () => {
         localStorage.removeItem(TOUR_KEY);
         window.location.reload();
     };
     return (
-        <button
-            onClick={restart}
-            className="text-xs text-blue-400 hover:text-blue-300 underline transition"
-        >
+        <button onClick={restart} className="text-xs text-blue-400 hover:text-blue-300 underline transition">
             Restart tour
         </button>
     );
