@@ -14,6 +14,7 @@ export function DashboardLayout({
     role?: UserRole
 }) {
     const [resolvedRole, setResolvedRole] = useState<UserRole>(role);
+    const [authChecked, setAuthChecked] = useState(false);
     const router = useRouter();
 
     useEffect(() => {
@@ -28,14 +29,15 @@ export function DashboardLayout({
             const parsed = JSON.parse(rawUser) as Partial<AuthUser>;
             if (isUserRole(parsed.role)) {
                 setResolvedRole(parsed.role);
-                return;
             }
         } catch {
             // Keep fallback role when local user parsing fails.
         }
 
-        setResolvedRole(role);
+        setAuthChecked(true);
     }, [role]);
+
+    if (!authChecked) return null;
 
     return (
         <div className="flex h-screen overflow-hidden bg-[#040b1f] text-slate-50">
