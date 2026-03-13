@@ -3,6 +3,7 @@
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
 import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AuthUser, isUserRole, UserRole } from "@/lib/types";
 
 export function DashboardLayout({
@@ -13,11 +14,13 @@ export function DashboardLayout({
     role?: UserRole
 }) {
     const [resolvedRole, setResolvedRole] = useState<UserRole>(role);
+    const router = useRouter();
 
     useEffect(() => {
         const rawUser = localStorage.getItem("user");
-        if (!rawUser) {
-            setResolvedRole(role);
+        const token = localStorage.getItem("access_token");
+        if (!rawUser || !token) {
+            router.replace("/auth/login");
             return;
         }
 
