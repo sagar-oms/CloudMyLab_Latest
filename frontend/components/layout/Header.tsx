@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell, LogOut, Search } from "lucide-react";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useSupportSummary } from "@/lib/hooks/useSupportSummary";
@@ -202,9 +203,14 @@ export function Header() {
                             {role.replace("_", " ")}
                         </span>
 
+                        <span data-tour="theme-toggle">
+                            <ThemeToggle />
+                        </span>
+
                         <button
                             type="button"
                             aria-label="Notifications"
+                            data-tour="notifications"
                             className="relative rounded-full p-2 text-slate-300 transition hover:bg-[#101f3c] hover:text-white"
                         >
                             <Bell size={18} />
@@ -222,7 +228,7 @@ export function Header() {
                                 <p className="max-w-[170px] truncate text-sm font-semibold text-slate-100">{fullName}</p>
                                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Enterprise Plan</p>
                             </div>
-                            <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#244173] bg-[#122447] text-sm font-bold text-slate-100">
+                            <div data-tour="user-avatar" className="flex h-10 w-10 items-center justify-center rounded-full border border-[#244173] bg-[#122447] text-sm font-bold text-slate-100">
                                 {initials}
                             </div>
                         </div>

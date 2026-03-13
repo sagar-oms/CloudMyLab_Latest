@@ -68,7 +68,7 @@ export function Sidebar({ role }: { role: UserRole }) {
     const { summary } = useSupportSummary();
 
     return (
-        <aside className="hidden h-screen w-[268px] shrink-0 border-r border-[#1a2949] bg-[#070f24] lg:flex lg:flex-col">
+        <aside data-tour="sidebar" className="hidden h-screen w-[268px] shrink-0 border-r border-[#1a2949] bg-[#070f24] lg:flex lg:flex-col">
             <div className="px-5 py-6">
                 <div className="flex items-center gap-3">
                     <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[#1b3e83] bg-gradient-to-br from-[#1f67ff] to-[#0f3da8] shadow-[0_12px_30px_-18px_rgba(35,106,255,0.95)]">
@@ -93,6 +93,7 @@ export function Sidebar({ role }: { role: UserRole }) {
                         <Link
                             key={`${item.href}-${item.title}`}
                             href={item.href}
+                            data-tour={item.href === "/marketplace" ? "marketplace-link" : undefined}
                             className={cn(
                                 "group flex items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-semibold transition",
                                 active

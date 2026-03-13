@@ -3,7 +3,8 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
+  :root,
+  .dark {
     --background: 222.2 84% 4.9%;
     --foreground: 210 40% 98%;
 
@@ -39,6 +40,41 @@
     --emerald-glow: 142.1 70.6% 45.3%;
     --amber-glow: 37.9 92.1% 50.2%;
     --rose-glow: 346.8 77.2% 49.8%;
+  }
+
+  .light {
+    --background: 0 0% 98%;
+    --foreground: 222.2 84% 4.9%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 84% 4.9%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 84% 4.9%;
+
+    --primary: 226.3 70.6% 50%;
+    --primary-foreground: 210 40% 98%;
+
+    --secondary: 210 40% 92%;
+    --secondary-foreground: 222.2 84% 4.9%;
+
+    --muted: 210 40% 94%;
+    --muted-foreground: 215 16% 40%;
+
+    --accent: 210 40% 92%;
+    --accent-foreground: 222.2 84% 4.9%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 214.3 31.8% 82%;
+    --input: 214.3 31.8% 82%;
+    --ring: 226.3 70.6% 50%;
+
+    --slate-glow: 226.3 70.6% 50%;
+    --emerald-glow: 142.1 70.6% 40%;
+    --amber-glow: 37.9 92.1% 45%;
+    --rose-glow: 346.8 77.2% 45%;
   }
 }
 

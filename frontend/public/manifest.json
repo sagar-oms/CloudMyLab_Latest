@@ -1,0 +1,42 @@
+{
+  "name": "CloudMyLab",
+  "short_name": "CloudMyLab",
+  "description": "Next-gen lab virtualization platform",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#040b1f",
+  "theme_color": "#040b1f",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable any"
+    },
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable any"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Dashboard",
+      "url": "/dashboard",
+      "description": "Go to dashboard"
+    },
+    {
+      "name": "Marketplace",
+      "url": "/marketplace",
+      "description": "Browse lab marketplace"
+    }
+  ]
+}

@@ -2,6 +2,8 @@
 
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
+import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
+import { OnboardingTour } from "@/components/ui/OnboardingTour";
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AuthUser, isUserRole, UserRole } from "@/lib/types";
@@ -44,10 +46,12 @@ export function DashboardLayout({
 
     return (
         <div className="flex h-screen overflow-hidden bg-[#040b1f] text-slate-50">
+            <OnboardingTour />
             <Sidebar role={resolvedRole} />
             <div className="flex flex-col flex-1 min-w-0">
                 <Header />
                 <main className="flex-1 overflow-y-auto bg-[radial-gradient(80%_120%_at_50%_-10%,#0d1f44_0%,#040b1f_55%)] p-4 lg:p-8">
+                    <Breadcrumbs />
                     {children}
                 </main>
             </div>
