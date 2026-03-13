@@ -5,11 +5,12 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from django.conf import settings
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives
 from django.utils import timezone
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.accounts.email_templates import get_verification_email_body, get_verification_email_html
 from apps.accounts.models import EmailVerificationToken, User, UserRole
 
 
@@ -148,10 +149,16 @@ class AuthService:
 
     @staticmethod
     def _send_verification_email(user: User, token: str) -> None:
-        send_mail(
-            subject="CloudMyLab email verification",
-            message=f"Use this token to verify your email: {token}",
-            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@cloudmylab.local"),
-            recipient_list=[user.email],
-            fail_silently=False,
+        from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@cloudmylab.local")
+        subject = "CloudMyLab - Verify Your Email Address"
+        text_content = get_verification_email_body(token, user.email)
+        html_content = get_verification_email_html(token, user.email)
+
+        msg = EmailMultiAlternatives(
+            subject=subject,
+            body=text_content,
+            from_email=from_email,
+            to=[user.email],
         )
+        msg.attach_alternative(html_content, "text/html")
+        msg.send(fail_silently=False)

@@ -398,3 +398,35 @@ def test_profile_billing_returns_order_and_extension_transactions():
     assert payload["summary"]["transaction_count"] == 2
     assert len(payload["transactions"]) == 2
     assert {entry["type"] for entry in payload["transactions"]} == {"ORDER", "EXTENSION"}
+
+
+@patch("apps.accounts.services.EmailMultiAlternatives.send")
+def test_register_sends_html_email_with_verification_token(_send_mock):
+    client = APIClient()
+
+    response = client.post(
+        "/api/v1/auth/register",
+        {
+            "email": "verify-html@example.com",
+            "password": "StrongPass123",
+            "first_name": "Email",
+            "last_name": "Tester",
+            "phone": "",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    assert _send_mock.called
+
+    # Verify email was sent with both text and HTML
+    call_args = _send_mock.call_args
+    assert call_args is not None
+    email_msg = call_args[0][0] if call_args[0] else None
+    assert email_msg is not None
+
+    user = User.objects.get(email="verify-html@example.com")
+    token = EmailVerificationToken.objects.get(user=user)
+
+    # Verify token is in the email alternatives (HTML version)
+    assert token.token in str(email_msg.alternatives)

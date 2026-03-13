@@ -155,6 +155,7 @@ ANSIBLE_JOB_TIMEOUT_SECONDS = config("ANSIBLE_JOB_TIMEOUT_SECONDS", default=5400
 ANSIBLE_LOG_DIR = config("ANSIBLE_LOG_DIR", default="/tmp/ansible-job-logs")
 ENABLE_ADMIN_DEV_ENDPOINTS = config("ENABLE_ADMIN_DEV_ENDPOINTS", default=False, cast=bool)
 DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="noreply@cloudmylab.local")
+FRONTEND_URL = config("FRONTEND_URL", default="http://localhost:3000")
 UNSPLASH_APP_ID = config("UNSPLASH_APP_ID", default="")
 UNSPLASH_ACCESS_KEY = config("UNSPLASH_ACCESS_KEY", default="")
 # Allow typo fallback from existing envs to avoid breaking current setups.
