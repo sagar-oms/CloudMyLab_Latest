@@ -90,7 +90,9 @@ export function Sidebar({ role }: { role: UserRole }) {
                         ? summary.customerSupportBadge
                         : item.href === "/admin/support"
                             ? summary.staffInboxBadge
-                            : 0;
+                            : item.href === "/admin/queue"
+                                ? summary.newOrdersCount
+                                : 0;
                     return (
                         <Link
                             key={`${item.href}-${item.title}`}

@@ -72,7 +72,6 @@ interface OrderDetailResponse {
     state_history: OrderHistoryEntry[];
     invoice: {
         invoice_number: string;
-        pdf_url: string;
         issued_at: string;
     } | null;
     lab_credentials: {
@@ -259,6 +258,7 @@ function canViewCustomerAccess(state: string | undefined): boolean {
 }
 
 function readAccessFields(
+    order: OrderDetailResponse | undefined,
     primaryItem: OrderItemDetail | undefined,
     options?: { gatedByLifecycle?: boolean }
 ): Array<{
@@ -271,26 +271,8 @@ function readAccessFields(
         return [];
     }
 
-    if (options?.gatedByLifecycle) {
-        return [
-            {
-                key: "pending",
-                title: "Access Details",
-                accent: "border-[#2c4f86] bg-[#122748]",
-                fields: [
-                    {
-                        key: "pending",
-                        label: "Status",
-                        value: "Access details and guide will be visible after support QA approval and delivery.",
-                        copyable: false,
-                    },
-                ],
-            },
-        ];
-    }
-
     const details = primaryItem.access_details ?? {};
-    const orderCredentials = order.lab_credentials ?? {};
+    const orderCredentials = order?.lab_credentials ?? {};
     const itemCredentials = primaryItem.lab_credentials ?? {};
 
     // Use centralized credentials if available, fallback to item credentials
@@ -317,6 +299,24 @@ function readAccessFields(
         || asString(credentials.inuvika_password)
         || asString(credentials.inuvika_password)
         || evengPassword;
+
+    if (options?.gatedByLifecycle) {
+        return [
+            {
+                key: "pending",
+                title: "Access Details",
+                accent: "border-[#2c4f86] bg-[#122748]",
+                fields: [
+                    {
+                        key: "pending",
+                        label: "Status",
+                        value: "Access details and guide will be visible after support QA approval and delivery.",
+                        copyable: false,
+                    },
+                ],
+            },
+        ];
+    }
 
     const sections = [
         {
@@ -499,7 +499,7 @@ export default function OrderDetailPage() {
             .at(-1);
     }, [order?.extensions]);
     const guideLinks = isAccessUnlocked ? readGuideLinks(primaryProduct?.resource_metadata) : [];
-    const accessSections = readAccessFields(primaryItem, { gatedByLifecycle: !isAccessUnlocked });
+    const accessSections = readAccessFields(order, primaryItem, { gatedByLifecycle: !isAccessUnlocked });
     const launchConsoleUrl = asString(primaryItem?.access_details?.lab?.access_url)
         || asString(primaryItem?.access_details?.eveng?.lab_url)
         || asString(primaryItem?.lab_access_url);
@@ -533,17 +533,21 @@ export default function OrderDetailPage() {
             return response;
         },
         onSuccess: (response) => {
-            const contentDisposition = response.headers["content-disposition"] as string | undefined;
-            const filenameMatch = contentDisposition?.match(/filename=\"?([^"]+)\"?/i);
-            const filename = filenameMatch?.[1] ?? `invoice-${orderId.slice(0, 8)}.csv`;
-            const url = window.URL.createObjectURL(response.data);
+            const blob = new Blob([response.data], { type: "application/pdf" });
+            const url = window.URL.createObjectURL(blob);
             const anchor = document.createElement("a");
             anchor.href = url;
-            anchor.download = filename;
+            // Use invoice number from order if available
+            anchor.download = order?.invoice?.invoice_number 
+                ? `${order.invoice.invoice_number}.pdf` 
+                : `invoice-${orderId.slice(0, 8)}.pdf`;
             document.body.append(anchor);
             anchor.click();
             anchor.remove();
             window.URL.revokeObjectURL(url);
+        },
+        onError: (error) => {
+            console.error("Invoice download error:", error);
         },
     });
 
@@ -1006,27 +1010,6 @@ export default function OrderDetailPage() {
                                                 <span className="text-4xl font-extrabold text-[#2f84ff]">{formatUsd(total)}</span>
                                             </div>
                                         </div>
-
-                                        {order.invoice && (
-                                            <div className="mt-4 flex items-center justify-between rounded-2xl border border-[#2a7d4f] bg-[#0d2818] p-4">
-                                                <div className="flex items-center gap-3">
-                                                    <FileText className="text-emerald-400" size={20} />
-                                                    <div>
-                                                        <p className="text-sm font-semibold text-emerald-200">Invoice</p>
-                                                        <p className="text-xs text-emerald-400/70">{order.invoice.invoice_number}</p>
-                                                    </div>
-                                                </div>
-                                                <a
-                                                    href={order.invoice.pdf_url}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500"
-                                                >
-                                                    <Download size={16} />
-                                                    Download PDF
-                                                </a>
-                                            </div>
-                                        )}
                                     </article>
                                 )}
 

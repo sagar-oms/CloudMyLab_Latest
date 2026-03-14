@@ -16,6 +16,7 @@ from apps.qa.views import (
     AdminOrderDetailView,
     AdminOrderLogsView,
     AdminOrderQueueView,
+    AdminQueueCountsView,
     AdminQACompleteItemView,
     AdminQAFailItemView,
     AdminQAResolveItemView,
@@ -24,6 +25,7 @@ from apps.qa.views import (
 
 urlpatterns = [
     path("admin/orders/queue", AdminOrderQueueView.as_view(), name="admin-order-queue"),
+    path("admin/orders/queue/counts", AdminQueueCountsView.as_view(), name="admin-order-queue-counts"),
     path("admin/orders/<uuid:order_id>", AdminOrderDetailView.as_view(), name="admin-order-detail"),
     path("admin/orders/<uuid:order_id>/access-guide/regenerate", AdminOrderAccessGuideRegenerateView.as_view(), name="admin-order-access-guide-regenerate"),
     path("admin/orders/<uuid:order_id>/qa/complete-item", AdminQACompleteItemView.as_view(), name="admin-qa-complete-item"),

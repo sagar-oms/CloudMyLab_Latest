@@ -98,6 +98,44 @@ class AdminOrderQueueView(APIView):
         return paginator.get_paginated_response(serializer.data)
 
 
+class AdminQueueCountsView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffOrAdmin]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Get Admin Queue Counts",
+        description="Get counts of orders in each queue state for admin dashboard.",
+        responses={200: OpenApiResponse(description="Queue counts")},
+    )
+    def get(self, request, *args, **kwargs):
+        from django.db.models import Count
+        
+        # Get counts by state
+        state_counts = (
+            Order.objects.values("state")
+            .annotate(count=Count("id"))
+            .order_by("-count")
+        )
+        
+        counts_by_state = {item["state"]: item["count"] for item in state_counts}
+        
+        # Get new orders (SUPPORT_QA created in last 30 minutes)
+        from django.utils import timezone
+        from datetime import timedelta
+        thirty_minutes_ago = timezone.now() - timedelta(minutes=30)
+        new_orders_count = Order.objects.filter(
+            state=OrderState.SUPPORT_QA,
+            created_at__gte=thirty_minutes_ago
+        ).count()
+        
+        return Response({
+            "by_state": counts_by_state,
+            "support_qa_new": new_orders_count,
+            "ready_for_delivery": counts_by_state.get(OrderState.READY_FOR_DELIVERY, 0),
+            "total_active": counts_by_state.get(OrderState.ACTIVE, 0) + counts_by_state.get(OrderState.EXTENDED, 0),
+        })
+
+
 class AdminOrderDetailView(APIView):
     permission_classes = [IsAuthenticated, IsStaffOrAdmin]
 

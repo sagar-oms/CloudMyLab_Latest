@@ -91,24 +91,222 @@ def send_staff_qa_ready_email(order) -> int:
     return len(recipients)
 
 
+def format_order_ref(order_id, length=8):
+    """Format order ID as human-readable reference (e.g., CML-75B849D6)."""
+    normalized = order_id.replace("-", "").upper()
+    return f"CML-{normalized[:length]}"
+
+
+def get_lab_access_info(order):
+    """Get lab access information from centralized credentials or order items."""
+    try:
+        from apps.accounts.models import CustomerCredential
+        cred = CustomerCredential.objects.filter(customer=order.customer).first()
+        if cred:
+            return {
+                "lab_url": cred.eveng_lab_url or "",
+                "username": cred.eveng_username or "",
+                "password": cred.eveng_password or "",
+                "vdi_url": cred.vdi_session_url or "",
+                "vdi_username": cred.inuvika_username or "",
+                "vdi_password": cred.inuvika_password or "",
+            }
+    except Exception:
+        pass
+    
+    # Fallback to order item credentials
+    first_item = order.items.select_related("product").order_by("created_at").first()
+    if not first_item:
+        return {}
+    
+    creds = first_item.lab_credentials or {}
+    return {
+        "lab_url": first_item.lab_access_url or "",
+        "username": creds.get("eveng_username", ""),
+        "password": creds.get("eveng_password", ""),
+        "vdi_url": creds.get("vdi_session_url", ""),
+        "vdi_username": creds.get("inuvika_username", ""),
+        "vdi_password": creds.get("inuvika_password", ""),
+    }
+
+
 def send_lab_ready_email_to_customer(order) -> int:
+    from django.conf import settings
+    from django.core.mail import EmailMultiAlternatives
+    
     recipient = order.customer.email
     if not recipient:
         return 0
 
-    first_item = order.items.order_by("created_at").first()
-    lab_access_url = first_item.lab_access_url if first_item else ""
-    send_mail(
-        subject=f"[CloudMyLab] Your lab is ready - Order {order.id}",
-        message=(
-            f"Your lab is now active.\n\n"
-            f"Order ID: {order.id}\n"
-            f"Lab URL: {lab_access_url}\n"
-        ),
+    frontend_url = getattr(settings, "FRONTEND_URL", "http://localhost:3000")
+    order_details_url = f"{frontend_url}/orders/{order.id}"
+    order_ref = format_order_ref(str(order.id))
+    lab_info = get_lab_access_info(order)
+    
+    first_item = order.items.select_related("product").order_by("created_at").first()
+    product_name = first_item.product.name if first_item and first_item.product else "your lab"
+    start_time = first_item.start_time.strftime("%d %b %Y, %H:%M UTC") if first_item and first_item.start_time else "—"
+    end_time = first_item.end_time.strftime("%d %b %Y, %H:%M UTC") if first_item and first_item.end_time else "—"
+    
+    customer = order.customer
+    full_name = f"{customer.first_name} {customer.last_name}".strip() or customer.email
+
+    html_content = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Lab is Ready - CloudMyLab</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f0f4fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f0f4fb;padding:32px 0;">
+    <tr>
+      <td align="center">
+        <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;">
+          <!-- Header -->
+          <tr>
+            <td style="background:linear-gradient(135deg,#1a3a8f 0%,#0e2260 100%);padding:32px 36px;border-radius:12px 12px 0 0;text-align:center;">
+              <h1 style="margin:0;color:#ffffff;font-size:26px;font-weight:700;letter-spacing:-0.5px;">CloudMyLab</h1>
+              <p style="margin:6px 0 0;color:#93b8ff;font-size:14px;">Your Lab is Ready!</p>
+            </td>
+          </tr>
+
+          <!-- Body -->
+          <tr>
+            <td style="background:#ffffff;padding:32px 36px;">
+              <p style="margin:0 0 8px;color:#1e2d50;font-size:22px;font-weight:700;">Hi {full_name}!</p>
+              <p style="margin:0 0 24px;color:#566380;font-size:15px;">Great news! Your lab environment is now ready and active. You can start using it right away.</p>
+
+              <!-- Order Meta -->
+              <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
+                <tr>
+                  <td style="width:50%;vertical-align:top;">
+                    <p style="margin:0;font-size:11px;font-weight:700;color:#8a9ab8;text-transform:uppercase;letter-spacing:0.08em;">Order Reference</p>
+                    <p style="margin:4px 0 0;font-size:18px;font-weight:600;color:#1e2d50;">{order_ref}</p>
+                  </td>
+                  <td style="width:50%;vertical-align:top;text-align:right;">
+                    <p style="margin:0;font-size:11px;font-weight:700;color:#8a9ab8;text-transform:uppercase;letter-spacing:0.08em;">Lab Name</p>
+                    <p style="margin:4px 0 0;font-size:15px;font-weight:600;color:#1e2d50;">{product_name}</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding-top:16px;vertical-align:top;">
+                    <p style="margin:0;font-size:11px;font-weight:700;color:#8a9ab8;text-transform:uppercase;letter-spacing:0.08em;">Lab Start</p>
+                    <p style="margin:4px 0 0;font-size:15px;font-weight:600;color:#1e2d50;">{start_time}</p>
+                  </td>
+                  <td style="padding-top:16px;vertical-align:top;text-align:right;">
+                    <p style="margin:0;font-size:11px;font-weight:700;color:#8a9ab8;text-transform:uppercase;letter-spacing:0.08em;">Lab End</p>
+                    <p style="margin:4px 0 0;font-size:15px;font-weight:600;color:#1e2d50;">{end_time}</p>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Access Credentials -->
+              <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e8ecf4;border-radius:8px;overflow:hidden;margin-bottom:24px;">
+                <thead>
+                  <tr style="background:#f5f8ff;">
+                    <th style="padding:12px 16px;text-align:left;font-size:12px;font-weight:700;color:#1e2d50;border-bottom:1px solid #e8ecf4;">Access Information</th>
+                    <th style="padding:12px 16px;text-align:right;font-size:12px;font-weight:700;color:#1e2d50;border-bottom:1px solid #e8ecf4;">Details</th>
+                  </tr>
+                </thead>
+                <tbody style="color:#1e2d50;font-size:14px;">
+                  <tr>
+                    <td style="padding:12px 16px;border-bottom:1px solid #e8ecf4;font-weight:600;">Lab URL</td>
+                    <td style="padding:12px 16px;text-align:right;border-bottom:1px solid #e8ecf4;"><a href="{lab_info['lab_url']}" style="color:#2563eb;text-decoration:none;">{lab_info['lab_url']}</a></td>
+                  </tr>
+                  <tr>
+                    <td style="padding:12px 16px;border-bottom:1px solid #e8ecf4;font-weight:600;">Username</td>
+                    <td style="padding:12px 16px;text-align:right;border-bottom:1px solid #e8ecf4;font-family:monospace;">{lab_info['username']}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:12px 16px;font-weight:600;">Password</td>
+                    <td style="padding:12px 16px;text-align:right;font-family:monospace;">{lab_info['password']}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <!-- VDI Access (if available) -->
+              {f'''
+              <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e8ecf4;border-radius:8px;overflow:hidden;margin-bottom:24px;">
+                <thead>
+                  <tr style="background:#f5f8ff;">
+                    <th style="padding:12px 16px;text-align:left;font-size:12px;font-weight:700;color:#1e2d50;border-bottom:1px solid #e8ecf4;">VDI Access (Inuvika)</th>
+                    <th style="padding:12px 16px;text-align:right;font-size:12px;font-weight:700;color:#1e2d50;border-bottom:1px solid #e8ecf4;">Details</th>
+                  </tr>
+                </thead>
+                <tbody style="color:#1e2d50;font-size:14px;">
+                  <tr>
+                    <td style="padding:12px 16px;border-bottom:1px solid #e8ecf4;font-weight:600;">VDI URL</td>
+                    <td style="padding:12px 16px;text-align:right;border-bottom:1px solid #e8ecf4;"><a href="{lab_info['vdi_url']}" style="color:#2563eb;text-decoration:none;">Access VDI</a></td>
+                  </tr>
+                  <tr>
+                    <td style="padding:12px 16px;border-bottom:1px solid #e8ecf4;font-weight:600;">Username</td>
+                    <td style="padding:12px 16px;text-align:right;border-bottom:1px solid #e8ecf4;font-family:monospace;">{lab_info['vdi_username']}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:12px 16px;font-weight:600;">Password</td>
+                    <td style="padding:12px 16px;text-align:right;font-family:monospace;">{lab_info['vdi_password']}</td>
+                  </tr>
+                </tbody>
+              </table>
+              ''' if lab_info.get('vdi_url') else ''}
+
+              <!-- CTA Button - points to order details page -->
+              <div style="text-align:center;margin:24px 0;">
+                <a href="{order_details_url}" style="display:inline-block;background:linear-gradient(135deg,#2563eb 0%,#1d4ed8 100%);color:#ffffff;text-decoration:none;padding:14px 32px;border-radius:8px;font-weight:600;font-size:15px;">View Order Details</a>
+              </div>
+
+              <p style="margin:24px 0 0;color:#566380;font-size:13px;line-height:1.6;">
+                Need help? Contact our support team anytime. Enjoy your lab environment!
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background:#0f172a;padding:24px 36px;border-radius:0 0 12px 12px;text-align:center;">
+              <p style="margin:0;color:#94a3b8;font-size:12px;">&copy; {timezone.now().year} CloudMyLab. All rights reserved.</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"""
+
+    text_content = f"""Your Lab is Ready - CloudMyLab
+
+Hi {full_name}!
+
+Great news! Your lab environment is now ready and active.
+
+ORDER REFERENCE: {order_ref}
+Lab Name: {product_name}
+Lab Start: {start_time}
+Lab End: {end_time}
+
+ACCESS INFORMATION:
+- Lab URL: {lab_info['lab_url']}
+- Username: {lab_info['username']}
+- Password: {lab_info['password']}
+{f"- VDI URL: {lab_info['vdi_url']}\n- VDI Username: {lab_info['vdi_username']}\n- VDI Password: {lab_info['vdi_password']}" if lab_info.get('vdi_url') else ""}
+
+Access your lab: {lab_info['lab_url']}
+
+Need help? Contact our support team anytime.
+
+© {timezone.now().year} CloudMyLab. All rights reserved.
+"""
+
+    msg = EmailMultiAlternatives(
+        subject=f"[CloudMyLab] Your Lab is Ready - {order_ref}",
+        body=text_content,
         from_email=None,
-        recipient_list=[recipient],
-        fail_silently=True,
+        to=[recipient],
     )
+    msg.attach_alternative(html_content, "text/html")
+    msg.send(fail_silently=True)
     return 1
 
 

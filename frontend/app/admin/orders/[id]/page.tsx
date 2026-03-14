@@ -1015,10 +1015,15 @@ export default function QAWorkbenchPage() {
                                 onClick={() => {
                                     void submitDeliver();
                                 }}
-                                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#2563eb] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-[#22375d] disabled:text-slate-400"
+                                className={cn(
+                                    "inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold",
+                                    order?.state === "ACTIVE" || order?.state === "EXTENDED"
+                                        ? "border border-emerald-500/50 bg-emerald-950/40 text-emerald-300 cursor-not-allowed"
+                                        : "bg-[#2563eb] text-white disabled:cursor-not-allowed disabled:bg-[#22375d] disabled:text-slate-400"
+                                )}
                             >
                                 <ShieldCheck size={15} />
-                                Deliver to Customer
+                                {order?.state === "ACTIVE" || order?.state === "EXTENDED" ? "Order Delivered" : "Deliver to Customer"}
                             </button>
                         </div>
                     </div>

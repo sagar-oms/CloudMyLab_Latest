@@ -21,10 +21,18 @@ interface StaffSupportSummary {
     unread_from_customer_count: number;
 }
 
+interface QueueCountsResponse {
+    by_state: Record<string, number>;
+    support_qa_new: number;
+    ready_for_delivery: number;
+    total_active: number;
+}
+
 export interface SupportBadgeSummary {
     headerCount: number;
     customerSupportBadge: number;
     staffInboxBadge: number;
+    newOrdersCount: number;
 }
 
 function parseSessionRole(): UserRole | null {
@@ -86,6 +94,18 @@ export function useSupportSummary(): {
         refetchIntervalInBackground: false,
     });
 
+    const queueCountsQuery = useQuery({
+        queryKey: ["admin", "queue", "counts"],
+        queryFn: async () => {
+            const response = await api.get<QueueCountsResponse>("/api/v1/admin/orders/queue/counts");
+            return response.data;
+        },
+        enabled: ready && hasToken && isStaff,
+        staleTime: 30_000,
+        refetchInterval: 30_000,
+        refetchIntervalInBackground: false,
+    });
+
     if (role === "CUSTOMER") {
         const data = customerQuery.data;
         const unread = data?.unread_from_staff_count ?? 0;
@@ -94,6 +114,7 @@ export function useSupportSummary(): {
                 headerCount: unread,
                 customerSupportBadge: unread,
                 staffInboxBadge: 0,
+                newOrdersCount: 0,
             },
             isLoading: customerQuery.isLoading,
         };
@@ -103,13 +124,15 @@ export function useSupportSummary(): {
         const data = staffQuery.data;
         const unread = data?.unread_from_customer_count ?? 0;
         const unassigned = data?.unassigned_count ?? 0;
+        const newOrders = queueCountsQuery.data?.support_qa_new ?? 0;
         return {
             summary: {
-                headerCount: unread + unassigned,
+                headerCount: unread + unassigned + newOrders,
                 customerSupportBadge: 0,
                 staffInboxBadge: unread,
+                newOrdersCount: newOrders,
             },
-            isLoading: staffQuery.isLoading,
+            isLoading: staffQuery.isLoading || queueCountsQuery.isLoading,
         };
     }
 
@@ -118,6 +141,7 @@ export function useSupportSummary(): {
             headerCount: 0,
             customerSupportBadge: 0,
             staffInboxBadge: 0,
+            newOrdersCount: 0,
         },
         isLoading: false,
     };

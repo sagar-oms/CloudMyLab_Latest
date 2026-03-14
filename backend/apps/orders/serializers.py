@@ -356,7 +356,6 @@ class OrderDetailSerializer(serializers.ModelSerializer):
                 return None
             return {
                 "invoice_number": invoice.invoice_number,
-                "pdf_url": invoice.pdf_file.url,
                 "issued_at": invoice.issued_at,
             }
         except Exception:

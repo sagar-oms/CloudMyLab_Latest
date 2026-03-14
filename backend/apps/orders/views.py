@@ -5,6 +5,7 @@ import csv
 from decimal import Decimal, InvalidOperation
 from io import StringIO
 
+from django.conf import settings
 from django.db.models import CharField, Q, Sum
 from django.db.models.functions import Cast
 from django.http import HttpResponse
@@ -229,13 +230,29 @@ class OrderInvoiceView(APIView):
         responses={200: OpenApiResponse(description="Invoice download")},
     )
     def get(self, request, order_id, *args, **kwargs):
+        from apps.core.storage import get_minio_client, get_minio_public_url
+        
         order = get_object_or_404(Order.objects.prefetch_related("items__product"), id=order_id, customer=request.user)
 
-        # Return PDF via presigned MinIO URL if available
+        # Return PDF directly from MinIO if available
         invoice = getattr(order, "invoice", None)
         if invoice and invoice.pdf_file:
-            from django.shortcuts import redirect
-            return redirect(invoice.pdf_file.url)
+            # Get the file directly from MinIO and stream it
+            client = get_minio_client()
+            bucket = settings.MINIO_INVOICES_BUCKET
+            key = invoice.pdf_file.name
+            
+            try:
+                response = client.get_object(Bucket=bucket, Key=key)
+                file_content = response["Body"].read()
+                
+                # Create HTTP response with binary content
+                django_response = HttpResponse(file_content, content_type="application/pdf")
+                django_response["Content-Disposition"] = f'attachment; filename="{invoice.invoice_number}.pdf"'
+                django_response["Content-Length"] = len(file_content)
+                return django_response
+            except Exception as e:
+                return Response({"error": str(e)}, status=500)
 
         buffer = StringIO()
         writer = csv.writer(buffer)
@@ -247,24 +264,21 @@ class OrderInvoiceView(APIView):
         writer.writerow([])
         writer.writerow(["item_id", "product_name", "product_type", "start_time", "duration_days", "unit_price_usd", "state"])
         for item in order.items.all():
-            writer.writerow(
-                [
-                    str(item.id),
-                    item.product.name,
-                    item.product.product_type,
-                    item.start_time.isoformat(),
-                    item.duration_days,
-                    item.unit_price_usd,
-                    item.state,
-                ]
-            )
+            writer.writerow([
+                str(item.id),
+                item.product.name if item.product else "",
+                item.product.product_type if item.product else "",
+                item.start_time.isoformat() if item.start_time else "",
+                item.duration_days,
+                str(item.unit_price_usd),
+                item.state,
+            ])
         writer.writerow([])
-        writer.writerow(["subtotal_usd", order.total_amount_usd])
-        writer.writerow(["tax_usd", "0.00"])
-        writer.writerow(["total_usd", order.total_amount_usd])
+        total = sum(item.unit_price_usd * item.duration_days for item in order.items.all())
+        writer.writerow(["total", "", "", "", "", str(total), ""])
 
         response = HttpResponse(buffer.getvalue(), content_type="text/csv")
-        response["Content-Disposition"] = f'attachment; filename="invoice-{str(order.id)[:8]}.csv"'
+        response["Content-Disposition"] = f'attachment; filename="invoice-{order_id}.csv"'
         return response
 
 
