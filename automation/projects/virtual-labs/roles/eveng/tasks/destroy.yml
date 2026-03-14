@@ -30,7 +30,8 @@
     
     - name: EVE-NG — set unique import UNL filename
       ansible.builtin.set_fact:
-        import_lab_unl_name: "cml_{{ order_item_id | replace('-', '') }}.unl"
+        # Format: CML-ORDERREF_labname.unl (matching provision)
+        import_lab_unl_name: "CML-{{ order_item_id[:8] | upper }}_{{ lab_name | replace(' ', '_') | lower | regex_replace('[^a-z0-9_]', '') }}.unl"
 
     - name: EVE-NG — list user labs
       ansible.builtin.uri:
@@ -149,7 +150,8 @@
 
     - name: EVE-NG — set unique import UNL filename (for destruction)
       ansible.builtin.set_fact:
-        import_lab_unl_name: "cml_{{ order_item_id | replace('-', '') }}.unl"
+        # Format: CML-ORDERREF_labname.unl (matching provision)
+        import_lab_unl_name: "CML-{{ order_item_id[:8] | upper }}_{{ lab_name | replace(' ', '_') | lower | regex_replace('[^a-z0-9_]', '') }}.unl"
 
     - name: EVE-NG — destroy the lab topology
       ansible.builtin.uri:

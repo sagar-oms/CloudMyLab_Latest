@@ -288,8 +288,9 @@
 
     - name: EVE-NG — set unique import UNL filename
       ansible.builtin.set_fact:
-        import_lab_unl_name: "cml_{{ order_item_id | replace('-', '') }}.unl"
-        import_lab_unl_path: "/tmp/cloudmylab_labs/{{ order_item_id }}/cml_{{ order_item_id | replace('-', '') }}.unl"
+        # Format: CML-ORDERREF_labname.unl (e.g., CML-75B849D6_bgp_lab.unl)
+        import_lab_unl_name: "CML-{{ order_item_id[:8] | upper }}_{{ lab_name | replace(' ', '_') | lower | regex_replace('[^a-z0-9_]', '') }}.unl"
+        import_lab_unl_path: "/tmp/cloudmylab_labs/{{ order_item_id }}/CML-{{ order_item_id[:8] | upper }}_{{ lab_name | replace(' ', '_') | lower | regex_replace('[^a-z0-9_]', '') }}.unl"
 
     - name: EVE-NG — copy final topology to unique import filename
       ansible.builtin.copy:
