@@ -75,6 +75,15 @@ interface OrderDetailResponse {
         pdf_url: string;
         issued_at: string;
     } | null;
+    lab_credentials: {
+        eveng_username: string;
+        eveng_password: string;
+        eveng_lab_url: string;
+        inuvika_username: string;
+        inuvika_password: string;
+        vdi_session_url: string;
+        jumphost_ip: string;
+    } | null;
 }
 
 interface OrderExtensionDetail {
@@ -281,20 +290,33 @@ function readAccessFields(
     }
 
     const details = primaryItem.access_details ?? {};
-    const credentials = primaryItem.lab_credentials ?? {};
+    const orderCredentials = order.lab_credentials ?? {};
+    const itemCredentials = primaryItem.lab_credentials ?? {};
+
+    // Use centralized credentials if available, fallback to item credentials
+    const centralCreds = orderCredentials.eveng_username ? orderCredentials : null;
+    const credentials = centralCreds ?? itemCredentials;
 
     const evengLabUrl = asString(details?.eveng?.lab_url)
         || asString(details?.lab?.access_url)
-        || asString(primaryItem.lab_access_url);
+        || asString(primaryItem.lab_access_url)
+        || asString(orderCredentials.eveng_lab_url);
     const evengUsername = asString(details?.eveng?.username)
         || asString(credentials.eveng_username)
         || asString(credentials.username);
     const evengPassword = asString(details?.eveng?.password)
         || asString(credentials.eveng_password)
         || asString(credentials.password);
-    const inuvikaSessionUrl = asString(details?.inuvika?.vdi_session_url) || asString(credentials.vdi_session_url);
-    const inuvikaUsername = asString(details?.inuvika?.username);
-    const inuvikaPassword = asString(details?.inuvika?.password) || evengPassword;
+    const inuvikaSessionUrl = asString(details?.inuvika?.vdi_session_url) 
+        || asString(credentials.vdi_session_url)
+        || asString(orderCredentials.vdi_session_url);
+    const inuvikaUsername = asString(details?.inuvika?.username)
+        || asString(credentials.inuvika_username)
+        || asString(orderCredentials.inuvika_username);
+    const inuvikaPassword = asString(details?.inuvika?.password) 
+        || asString(credentials.inuvika_password)
+        || asString(credentials.inuvika_password)
+        || evengPassword;
 
     const sections = [
         {

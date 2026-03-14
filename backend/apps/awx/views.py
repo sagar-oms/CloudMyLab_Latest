@@ -105,6 +105,8 @@ class AWXWebhookView(APIView):
 
     @staticmethod
     def _handle_success(awx_job: AWXJob, payload: dict) -> None:
+        from apps.accounts.models import CustomerCredential
+        
         order_item = awx_job.order_item
         order = order_item.order
         job_type = awx_job.job_type
@@ -140,6 +142,11 @@ class AWXWebhookView(APIView):
                     "updated_at",
                 ]
             )
+
+            # Update centralized customer credentials
+            lab_credentials = payload.get("lab_credentials") or {}
+            if lab_credentials:
+                CustomerCredential.update_from_order(order, lab_credentials)
 
             if order.items.exclude(state=OrderState.PROVISIONING_COMPLETE).exists():
                 return

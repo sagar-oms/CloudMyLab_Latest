@@ -98,3 +98,59 @@ class PasswordResetToken(models.Model):
 
     def __str__(self) -> str:
         return f"PasswordResetToken(user={self.user.email})"
+
+
+class CustomerCredential(models.Model):
+    """Centralized storage for customer lab credentials across all orders."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    customer = models.OneToOneField(User, on_delete=models.CASCADE, related_name="lab_credentials")
+    
+    # EVE-NG credentials
+    eveng_username = models.CharField(max_length=100)
+    eveng_password = models.CharField(max_length=255)  # encrypted in production
+    eveng_lab_url = models.URLField(blank=True, default="")
+    
+    # Inuvika VDI credentials
+    inuvika_username = models.CharField(max_length=100, blank=True, default="")
+    inuvika_password = models.CharField(max_length=255, blank=True)  # encrypted in production
+    vdi_session_url = models.URLField(blank=True, default="")
+    
+    # Jumphost
+    jumphost_ip = models.GenericIPAddressField(blank=True, null=True)
+    
+    updated_at = models.DateTimeField(auto_now=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Customer Credential"
+        verbose_name_plural = "Customer Credentials"
+
+    def __str__(self) -> str:
+        return f"Credentials for {self.customer.email}"
+
+    @classmethod
+    def update_from_order(cls, order, lab_credentials: dict):
+        """Update or create credentials from order provisioning callback."""
+        customer = order.customer
+        
+        eveng_username = lab_credentials.get("eveng_username", "")
+        eveng_password = lab_credentials.get("eveng_password", "")
+        eveng_lab_url = lab_credentials.get("eveng_lab_url", "")
+        inuvika_username = lab_credentials.get("inuvika_username", "")
+        inuvika_password = lab_credentials.get("inuvika_password", "")
+        vdi_session_url = lab_credentials.get("vdi_session_url", "")
+        jumphost_ip = lab_credentials.get("jumphost_ip", "")
+        
+        credential, created = cls.objects.update_or_create(
+            customer=customer,
+            defaults={
+                "eveng_username": eveng_username,
+                "eveng_password": eveng_password,
+                "eveng_lab_url": eveng_lab_url,
+                "inuvika_username": inuvika_username,
+                "inuvika_password": inuvika_password,
+                "vdi_session_url": vdi_session_url,
+                "jumphost_ip": jumphost_ip if jumphost_ip else None,
+            }
+        )
+        return credential

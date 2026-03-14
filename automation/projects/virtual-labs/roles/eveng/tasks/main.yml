@@ -42,6 +42,18 @@
 # Skip remaining EVE-NG tasks if auth failed
 - name: "[EVE-NG] Create user account"
   block:
+    - name: EVE-NG — check if user already exists
+      ansible.builtin.uri:
+        url: "{{ config.EVENG_BASE_URL }}/api/users/{{ username }}"
+        method: GET
+        headers:
+          Cookie: "{{ eveng_cookie }}"
+        return_content: true
+        validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
+        status_code: [200, 404]
+      register: eveng_get_user
+      when: not provisioning_failed | default(false)
+
     - name: EVE-NG — create customer user
       ansible.builtin.uri:
         url: "{{ config.EVENG_BASE_URL }}/api/users"
@@ -67,8 +79,35 @@
           datestart: -1
         return_content: true
         validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
-        status_code: [200, 201, 409, 500]  # status 409 handled for existing users
+        status_code: [200, 201, 409]  # 409 = user exists
       register: eveng_create_user
+      when: not provisioning_failed | default(false) and eveng_get_user.status == 404
+
+    - name: EVE-NG — update password for existing user
+      ansible.builtin.uri:
+        url: "{{ config.EVENG_BASE_URL }}/api/users/{{ username }}"
+        method: PUT
+        headers:
+          Cookie: "{{ eveng_cookie }}"
+          Content-Type: "application/json"
+        body_format: json
+        body:
+          password: "{{ new_password }}"
+          role: "admin"
+          name: "{{ username }}"
+          email: "{{ email }}"
+          expiration: "-1"
+          pexpiration: "-1"
+          extauth: "internal"
+          cpu: -1
+          ram: -1
+          html5: "1"
+          sat: -1
+        return_content: true
+        validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
+        status_code: [200, 201]
+      register: eveng_update_user
+      when: not provisioning_failed | default(false) and eveng_get_user.status == 200
 
     - name: EVE-NG — verify customer user exists
       ansible.builtin.uri:
@@ -79,14 +118,16 @@
         return_content: true
         validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
         status_code: [200, 404]
-      register: eveng_get_user
+      register: eveng_get_user_verified
 
-    - name: EVE-NG — fail if user was not created
+    - name: EVE-NG — fail if user was not created or updated
       ansible.builtin.fail:
         msg: >-
-          EVE-NG user create response status={{ eveng_create_user.status }},
-          but user lookup failed for {{ username }} (status={{ eveng_get_user.status }}).
-      when: eveng_get_user.status != 200
+          EVE-NG user operation failed for {{ username }}.
+          User lookup status={{ eveng_get_user_verified.status }}.
+      when: 
+        - eveng_get_user_verified.status != 200
+        - not (eveng_get_user.status == 404 and eveng_create_user is skipped)
 
     - name: EVE-NG — verify generated credentials authenticate
       ansible.builtin.uri:
@@ -116,7 +157,7 @@
           {{ steps | combine({
             'eveng_user': {
               'status': 'success',
-              'message': 'User ' ~ username ~ ' is available on EVE-NG and credential validation passed (create status=' ~ (eveng_create_user.status | string) ~ ')'
+              'message': 'User ' ~ username ~ ' is available on EVE-NG and credential validation passed (created)' if eveng_get_user.status == 404 else 'User ' ~ username ~ ' password updated successfully (already existed)'
             }
           }) }}
 

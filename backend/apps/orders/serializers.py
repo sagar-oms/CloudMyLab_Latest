@@ -256,6 +256,7 @@ class OrderDetailSerializer(serializers.ModelSerializer):
     max_extension_days = serializers.SerializerMethodField()
     remaining_extension_days = serializers.SerializerMethodField()
     invoice = serializers.SerializerMethodField()
+    lab_credentials = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
@@ -279,7 +280,28 @@ class OrderDetailSerializer(serializers.ModelSerializer):
             "state_history",
             "qa_summary",
             "invoice",
+            "lab_credentials",
         ]
+
+    @staticmethod
+    def get_lab_credentials(obj):
+        """Fetch latest credentials from centralized store."""
+        try:
+            from apps.accounts.models import CustomerCredential
+            cred = CustomerCredential.objects.filter(customer=obj.customer).first()
+            if cred:
+                return {
+                    "eveng_username": cred.eveng_username,
+                    "eveng_password": cred.eveng_password,
+                    "eveng_lab_url": cred.eveng_lab_url,
+                    "inuvika_username": cred.inuvika_username,
+                    "inuvika_password": cred.inuvika_password,
+                    "vdi_session_url": cred.vdi_session_url,
+                    "jumphost_ip": cred.jumphost_ip,
+                }
+        except Exception:
+            pass
+        return None
 
     @staticmethod
     def get_qa_summary(obj):
