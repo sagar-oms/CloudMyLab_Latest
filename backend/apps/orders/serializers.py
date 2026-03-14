@@ -255,6 +255,7 @@ class OrderDetailSerializer(serializers.ModelSerializer):
     total_extended_days = serializers.SerializerMethodField()
     max_extension_days = serializers.SerializerMethodField()
     remaining_extension_days = serializers.SerializerMethodField()
+    invoice = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
@@ -277,6 +278,7 @@ class OrderDetailSerializer(serializers.ModelSerializer):
             "extensions",
             "state_history",
             "qa_summary",
+            "invoice",
         ]
 
     @staticmethod
@@ -323,3 +325,17 @@ class OrderDetailSerializer(serializers.ModelSerializer):
     @staticmethod
     def get_remaining_extension_days(obj):
         return _remaining_extension_days(obj)
+
+    @staticmethod
+    def get_invoice(obj):
+        try:
+            invoice = obj.invoice
+            if not invoice.pdf_file:
+                return None
+            return {
+                "invoice_number": invoice.invoice_number,
+                "pdf_url": invoice.pdf_file.url,
+                "issued_at": invoice.issued_at,
+            }
+        except Exception:
+            return None

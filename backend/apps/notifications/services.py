@@ -24,12 +24,15 @@ def generate_and_store_invoice_pdf(order) -> str | None:
     from weasyprint import HTML
     from apps.billing.models import Invoice
 
+    # First create/save invoice to generate invoice_number
+    invoice, _ = Invoice.objects.get_or_create(order=order)
+    invoice.save()  # This will generate invoice_number if not set
+
     items = list(order.items.select_related("product").order_by("created_at"))
-    html_body = get_payment_confirmation_email_html(order, items)
+    html_body = get_payment_confirmation_email_html(order, invoice, items)
     pdf_bytes = HTML(string=html_body, base_url=settings.FRONTEND_URL).write_pdf()
 
-    invoice, _ = Invoice.objects.get_or_create(order=order)
-    filename = f"INV-{str(order.id).replace('-', '').upper()[:8]}.pdf"
+    filename = f"{invoice.invoice_number}.pdf"
     invoice.pdf_file.save(filename, ContentFile(pdf_bytes), save=True)
 
     from apps.core.storage import tag_minio_object
@@ -50,12 +53,16 @@ def send_payment_confirmation_email(order) -> int:
     if not recipient:
         return 0
 
+    from apps.billing.models import Invoice
+    invoice, _ = Invoice.objects.get_or_create(order=order)
+    invoice.save()  # Generate invoice_number if not set
+
     items = list(order.items.select_related("product").order_by("created_at"))
     text_body = get_payment_confirmation_email_text(order, items)
-    html_body = get_payment_confirmation_email_html(order, items)
+    html_body = get_payment_confirmation_email_html(order, invoice, items)
 
     msg = EmailMultiAlternatives(
-        subject=f"[CloudMyLab] Payment Confirmed - Order INV-{str(order.id).upper()[:8]}",
+        subject=f"[CloudMyLab] Payment Confirmed - Order {invoice.invoice_number}",
         body=text_body,
         from_email=None,
         to=[recipient],

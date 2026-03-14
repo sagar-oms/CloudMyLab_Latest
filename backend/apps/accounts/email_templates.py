@@ -5,7 +5,7 @@ from urllib.parse import quote
 from django.conf import settings
 
 
-def get_payment_confirmation_email_html(order, items) -> str:
+def get_payment_confirmation_email_html(order, invoice, items) -> str:
     """Generate HTML invoice email after successful payment."""
     frontend_url = getattr(settings, "FRONTEND_URL", "http://localhost:3000")
     dashboard_url = f"{frontend_url}/orders/{order.id}"
@@ -13,6 +13,7 @@ def get_payment_confirmation_email_html(order, items) -> str:
     customer = order.customer
     full_name = f"{customer.first_name} {customer.last_name}".strip() or customer.email
     order_id_short = str(order.id).upper()[:8]
+    invoice_number = invoice.invoice_number if invoice else f"INV-{order_id_short}"
 
     rows_html = ""
     for item in items:
@@ -63,7 +64,7 @@ def get_payment_confirmation_email_html(order, items) -> str:
                 <tr>
                   <td style="width:50%;vertical-align:top;">
                     <p style="margin:0;font-size:11px;font-weight:700;color:#8a9ab8;text-transform:uppercase;letter-spacing:0.08em;">Invoice Number</p>
-                    <p style="margin:4px 0 0;font-size:15px;font-weight:600;color:#1e2d50;">INV-{order_id_short}</p>
+                    <p style="margin:4px 0 0;font-size:15px;font-weight:600;color:#1e2d50;">{invoice_number}</p>
                   </td>
                   <td style="width:50%;vertical-align:top;text-align:right;">
                     <p style="margin:0;font-size:11px;font-weight:700;color:#8a9ab8;text-transform:uppercase;letter-spacing:0.08em;">Payment Date</p>

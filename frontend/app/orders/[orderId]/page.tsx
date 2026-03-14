@@ -70,6 +70,11 @@ interface OrderDetailResponse {
     items: OrderItemDetail[];
     extensions: OrderExtensionDetail[];
     state_history: OrderHistoryEntry[];
+    invoice: {
+        invoice_number: string;
+        pdf_url: string;
+        issued_at: string;
+    } | null;
 }
 
 interface OrderExtensionDetail {
@@ -979,6 +984,27 @@ export default function OrderDetailPage() {
                                                 <span className="text-4xl font-extrabold text-[#2f84ff]">{formatUsd(total)}</span>
                                             </div>
                                         </div>
+
+                                        {order.invoice && (
+                                            <div className="mt-4 flex items-center justify-between rounded-2xl border border-[#2a7d4f] bg-[#0d2818] p-4">
+                                                <div className="flex items-center gap-3">
+                                                    <FileText className="text-emerald-400" size={20} />
+                                                    <div>
+                                                        <p className="text-sm font-semibold text-emerald-200">Invoice</p>
+                                                        <p className="text-xs text-emerald-400/70">{order.invoice.invoice_number}</p>
+                                                    </div>
+                                                </div>
+                                                <a
+                                                    href={order.invoice.pdf_url}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500"
+                                                >
+                                                    <Download size={16} />
+                                                    Download PDF
+                                                </a>
+                                            </div>
+                                        )}
                                     </article>
                                 )}
 
