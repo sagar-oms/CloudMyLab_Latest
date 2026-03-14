@@ -69,9 +69,9 @@ export function useSupportSummary(): {
             return response.data;
         },
         enabled: ready && hasToken && role === "CUSTOMER",
-        staleTime: 0,
-        refetchInterval: 4_000,
-        refetchIntervalInBackground: true,
+        staleTime: 15_000,
+        refetchInterval: 30_000,
+        refetchIntervalInBackground: false,
     });
 
     const staffQuery = useQuery({
@@ -81,9 +81,9 @@ export function useSupportSummary(): {
             return response.data;
         },
         enabled: ready && hasToken && isStaff,
-        staleTime: 0,
-        refetchInterval: 4_000,
-        refetchIntervalInBackground: true,
+        staleTime: 15_000,
+        refetchInterval: 30_000,
+        refetchIntervalInBackground: false,
     });
 
     if (role === "CUSTOMER") {
