@@ -31,6 +31,17 @@ def generate_and_store_invoice_pdf(order) -> str | None:
     invoice, _ = Invoice.objects.get_or_create(order=order)
     filename = f"INV-{str(order.id).replace('-', '').upper()[:8]}.pdf"
     invoice.pdf_file.save(filename, ContentFile(pdf_bytes), save=True)
+
+    from apps.core.storage import tag_minio_object
+    tag_minio_object(
+        bucket_name=settings.MINIO_INVOICES_BUCKET,
+        object_key=invoice.pdf_file.name,
+        tags={
+            "order-id": str(order.id),
+            "customer-email": order.customer.email,
+            "customer-id": str(order.customer.id),
+        },
+    )
     return invoice.pdf_file.url
 
 
