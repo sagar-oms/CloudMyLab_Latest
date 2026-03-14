@@ -21,15 +21,15 @@ INUVIKA_CLIENT_BASE_URL: "{{ INUVIKA_CLIENT_BASE_URL | default('https://' ~ (INU
 INUVIKA_VERIFY_TLS: {{ INUVIKA_CERT_VERIFY | default(false) | bool }}
 INUVIKA_TENANT_DOMAIN: "{{ INUVIKA_TENANT_DOMAIN | default('') }}"
 
-# Tenant / user names are derived from customer username (slugified)
-INUVIKA_TENANT_NAME: "{{ username | regex_replace('[^A-Za-z0-9_-]', '') }}-Tenant"
+# Tenant / user names are derived from customer username (slugified but preserve periods for Inuvika)
+INUVIKA_TENANT_NAME: "{{ username | regex_replace('[^A-Za-z0-9_.\-]', '') }}-Tenant"
 INUVIKA_TENANT_DESCRIPTION: "Tenant for {{ lab_name | default('Unknown Lab') }}"
-INUVIKA_USER_LOGIN: "{{ username | regex_replace('[^A-Za-z0-9_-]', '') }}"
+INUVIKA_USER_LOGIN: "{{ username | regex_replace('[^A-Za-z0-9_.\-]', '') }}"
 INUVIKA_USER_NAME: "{{ username }}"
 INUVIKA_USER_PASSWORD: "{{ new_password | default('') }}"
-INUVIKA_GROUP_NAME: "{{ lab_name | regex_replace('[^A-Za-z0-9_-]', '') }}-UserGroup"
+INUVIKA_GROUP_NAME: "{{ lab_name | regex_replace('[^A-Za-z0-9_.\-]', '') }}-UserGroup"
 INUVIKA_GROUP_DESCRIPTION: "User Group for {{ lab_name }}"
-INUVIKA_APP_GROUP_NAME: "{{ lab_name | regex_replace('[^A-Za-z0-9_-]', '') }}-AppGroup"
+INUVIKA_APP_GROUP_NAME: "{{ lab_name | regex_replace('[^A-Za-z0-9_.\-]', '') }}-AppGroup"
 INUVIKA_APP_GROUP_DESCRIPTION: "Applications for {{ lab_name }}"
 
 # Linux servers shared with all tenants (IDs can be overridden via env)
@@ -51,11 +51,11 @@ OPENSTACK_PROJECT_NAME: "{{ OPENSTACK_PROJECT_NAME | default('') }}"
 OPENSTACK_PROJECT_DOMAIN_NAME: "{{ OPENSTACK_PROJECT_DOMAIN_NAME | default('Default') }}"
 OPENSTACK_REGION_NAME: "{{ OPENSTACK_REGION_NAME | default('RegionOne') }}"
 
-# Network names are derived from username so they're unique per customer
-OPENSTACK_NETWORK_NAME: "{{ username | regex_replace('[^A-Za-z0-9_-]', '') | lower }}-network"
-OPENSTACK_SUBNET_NAME:  "{{ username | regex_replace('[^A-Za-z0-9_-]', '') | lower }}-subnet"
-OPENSTACK_ROUTER_NAME:  "{{ username | regex_replace('[^A-Za-z0-9_-]', '') | lower }}-router"
-OPENSTACK_SERVER_NAME:  "{{ username | regex_replace('[^A-Za-z0-9_-]', '') | lower }}-vm"
+# Network names are derived from username so they're unique per customer (allow periods)
+OPENSTACK_NETWORK_NAME: "{{ username | regex_replace('[^A-Za-z0-9_.\-]', '') | lower }}-network"
+OPENSTACK_SUBNET_NAME:  "{{ username | regex_replace('[^A-Za-z0-9_.\-]', '') | lower }}-subnet"
+OPENSTACK_ROUTER_NAME:  "{{ username | regex_replace('[^A-Za-z0-9_.\-]', '') | lower }}-router"
+OPENSTACK_SERVER_NAME:  "{{ username | regex_replace('[^A-Za-z0-9_.\-]', '') | lower }}-vm"
 
 OPENSTACK_SUBNET_CIDR: "{{ OPENSTACK_SUBNET_CIDR | default('172.16.14.0/24') }}"
 OPENSTACK_GATEWAY_IP: "{{ OPENSTACK_GATEWAY_IP | default('172.16.14.1') }}"

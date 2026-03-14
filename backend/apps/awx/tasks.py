@@ -164,30 +164,34 @@ def run_ansible_job(awx_job_id: str) -> bool:
         except Exception:
             pass
 
+    log_ref = ""
     if use_minio:
-        from django.core.files.base import ContentFile
-        from apps.core.storage import tag_minio_object
-        awx_job.log_file.save(
-            f"{awx_job.awx_job_id}.log",
-            ContentFile(output.encode()),
-            save=True,
-        )
-        log_ref = awx_job.log_file.name
         try:
-            order_item = awx_job.order_item
-            order = order_item.order
-            tag_minio_object(
-                bucket_name=settings.MINIO_ANSIBLE_LOGS_BUCKET,
-                object_key=log_ref,
-                tags={
-                    "order-id": str(order.id),
-                    "customer-email": order.customer.email,
-                    "customer-id": str(order.customer.id),
-                    "job-id": str(awx_job.awx_job_id),
-                    "job-type": awx_job.job_type,
-                    "status": status,
-                },
+            from django.core.files.base import ContentFile
+            from apps.core.storage import tag_minio_object
+            awx_job.log_file.save(
+                f"{awx_job.awx_job_id}.log",
+                ContentFile(output.encode()),
+                save=True,
             )
+            log_ref = awx_job.log_file.name
+            try:
+                order_item = awx_job.order_item
+                order = order_item.order
+                tag_minio_object(
+                    bucket_name=settings.MINIO_ANSIBLE_LOGS_BUCKET,
+                    object_key=log_ref,
+                    tags={
+                        "order-id": str(order.id),
+                        "customer-email": order.customer.email,
+                        "customer-id": str(order.customer.id),
+                        "job-id": str(awx_job.awx_job_id),
+                        "job-type": awx_job.job_type,
+                        "status": status,
+                    },
+                )
+            except Exception:
+                pass
         except Exception:
             pass
     else:

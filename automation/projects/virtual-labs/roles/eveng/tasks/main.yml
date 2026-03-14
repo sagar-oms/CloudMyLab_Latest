@@ -92,6 +92,7 @@
           Content-Type: "application/json"
         body_format: json
         body:
+          username: "{{ username }}"
           password: "{{ new_password }}"
           role: "admin"
           name: "{{ username }}"
@@ -303,6 +304,23 @@
       ansible.builtin.set_fact:
         final_import_zip_path: "/tmp/cloudmylab_labs/{{ order_item_id }}/{{ import_lab_unl_name | regex_replace('\\.unl$', '') }}_import.zip"
 
+    - name: EVE-NG — check if lab already exists
+      ansible.builtin.uri:
+        url: "{{ config.EVENG_BASE_URL }}/api/labs/{{ import_lab_unl_name }}"
+        method: GET
+        headers:
+          Cookie: "{{ eveng_user_cookie | default(eveng_cookie) }}"
+        return_content: true
+        validate_certs: "{{ config.EVENG_VERIFY_TLS | default(false) | bool }}"
+        status_code: [200, 404]
+      register: eveng_check_lab
+      changed_when: false
+      failed_when: false
+
+    - name: EVE-NG — set lab exists flag
+      ansible.builtin.set_fact:
+        lab_already_exists: "{{ eveng_check_lab.status == 200 }}"
+
     - name: EVE-NG — package final topology as flat zip for import endpoint
       ansible.builtin.command: >-
         python3 -c "import os, zipfile;
@@ -310,6 +328,7 @@
         z.write('{{ import_lab_unl_path }}', arcname='{{ import_lab_unl_name }}');
         z.close()"
       changed_when: true
+      when: not lab_already_exists
 
     - name: EVE-NG — import topology zip via curl (binary-safe upload)
       ansible.builtin.command:
@@ -330,6 +349,7 @@
           - "{{ config.EVENG_BASE_URL }}/api/import"
       register: eveng_upload_raw
       changed_when: true
+      when: not lab_already_exists
 
     - name: EVE-NG — parse import API response
       ansible.builtin.set_fact:
@@ -340,7 +360,7 @@
         msg: >-
           Lab import failed.
           response={{ eveng_upload_raw.stdout | default('') }}.
-      when: (eveng_upload_json.status | default('fail')) != 'success'
+      when: (eveng_upload_json.status | default('fail')) != 'success' and not lab_already_exists | default(false)
 
     - name: EVE-NG — load imported lab metadata
       ansible.builtin.uri:
@@ -353,11 +373,10 @@
         status_code: [200, 404]
       register: eveng_lab_meta
 
-    - name: EVE-NG — fail if imported lab cannot be located
+    - name: EVE-NG — fail if lab cannot be located
       ansible.builtin.fail:
         msg: >-
-          Lab import succeeded but metadata lookup failed for {{ import_lab_unl_name }}.
-          import_status={{ eveng_upload_json.status | default('unknown') }},
+          Lab {{ import_lab_unl_name }} does not exist and could not be imported.
           lookup_status={{ eveng_lab_meta.status }}.
       when: eveng_lab_meta.status != 200
 
@@ -451,13 +470,18 @@
             'eveng_lab': {
               'status': 'success',
               'message': (
+                'Lab ' ~ lab_name ~ ' already exists, node start skipped (mock mode) for user ' ~ username
+                if eveng_skip_node_start
+                else 'Lab ' ~ lab_name ~ ' already exists for user ' ~ username
+              ) if lab_already_exists | default(false) else (
                 'Lab ' ~ lab_name ~ ' uploaded and node start skipped (mock mode) for user ' ~ username
                 if eveng_skip_node_start
                 else 'Lab ' ~ lab_name ~ ' uploaded and nodes started for user ' ~ username
               ),
               'lab_uuid': eveng_lab_uuid,
               'lab_url': eveng_lab_url,
-              'node_start_skipped': eveng_skip_node_start
+              'node_start_skipped': eveng_skip_node_start,
+              'lab_existed': lab_already_exists | default(false)
             }
           }) }}
 

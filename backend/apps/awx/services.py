@@ -201,12 +201,12 @@ class AWXService:
     def _build_provision_extra_vars(order_item) -> dict:
         import re
         customer = order_item.order.customer
-        # Slugify username: remove special chars, keep alphanumeric, underscore, hyphen
+        # Username: allow alphanumeric, underscore, hyphen, and periods (for Inuvika compatibility)
         raw_username = customer.email.split("@")[0]
-        slugified_username = re.sub(r'[^A-Za-z0-9_-]', '', raw_username)
+        username = re.sub(r'[^A-Za-z0-9_.\-]', '', raw_username)
         payload = {
             "order_item_id": str(order_item.id),
-            "username": slugified_username,
+            "username": username,
             "email": customer.email,
             "lab_name": order_item.product.lab_name,
             "new_password": secrets.token_urlsafe(12),
@@ -224,13 +224,13 @@ class AWXService:
     def _build_destroy_extra_vars(order_item) -> dict:
         import re
         customer = order_item.order.customer
-        # Slugify username: remove special chars, keep alphanumeric, underscore, hyphen
+        # Username: allow alphanumeric, underscore, hyphen, and periods (for Inuvika compatibility)
         raw_username = customer.email.split("@")[0]
-        slugified_username = re.sub(r'[^A-Za-z0-9_-]', '', raw_username)
+        username = re.sub(r'[^A-Za-z0-9_.\-]', '', raw_username)
         creds = order_item.lab_credentials or {}
         payload = {
             "order_item_id": str(order_item.id),
-            "username": slugified_username,
+            "username": username,
             "eveng_password": creds.get("eveng_password", ""),
             "lab_name": order_item.product.lab_name,
             "vm_id": order_item.vm_id,
