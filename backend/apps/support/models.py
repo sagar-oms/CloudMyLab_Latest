@@ -173,6 +173,10 @@ class SupportTicketMessage(models.Model):
     sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="support_messages")
     sender_role = models.CharField(max_length=20)
     body = models.TextField()
+    is_internal = models.BooleanField(
+        default=False,
+        help_text="If true, this message is only visible to staff"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -181,6 +185,11 @@ class SupportTicketMessage(models.Model):
 
     def __str__(self) -> str:
         return f"SupportTicketMessage({self.ticket_id}, {self.sender_id})"
+
+    def is_visible_to(self, user):
+        if self.is_internal:
+            return user.is_staff or user.is_superuser
+        return True
 
 
 class SupportRosterAssignment(models.Model):
