@@ -26,6 +26,7 @@ import api from "@/lib/api";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { SLATimer } from "@/components/support/SLATimer";
+import { SurveyModal } from "@/components/support/SurveyModal";
 import { AuthUser } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -274,6 +275,8 @@ export default function CustomerSupportPage() {
     const [newMessage, setNewMessage] = useState("");
     const [replyMessage, setReplyMessage] = useState("");
     const [actionError, setActionError] = useState<string | null>(null);
+    const [surveyTicketId, setSurveyTicketId] = useState<string | null>(null);
+    const [surveyShown, setSurveyShown] = useState<Set<string>>(new Set());
 
     useEffect(() => {
         const { token, user } = loadAuthSnapshot();
@@ -383,6 +386,21 @@ export default function CustomerSupportPage() {
             setSelectedTicketId(items[0].id);
         }
     }, [ticketsQuery.data?.results, selectedTicketId]);
+
+    useEffect(() => {
+        if (detailQuery.data && (detailQuery.data.status === "RESOLVED" || detailQuery.data.status === "CLOSED")) {
+            if (!surveyShown.has(detailQuery.data.id)) {
+                setSurveyTicketId(detailQuery.data.id);
+            }
+        }
+    }, [detailQuery.data?.id, detailQuery.data?.status, surveyShown]);
+
+    const handleSurveyClose = () => {
+        if (surveyTicketId) {
+            setSurveyShown(prev => new Set(prev).add(surveyTicketId));
+        }
+        setSurveyTicketId(null);
+    };
 
     const hasPrivateAccess = useMemo(() => {
         const orders = ordersQuery.data?.results ?? [];
@@ -1025,6 +1043,14 @@ export default function CustomerSupportPage() {
                         </div>
                     </div>
                 </div>
+            )}
+
+            {surveyTicketId && (
+                <SurveyModal
+                    isOpen={true}
+                    onClose={handleSurveyClose}
+                    ticketId={surveyTicketId}
+                />
             )}
         </DashboardLayout>
     );
