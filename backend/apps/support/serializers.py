@@ -5,6 +5,7 @@ from rest_framework import serializers
 
 from apps.accounts.models import User, UserRole
 from apps.support.models import (
+    SupportCannedResponse,
     SupportEngineerProfile,
     SupportRosterAssignment,
     SupportRosterPresenceStatus,
@@ -472,3 +473,21 @@ class SupportTagSerializer(serializers.ModelSerializer):
         model = SupportTag
         fields = ['id', 'name', 'slug', 'color', 'description', 'created_at']
         read_only_fields = ['created_at']
+
+
+class SupportCannedResponseSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SupportCannedResponse
+        fields = [
+            'id',
+            'title',
+            'slug',
+            'category',
+            'body',
+            'available_variables',
+            'is_active',
+            'usage_count',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = ['created_at', 'updated_at', 'usage_count']

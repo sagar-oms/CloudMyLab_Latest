@@ -10,6 +10,7 @@ from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import status
 from rest_framework import serializers
+from rest_framework.generics import ListAPIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -18,6 +19,7 @@ from apps.accounts.models import User, UserRole
 from apps.accounts.permissions import IsCustomer, IsStaffOrAdmin
 from apps.orders.models import Order
 from apps.support.models import (
+    SupportCannedResponse,
     SupportEngineerProfile,
     SupportRosterAssignment,
     SupportRosterPresenceStatus,
@@ -35,6 +37,7 @@ from apps.support.models import (
 )
 from apps.support.serializers import (
     CustomLabRequestCreateSerializer,
+    SupportCannedResponseSerializer,
     SupportEngineerCreateSerializer,
     SupportEngineerSerializer,
     SupportEngineerUpdateSerializer,
@@ -1742,3 +1745,17 @@ class AdminSupportTagDetailView(APIView):
         tag = get_object_or_404(SupportTag, id=tag_id)
         tag.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AdminCannedResponseListView(ListAPIView):
+    queryset = SupportCannedResponse.objects.filter(is_active=True)
+    serializer_class = SupportCannedResponseSerializer
+    permission_classes = [IsAuthenticated, IsStaffOrAdmin]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="List Canned Responses",
+        responses={200: SupportCannedResponseSerializer(many=True)},
+    )
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
