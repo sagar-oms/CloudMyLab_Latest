@@ -1529,6 +1529,8 @@ class AdminSupportTicketMessageCreateView(APIView):
         )
 
         ticket.last_staff_message_at = timezone.now()
+        if not ticket.first_response_at:
+            ticket.first_response_at = timezone.now()
         if ticket.assigned_to_id is None:
             ticket.assigned_to = request.user
 
@@ -1558,6 +1560,7 @@ class AdminSupportTicketMessageCreateView(APIView):
                 "problem_description",
                 "troubleshooting_done",
                 "resolution_summary",
+                "first_response_at",
                 "last_staff_message_at",
                 "updated_at",
             ]
