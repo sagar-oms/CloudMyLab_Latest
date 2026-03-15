@@ -440,3 +440,149 @@ def get_verification_email_html(token: str, user_email: str) -> str:
 </body>
 </html>
 """
+
+
+def get_lab_expiry_email_html(
+    order, expiry_date, items, days_remaining: int, featured_products=None
+) -> str:
+    """Generate HTML email for lab expiry warning with upsell options."""
+    from django.conf import settings
+
+    frontend_url = getattr(settings, "FRONTEND_URL", "http://localhost:3000")
+    extend_url = f"{frontend_url}/orders/{order.id}"
+    marketplace_url = f"{frontend_url}/marketplace"
+
+    customer = order.customer
+    full_name = f"{customer.first_name} {customer.last_name}".strip() or customer.email
+
+    expiry_formatted = expiry_date.strftime("%d %b %Y, %H:%M UTC") if expiry_date else "—"
+
+    rows_html = ""
+    for item in items:
+        product_name = getattr(item.product, "name", "Lab") if item.product else "Lab"
+        rows_html += f"""
+        <tr>
+          <td style="padding:12px 8px;border-bottom:1px solid #e8ecf4;color:#1e2d50;font-weight:500;">{product_name}</td>
+          <td style="padding:12px 8px;border-bottom:1px solid #e8ecf4;text-align:center;color:#566380;">{expiry_formatted}</td>
+        </tr>"""
+
+    warning_message = ""
+    if days_remaining <= 0:
+        warning_message = """
+        <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:16px;margin-bottom:24px;">
+            <p style="margin:0;color:#991b1b;font-weight:600;font-size:14px;">⚠️ Your lab has expired!</p>
+            <p style="margin:8px 0 0;color:#7f1d1d;font-size:13px;">The lab has been deprovisioned and all data has been deleted. To access labs again, please create a new order from the marketplace.</p>
+        </div>"""
+    elif days_remaining == 1:
+        warning_message = """
+        <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:16px;margin-bottom:24px;">
+            <p style="margin:0;color:#9a3412;font-weight:600;font-size:14px;">⏰ Last chance to extend!</p>
+            <p style="margin:8px 0 0;color:#c2410c;font-size:13px;">Your lab will expire in less than 24 hours. <strong>Renew today to keep your lab data and configuration.</strong></p>
+        </div>"""
+    else:
+        warning_message = f"""
+        <div style="background:#fefce8;border:1px solid #fef08a;border-radius:8px;padding:16px;margin-bottom:24px;">
+            <p style="margin:0;color:#854d0e;font-weight:600;font-size:14px;">⏳ Your lab is expiring soon</p>
+            <p style="margin:8px 0 0;color:#a16207;font-size:13px;">Your lab will expire in <strong>{days_remaining} day(s)</strong>. Please renew before expiry to keep your lab data and configuration.</p>
+        </div>"""
+
+    featured_html = ""
+    if featured_products:
+        featured_html = """
+        <tr>
+            <td style="background:#f8fafc;padding:24px 36px;border-top:1px solid #e2e8f0;">
+                <p style="margin:0 0 16px;font-size:14px;font-weight:700;color:#1e293b;text-transform:uppercase;letter-spacing:0.05em;">Featured Labs</p>
+                <table width="100%" cellpadding="0" cellspacing="0">"""
+        for product in featured_products[:3]:
+            prod_name = getattr(product, "name", "Lab")
+            prod_price = getattr(product, "per_day_cost_usd", "0")
+            prod_url = f"{frontend_url}/marketplace"
+            featured_html += f"""
+            <tr>
+                <td style="padding:8px 0;border-bottom:1px solid #e2e8f0;">
+                    <a href="{prod_url}" style="color:#1e40af;font-weight:600;text-decoration:none;font-size:14px;">{prod_name}</a>
+                    <p style="margin:2px 0 0;color:#64748b;font-size:12px;">From ${prod_price}/day</p>
+                </td>
+            </tr>"""
+        featured_html += """
+                </table>
+            </td>
+        </tr>"""
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lab Expiring Soon - CloudMyLab</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f0f4fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f0f4fb;padding:32px 0;">
+    <tr>
+      <td align="center">
+        <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;">
+
+          <!-- Header -->
+          <tr>
+            <td style="background:linear-gradient(135deg,#ea580c 0%,#c2410c 100%);padding:28px 36px;border-radius:12px 12px 0 0;text-align:center;">
+              <h1 style="margin:0;color:#ffffff;font-size:24px;font-weight:700;letter-spacing:-0.5px;">CloudMyLab</h1>
+              <p style="margin:6px 0 0;color:#fed7aa;font-size:14px;">Lab Expiring Soon</p>
+            </td>
+          </tr>
+
+          <!-- Body -->
+          <tr>
+            <td style="background:#ffffff;padding:32px 36px;">
+              <p style="margin:0 0 8px;color:#1e2d50;font-size:20px;font-weight:700;">Hi {full_name},</p>
+
+              {warning_message}
+
+              <!-- Expiry Details -->
+              <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">
+                <tr style="background:#f8fafc;">
+                  <th style="padding:12px 8px;text-align:left;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #e2e8f0;">Lab Name</th>
+                  <th style="padding:12px 8px;text-align:center;font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #e2e8f0;">Expires At</th>
+                </tr>
+                {rows_html}
+              </table>
+
+              <!-- CTAs -->
+              <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+                <tr>
+                  <td align="center" style="padding-bottom:12px;">
+                    <a href="{extend_url}" style="display:inline-block;background:linear-gradient(135deg,#ea580c 0%,#c2410c 100%);color:#ffffff;font-weight:600;font-size:15px;text-decoration:none;padding:14px 32px;border-radius:8px;">Extend Your Lab →</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td align="center">
+                    <a href="{marketplace_url}" style="display:inline-block;background:#f1f5f9;color:#475569;font-weight:600;font-size:14px;text-decoration:none;padding:12px 24px;border-radius:8px;">Browse More Labs</a>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Order ID -->
+              <p style="margin:0;color:#94a3b8;font-size:12px;">Order ID: <span style="font-family:monospace;color:#64748b;">{order.id}</span></p>
+            </td>
+          </tr>
+
+          {featured_html}
+
+          <!-- Footer -->
+          <tr>
+            <td style="background:#1e293b;padding:24px 36px;border-radius:0 0 12px 12px;text-align:center;">
+              <p style="margin:0;color:#94a3b8;font-size:12px;">Need help? Contact our support team</p>
+              <p style="margin:8px 0 0;">
+                <a href="{frontend_url}/support" style="color:#60a5fa;text-decoration:none;font-size:12px;">Get Support</a>
+                <span style="color:#475569;margin:0 8px;">|</span>
+                <a href="{frontend_url}" style="color:#60a5fa;text-decoration:none;font-size:12px;">cloudmylab.com</a>
+              </p>
+              <p style="margin:16px 0 0;color:#475569;font-size:11px;">This is an automated message, please do not reply to this email.</p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"""

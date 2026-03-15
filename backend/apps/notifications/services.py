@@ -18,10 +18,12 @@ from apps.orders.models import Order, OrderState
 def generate_and_store_invoice_pdf(order) -> str | None:
     """Generate PDF from the invoice HTML template, store in MinIO, return presigned URL."""
     from django.conf import settings
+
     if not settings.USE_MINIO:
         return None
     from django.core.files.base import ContentFile
     from weasyprint import HTML
+
     from apps.billing.models import Invoice
 
     # First create/save invoice to generate invoice_number
@@ -36,6 +38,7 @@ def generate_and_store_invoice_pdf(order) -> str | None:
     invoice.pdf_file.save(filename, ContentFile(pdf_bytes), save=True)
 
     from apps.core.storage import tag_minio_object
+
     tag_minio_object(
         bucket_name=settings.MINIO_INVOICES_BUCKET,
         object_key=invoice.pdf_file.name,
@@ -54,6 +57,7 @@ def send_payment_confirmation_email(order) -> int:
         return 0
 
     from apps.billing.models import Invoice
+
     invoice, _ = Invoice.objects.get_or_create(order=order)
     invoice.save()  # Generate invoice_number if not set
 
@@ -75,8 +79,9 @@ def send_payment_confirmation_email(order) -> int:
 def send_staff_qa_ready_email(order) -> int:
     User = get_user_model()
     recipients = list(
-        User.objects.filter(role__in=[UserRole.L1_SUPPORT, UserRole.L2_SUPPORT, UserRole.ADMIN], is_active=True)
-        .values_list("email", flat=True)
+        User.objects.filter(
+            role__in=[UserRole.L1_SUPPORT, UserRole.L2_SUPPORT, UserRole.ADMIN], is_active=True
+        ).values_list("email", flat=True)
     )
     if not recipients:
         return 0
@@ -101,6 +106,7 @@ def get_lab_access_info(order):
     """Get lab access information from centralized credentials or order items."""
     try:
         from apps.accounts.models import CustomerCredential
+
         cred = CustomerCredential.objects.filter(customer=order.customer).first()
         if cred:
             return {
@@ -113,12 +119,12 @@ def get_lab_access_info(order):
             }
     except Exception:
         pass
-    
+
     # Fallback to order item credentials
     first_item = order.items.select_related("product").order_by("created_at").first()
     if not first_item:
         return {}
-    
+
     creds = first_item.lab_credentials or {}
     return {
         "lab_url": first_item.lab_access_url or "",
@@ -133,7 +139,7 @@ def get_lab_access_info(order):
 def send_lab_ready_email_to_customer(order) -> int:
     from django.conf import settings
     from django.core.mail import EmailMultiAlternatives
-    
+
     recipient = order.customer.email
     if not recipient:
         return 0
@@ -142,12 +148,20 @@ def send_lab_ready_email_to_customer(order) -> int:
     order_details_url = f"{frontend_url}/orders/{order.id}"
     order_ref = format_order_ref(str(order.id))
     lab_info = get_lab_access_info(order)
-    
+
     first_item = order.items.select_related("product").order_by("created_at").first()
     product_name = first_item.product.name if first_item and first_item.product else "your lab"
-    start_time = first_item.start_time.strftime("%d %b %Y, %H:%M UTC") if first_item and first_item.start_time else "—"
-    end_time = first_item.end_time.strftime("%d %b %Y, %H:%M UTC") if first_item and first_item.end_time else "—"
-    
+    start_time = (
+        first_item.start_time.strftime("%d %b %Y, %H:%M UTC")
+        if first_item and first_item.start_time
+        else "—"
+    )
+    end_time = (
+        first_item.end_time.strftime("%d %b %Y, %H:%M UTC")
+        if first_item and first_item.end_time
+        else "—"
+    )
+
     customer = order.customer
     full_name = f"{customer.first_name} {customer.last_name}".strip() or customer.email
 
@@ -315,29 +329,110 @@ def get_expiring_orders(*, customer, within_hours: int):
     return (
         Order.objects.filter(customer=customer, state__in=[OrderState.ACTIVE, OrderState.EXTENDED])
         .annotate(expiry_time=Max("items__end_time"))
-        .filter(expiry_time__isnull=False, expiry_time__lte=window_end, expiry_time__gte=timezone.now())
+        .filter(
+            expiry_time__isnull=False, expiry_time__lte=window_end, expiry_time__gte=timezone.now()
+        )
         .order_by("expiry_time")
     )
 
 
 def send_expiry_warning_emails(*, within_hours: int) -> int:
+    """Send expiry warning emails for orders expiring within the given hours window."""
+    from django.conf import settings
+    from django.core.mail import EmailMultiAlternatives
+
+    from apps.accounts.email_templates import get_lab_expiry_email_html
+
     window_end = timezone.now() + timedelta(hours=within_hours)
+    window_start = window_end - timedelta(hours=1)
+
     expiring_orders = (
         Order.objects.filter(state__in=[OrderState.ACTIVE, OrderState.EXTENDED])
         .annotate(expiry_time=Max("items__end_time"))
-        .filter(expiry_time__isnull=False, expiry_time__lte=window_end, expiry_time__gte=timezone.now())
+        .filter(
+            expiry_time__isnull=False, expiry_time__lte=window_end, expiry_time__gt=window_start
+        )
         .select_related("customer")
+        .prefetch_related("items__product")
         .order_by("expiry_time")
     )
 
+    featured_products = None
+    try:
+        from apps.products.models import Product
+
+        featured_products = list(
+            Product.objects.filter(
+                marketplace_status=Product.MarketplaceStatus.LIVE,
+                is_active=True,
+            ).order_by("-is_featured", "name")[:3]
+        )
+    except Exception:
+        pass
+
     sent = 0
     for order in expiring_orders:
-        send_mail(
-            subject=f"[CloudMyLab] Lab expiry warning - Order {order.id}",
-            message=f"Your lab will expire at {order.expiry_time.isoformat()} UTC.",
-            from_email=None,
-            recipient_list=[order.customer.email],
-            fail_silently=True,
-        )
-        sent += 1
+        recipient = order.customer.email
+        if not recipient:
+            continue
+
+        try:
+            items = list(order.items.select_related("product").all())
+            if not items:
+                continue
+
+            expiry_date = order.expiry_time
+            days_remaining = (expiry_date - timezone.now()).days
+
+            html_body = get_lab_expiry_email_html(
+                order=order,
+                expiry_date=expiry_date,
+                items=items,
+                days_remaining=days_remaining,
+                featured_products=featured_products,
+            )
+
+            text_body = """Hi,
+
+Your lab will expire soon.
+
+"""
+            if days_remaining <= 0:
+                text_body += "Your lab has expired and has been deprovisioned. All data has been deleted. To access labs again, please create a new order from the marketplace."
+            elif days_remaining == 1:
+                text_body += "URGENT: Your lab will expire in less than 24 hours! Please extend your lab today to keep your data and configuration."
+            else:
+                text_body += f"Your lab will expire in {days_remaining} day(s). Please extend before expiry to keep your lab data and configuration."
+
+            text_body += """
+
+Expiry Details:
+"""
+            for item in items:
+                prod_name = getattr(item.product, "name", "Lab") if item.product else "Lab"
+                text_body += f"- {prod_name}: {expiry_date.strftime('%d %b %Y, %H:%M UTC')}\n"
+
+            text_body += f"""
+
+Extend your lab: {getattr(settings, 'FRONTEND_URL', 'http://localhost:3000')}/orders/{order.id}
+Browse more labs: {getattr(settings, 'FRONTEND_URL', 'http://localhost:3000')}/marketplace
+
+Order ID: {order.id}
+"""
+
+            subject_prefix = "⚠️ " if days_remaining <= 1 else ""
+            subject = f"[CloudMyLab] {subject_prefix}Lab Expiring Soon - Order {str(order.id)[:8]}"
+
+            msg = EmailMultiAlternatives(
+                subject=subject,
+                body=text_body,
+                from_email=None,
+                to=[recipient],
+            )
+            msg.attach_alternative(html_body, "text/html")
+            msg.send(fail_silently=True)
+            sent += 1
+        except Exception:
+            pass
+
     return sent

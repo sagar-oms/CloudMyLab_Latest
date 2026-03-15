@@ -20,9 +20,11 @@ def notify_staff_qa_ready(order_id: str) -> int:
 
 @shared_task(name="notifications.send_expiry_warnings")
 def send_expiry_warnings() -> int:
-    sent_24h = send_expiry_warning_emails(within_hours=24)
-    sent_2h = send_expiry_warning_emails(within_hours=2)
-    return sent_24h + sent_2h
+    sent_3d = send_expiry_warning_emails(within_hours=72)  # 3 days
+    sent_2d = send_expiry_warning_emails(within_hours=48)  # 2 days
+    sent_1d = send_expiry_warning_emails(within_hours=24)  # 1 day
+    sent_2h = send_expiry_warning_emails(within_hours=2)  # 2 hours
+    return sent_3d + sent_2d + sent_1d + sent_2h
 
 
 @shared_task(name="notifications.send_lab_ready_email")

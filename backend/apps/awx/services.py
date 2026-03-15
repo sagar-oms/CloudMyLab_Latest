@@ -5,12 +5,13 @@ import secrets
 from datetime import datetime
 from uuid import uuid4
 
-from celery import current_app
 import requests
+from celery import current_app
 from django.conf import settings
 from django.utils import timezone
 
 from apps.awx.models import AWXJob, AWXJobStatus, AWXJobType
+from apps.core.storage import generate_presigned_url
 from apps.orders.models import OrderState
 
 
@@ -47,7 +48,9 @@ class AWXService:
                 awx_job.status = AWXJobStatus.FAILURE
                 awx_job.error_message = str(exc)
                 awx_job.completed_at = timezone.now()
-                awx_job.save(update_fields=["status", "error_message", "completed_at", "updated_at"])
+                awx_job.save(
+                    update_fields=["status", "error_message", "completed_at", "updated_at"]
+                )
                 raise
         return awx_job
 
@@ -76,7 +79,9 @@ class AWXService:
                 awx_job.status = AWXJobStatus.FAILURE
                 awx_job.error_message = str(exc)
                 awx_job.completed_at = timezone.now()
-                awx_job.save(update_fields=["status", "error_message", "completed_at", "updated_at"])
+                awx_job.save(
+                    update_fields=["status", "error_message", "completed_at", "updated_at"]
+                )
                 raise
         return awx_job
 
@@ -118,13 +123,19 @@ class AWXService:
         backend = self._provisioner_backend()
         if backend == "ansible":
             return [
-                {"id": settings.AWX_DEFAULT_PROVISION_TEMPLATE_ID, "name": "Local Provision Playbook"},
+                {
+                    "id": settings.AWX_DEFAULT_PROVISION_TEMPLATE_ID,
+                    "name": "Local Provision Playbook",
+                },
                 {"id": settings.AWX_DEFAULT_DESTROY_TEMPLATE_ID, "name": "Local Destroy Playbook"},
             ]
 
         if settings.AWX_MOCK_MODE:
             return [
-                {"id": settings.AWX_DEFAULT_PROVISION_TEMPLATE_ID, "name": "Mock Provision Template"},
+                {
+                    "id": settings.AWX_DEFAULT_PROVISION_TEMPLATE_ID,
+                    "name": "Mock Provision Template",
+                },
                 {"id": settings.AWX_DEFAULT_DESTROY_TEMPLATE_ID, "name": "Mock Destroy Template"},
             ]
 
@@ -188,7 +199,9 @@ class AWXService:
         from apps.awx.tasks import run_ansible_job
 
         try:
-            async_result = run_ansible_job.apply_async(args=[str(awx_job.id)], queue=settings.ANSIBLE_QUEUE_NAME)
+            async_result = run_ansible_job.apply_async(
+                args=[str(awx_job.id)], queue=settings.ANSIBLE_QUEUE_NAME
+            )
         except Exception as exc:
             raise AWXLaunchError(f"Failed to enqueue ansible job: {exc}") from exc
 
@@ -200,33 +213,49 @@ class AWXService:
     @staticmethod
     def _build_provision_extra_vars(order_item) -> dict:
         import re
+
         customer = order_item.order.customer
-        # Username: allow alphanumeric, underscore, hyphen, and periods (for Inuvika compatibility)
         raw_username = customer.email.split("@")[0]
-        username = re.sub(r'[^A-Za-z0-9_.\-]', '', raw_username)
+        username = re.sub(r"[^A-Za-z0-9_.\-]", "", raw_username)
+
+        product = order_item.product
+        unl_file_presigned_url = ""
+        if product.unl_file:
+            try:
+                object_key = product.unl_file.name
+                unl_file_presigned_url = generate_presigned_url(
+                    settings.MINIO_EVENG_BUCKET,
+                    object_key,
+                    expires_in=3600,
+                )
+            except Exception:
+                pass
+
         payload = {
             "order_item_id": str(order_item.id),
             "username": username,
             "email": customer.email,
-            "lab_name": order_item.product.lab_name,
+            "lab_name": product.lab_name,
             "new_password": secrets.token_urlsafe(12),
             "duration_days": order_item.duration_days,
             "start_time": order_item.start_time.isoformat().replace("+00:00", "Z"),
             "end_time": order_item.end_time.isoformat().replace("+00:00", "Z"),
             "callback_url": settings.AWX_CALLBACK_URL,
             "callback_secret": settings.AWX_CALLBACK_SECRET,
+            "unl_file_presigned_url": unl_file_presigned_url,
         }
         payload.update(AWXService._runtime_credential_vars())
-        payload.update(order_item.product.resource_metadata or {})
+        payload.update(product.resource_metadata or {})
         return payload
 
     @staticmethod
     def _build_destroy_extra_vars(order_item) -> dict:
         import re
+
         customer = order_item.order.customer
         # Username: allow alphanumeric, underscore, hyphen, and periods (for Inuvika compatibility)
         raw_username = customer.email.split("@")[0]
-        username = re.sub(r'[^A-Za-z0-9_.\-]', '', raw_username)
+        username = re.sub(r"[^A-Za-z0-9_.\-]", "", raw_username)
         creds = order_item.lab_credentials or {}
         payload = {
             "order_item_id": str(order_item.id),

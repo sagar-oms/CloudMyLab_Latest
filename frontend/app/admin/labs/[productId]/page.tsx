@@ -365,6 +365,20 @@ export default function AdminLabEditorPage() {
         },
     });
 
+    const unlUploadMutation = useMutation({
+        mutationFn: async (file: File) => {
+            const formData = new FormData();
+            formData.append("unl_file", file);
+            const response = await api.post<ProductImageResponse>(`/api/v1/admin/products/${productId}/unl-upload`, formData, {
+                headers: { "Content-Type": "multipart/form-data" },
+            });
+            return response.data;
+        },
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ["admin", "labs", "product", productId] });
+        },
+    });
+
     const previewProduct = useMemo(() => {
         const base = productQuery.data;
         if (!base) {
@@ -487,9 +501,27 @@ export default function AdminLabEditorPage() {
         }
     }
 
+    async function onUnlFileSelected(event: ChangeEvent<HTMLInputElement>): Promise<void> {
+        const file = event.target.files?.[0];
+        if (!file) {
+            return;
+        }
+        setFeedback(null);
+        setErrorMessage(null);
+        try {
+            await unlUploadMutation.mutateAsync(file);
+            setFeedback("UNL file uploaded and lab_name updated.");
+        } catch (error) {
+            setErrorMessage(getErrorMessage(error));
+        } finally {
+            event.target.value = "";
+        }
+    }
+
     const busy = saveMutation.isPending
         || uploadMutation.isPending
         || autoGenerateMutation.isPending
+        || unlUploadMutation.isPending
         || publishMutation.isPending;
 
     return (
@@ -737,6 +769,49 @@ export default function AdminLabEditorPage() {
                                             className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100"
                                         />
                                     </label>
+                                </div>
+                            </div>
+
+                            <div className="rounded-2xl border border-[#203864] bg-[#0b1834] p-4">
+                                <h2 className="text-xl font-semibold text-slate-100">UNL Topology File</h2>
+                                <p className="mt-1 text-sm text-slate-400">
+                                    Upload the EVE-NG UNL topology file. The lab_name will be auto-updated from the filename.
+                                </p>
+                                <div className="mt-3 space-y-3">
+                                    {productQuery.data?.unl_file && (
+                                        <div className="rounded-xl border border-[#2c426e] bg-[#101e3b] px-3 py-2">
+                                            <div className="flex items-center justify-between">
+                                                <div className="flex flex-col">
+                                                    <span className="text-sm font-semibold text-slate-100">Current File</span>
+                                                    <span className="text-xs text-slate-400">{productQuery.data.lab_name}</span>
+                                                </div>
+                                                <a
+                                                    href={productQuery.data.unl_file}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="rounded-lg bg-[#1a3a6e] px-3 py-1.5 text-xs font-semibold text-slate-100 hover:bg-[#234a8a]"
+                                                >
+                                                    Download
+                                                </a>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 py-2 text-sm font-semibold text-slate-100 hover:border-[#4c6fb3]">
+                                        <UploadCloud size={14} />
+                                        Upload UNL File
+                                        <input
+                                            type="file"
+                                            accept=".zip"
+                                            className="hidden"
+                                            onChange={onUnlFileSelected}
+                                            disabled={unlUploadMutation.isPending}
+                                        />
+                                    </label>
+
+                                    {unlUploadMutation.isPending && (
+                                        <p className="text-sm text-slate-400">Uploading...</p>
+                                    )}
                                 </div>
                             </div>
 

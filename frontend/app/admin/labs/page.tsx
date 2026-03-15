@@ -3,10 +3,17 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, RefreshCcw } from "lucide-react";
+import { Loader2, Plus, RefreshCcw, X } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import api from "@/lib/api";
-import { PaginatedResponse, Product, labelForProductType, packagePerDayValue, packagePriceForProduct } from "@/lib/marketplace";
+import {
+    PaginatedResponse,
+    Product,
+    ProductCreatePayload,
+    labelForProductType,
+    packagePerDayValue,
+    packagePriceForProduct,
+} from "@/lib/marketplace";
 import { cn } from "@/lib/utils";
 
 interface AdminProductUpdatePayload {
@@ -38,6 +45,15 @@ export default function AdminLabsInventoryPage() {
     const [statusFilter, setStatusFilter] = useState<"ALL" | "LIVE" | "OFFLINE">("ALL");
     const [feedback, setFeedback] = useState<string | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const [showCreateModal, setShowCreateModal] = useState(false);
+
+    const [createForm, setCreateForm] = useState<ProductCreatePayload>({
+        name: "",
+        product_type: "network_lab",
+        per_day_cost_usd: "99.00",
+        default_duration_days: 1,
+        skill_level: "INTERMEDIATE",
+    });
 
     const productsQuery = useQuery({
         queryKey: ["admin", "labs", "inventory"],
@@ -56,6 +72,25 @@ export default function AdminLabsInventoryPage() {
         },
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: ["admin", "labs", "inventory"] });
+        },
+    });
+
+    const createMutation = useMutation({
+        mutationFn: async (payload: ProductCreatePayload) => {
+            const response = await api.post<Product>("/api/v1/admin/products/create", payload);
+            return response.data;
+        },
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ["admin", "labs", "inventory"] });
+            setShowCreateModal(false);
+            setCreateForm({
+                name: "",
+                product_type: "network_lab",
+                per_day_cost_usd: "99.00",
+                default_duration_days: 1,
+                skill_level: "INTERMEDIATE",
+            });
+            setFeedback("Lab created successfully. Upload UNL file from the edit page.");
         },
     });
 
@@ -128,6 +163,14 @@ export default function AdminLabsInventoryPage() {
                         >
                             <RefreshCcw size={14} className={cn(productsQuery.isFetching && "animate-spin")} />
                             Refresh
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setShowCreateModal(true)}
+                            className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/60 bg-emerald-600/20 px-3 py-2 text-sm font-semibold text-emerald-200 hover:bg-emerald-600/30"
+                        >
+                            <Plus size={14} />
+                            Create New Lab
                         </button>
                     </div>
                 </section>
@@ -256,6 +299,134 @@ export default function AdminLabsInventoryPage() {
                     )}
                 </section>
             </div>
+
+            {showCreateModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+                    <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#203864] bg-[#0c1836] p-6">
+                        <div className="mb-4 flex items-center justify-between">
+                            <h2 className="text-xl font-semibold text-slate-100">Create New Lab</h2>
+                            <button
+                                type="button"
+                                onClick={() => setShowCreateModal(false)}
+                                className="rounded-lg p-1 text-slate-400 hover:bg-[#1a3a6e] hover:text-slate-100"
+                            >
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        {errorMessage && (
+                            <div className="mb-4 rounded-xl border border-rose-500/40 bg-rose-950/30 px-3 py-2 text-sm text-rose-200">
+                                {errorMessage}
+                            </div>
+                        )}
+
+                        <form
+                            onSubmit={async (e) => {
+                                e.preventDefault();
+                                setErrorMessage(null);
+                                try {
+                                    await createMutation.mutateAsync(createForm);
+                                } catch (error) {
+                                    setErrorMessage(getErrorMessage(error));
+                                }
+                            }}
+                            className="space-y-4"
+                        >
+                            <div className="grid gap-4 md:grid-cols-2">
+                                <label className="space-y-1 text-sm text-slate-300">
+                                    Lab Name *
+                                    <input
+                                        type="text"
+                                        required
+                                        value={createForm.name}
+                                        onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
+                                        className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100"
+                                        placeholder="My Network Lab"
+                                    />
+                                </label>
+
+                                <label className="space-y-1 text-sm text-slate-300">
+                                    Category *
+                                    <select
+                                        required
+                                        value={createForm.product_type}
+                                        onChange={(e) => setCreateForm({ ...createForm, product_type: e.target.value })}
+                                        className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100"
+                                    >
+                                        <option value="network_lab">Network Lab</option>
+                                        <option value="cloud_lab">Cloud Lab</option>
+                                        <option value="data_center">Data Center</option>
+                                    </select>
+                                </label>
+
+                                <label className="space-y-1 text-sm text-slate-300">
+                                    Price per Day (USD) *
+                                    <input
+                                        type="number"
+                                        required
+                                        min="0.01"
+                                        step="0.01"
+                                        value={createForm.per_day_cost_usd}
+                                        onChange={(e) => setCreateForm({ ...createForm, per_day_cost_usd: e.target.value })}
+                                        className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100"
+                                    />
+                                </label>
+
+                                <label className="space-y-1 text-sm text-slate-300">
+                                    Default Duration (days) *
+                                    <input
+                                        type="number"
+                                        required
+                                        min="1"
+                                        value={createForm.default_duration_days}
+                                        onChange={(e) => setCreateForm({ ...createForm, default_duration_days: parseInt(e.target.value) || 1 })}
+                                        className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100"
+                                    />
+                                </label>
+
+                                <label className="space-y-1 text-sm text-slate-300">
+                                    Skill Level *
+                                    <select
+                                        required
+                                        value={createForm.skill_level}
+                                        onChange={(e) => setCreateForm({ ...createForm, skill_level: e.target.value })}
+                                        className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100"
+                                    >
+                                        <option value="BEGINNER">Beginner</option>
+                                        <option value="INTERMEDIATE">Intermediate</option>
+                                        <option value="ADVANCED">Advanced</option>
+                                        <option value="EXPERT">Expert</option>
+                                    </select>
+                                </label>
+                            </div>
+
+                            <div className="flex justify-end gap-3 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowCreateModal(false)}
+                                    className="rounded-xl border border-[#2c426e] bg-[#111f3d] px-4 py-2 text-sm font-semibold text-slate-100"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={createMutation.isPending}
+                                    className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/60 bg-emerald-600/20 px-4 py-2 text-sm font-semibold text-emerald-200 hover:bg-emerald-600/30 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                    {createMutation.isPending ? (
+                                        <>
+                                            <Loader2 size={14} className="animate-spin" />
+                                            Creating...
+                                        </>
+                                    ) : (
+                                        "Create Lab"
+                                    )}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </DashboardLayout>
     );
 }

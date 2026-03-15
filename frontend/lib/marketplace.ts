@@ -34,6 +34,15 @@ export interface Product {
     awx_destroy_template_id: number;
     resource_metadata: Record<string, unknown>;
     marketplace_timeline?: MarketplaceTimelineEntry[];
+    unl_file?: string;
+}
+
+export interface ProductCreatePayload {
+    name: string;
+    product_type: string;
+    per_day_cost_usd: string;
+    default_duration_days: number;
+    skill_level: string;
 }
 
 export interface MarketplaceTimelineEntry {

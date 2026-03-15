@@ -7,25 +7,40 @@ from django.core.exceptions import ValidationError
 from django.core.validators import URLValidator
 from rest_framework import serializers
 
+from apps.core.storage import generate_presigned_url
 from apps.products.models import Product, ProductRevision, QAChecklistTemplate
 
 
 class ProductSerializer(serializers.ModelSerializer):
     thumbnail_image = serializers.SerializerMethodField()
+    unl_file = serializers.SerializerMethodField()
 
     def get_thumbnail_image(self, obj: Product) -> str:
         if not obj.thumbnail_image:
             return ""
 
-        request = self.context.get("request")
         try:
-            url = obj.thumbnail_image.url
+            from django.conf import settings
+
+            public_url = getattr(settings, "MINIO_PUBLIC_URL", "http://localhost:9000")
+            bucket = getattr(settings, "MINIO_MEDIA_BUCKET", "cloudmylab-media")
+            return f"{public_url}/{bucket}/{obj.thumbnail_image.name}"
         except Exception:
             return ""
 
-        if request is None:
-            return url
-        return request.build_absolute_uri(url)
+    def get_unl_file(self, obj: Product) -> str:
+        if not obj.unl_file:
+            return ""
+
+        try:
+            from django.conf import settings
+
+            object_key = obj.unl_file.name
+            bucket = settings.MINIO_EVENG_BUCKET
+            presigned_url = generate_presigned_url(bucket, object_key, expires_in=3600)
+            return presigned_url
+        except Exception:
+            return ""
 
     class Meta:
         model = Product
@@ -55,6 +70,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "awx_provision_template_id",
             "awx_destroy_template_id",
             "resource_metadata",
+            "unl_file",
         ]
 
 
@@ -128,7 +144,9 @@ class AdminProductUpdateSerializer(serializers.Serializer):
     default_duration_days = serializers.IntegerField(min_value=1, required=False)
     max_duration_days = serializers.IntegerField(min_value=1, required=False)
     is_active = serializers.BooleanField(required=False)
-    marketplace_status = serializers.ChoiceField(choices=Product.MarketplaceStatus.choices, required=False)
+    marketplace_status = serializers.ChoiceField(
+        choices=Product.MarketplaceStatus.choices, required=False
+    )
     is_featured = serializers.BooleanField(required=False)
     display_category = serializers.CharField(max_length=100, required=False, allow_blank=True)
     display_label = serializers.CharField(max_length=100, required=False, allow_blank=True)
@@ -169,15 +187,23 @@ class AdminProductUpdateSerializer(serializers.Serializer):
         try:
             validator(normalized)
         except ValidationError as exc:
-            raise serializers.ValidationError("thumbnail_url must be an absolute http(s) URL or a /media path") from exc
+            raise serializers.ValidationError(
+                "thumbnail_url must be an absolute http(s) URL or a /media path"
+            ) from exc
         return normalized
 
     def validate(self, attrs):
         default_duration = attrs.get("default_duration_days")
         max_duration = attrs.get("max_duration_days")
 
-        if default_duration is not None and max_duration is not None and default_duration > max_duration:
-            raise serializers.ValidationError("default_duration_days must be less than or equal to max_duration_days")
+        if (
+            default_duration is not None
+            and max_duration is not None
+            and default_duration > max_duration
+        ):
+            raise serializers.ValidationError(
+                "default_duration_days must be less than or equal to max_duration_days"
+            )
 
         price = attrs.get("per_day_cost_usd")
         if price is not None and price <= Decimal("0"):
@@ -194,6 +220,20 @@ class AdminProductImageUploadSerializer(serializers.Serializer):
 
 class AdminProductImageGenerateSerializer(serializers.Serializer):
     style_hint = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class AdminProductUnlUploadSerializer(serializers.Serializer):
+    unl_file = serializers.FileField()
+
+
+class AdminProductCreateSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=200)
+    product_type = serializers.CharField(max_length=100)
+    per_day_cost_usd = serializers.DecimalField(
+        max_digits=10, decimal_places=2, min_value=Decimal("0.01")
+    )
+    default_duration_days = serializers.IntegerField(min_value=1, default=1)
+    skill_level = serializers.CharField(max_length=40, required=False, allow_blank=True)
 
 
 class AdminProductRollbackSerializer(serializers.Serializer):

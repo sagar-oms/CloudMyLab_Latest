@@ -23,9 +23,11 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import IsAdminOnly
 from apps.products.models import Product, ProductRevision, QAChecklistTemplate
 from apps.products.serializers import (
+    AdminProductCreateSerializer,
     AdminProductImageGenerateSerializer,
     AdminProductImageUploadSerializer,
     AdminProductRollbackSerializer,
+    AdminProductUnlUploadSerializer,
     AdminProductUpdateSerializer,
     ProductRevisionSerializer,
     ProductSerializer,
@@ -58,9 +60,15 @@ class ProductListView(APIView):
         summary="List Products",
         description="List active products with optional product_type filter.",
         parameters=[
-            OpenApiParameter(name="product_type", required=False, type=str, location=OpenApiParameter.QUERY),
-            OpenApiParameter(name="page", required=False, type=int, location=OpenApiParameter.QUERY),
-            OpenApiParameter(name="per_page", required=False, type=int, location=OpenApiParameter.QUERY),
+            OpenApiParameter(
+                name="product_type", required=False, type=str, location=OpenApiParameter.QUERY
+            ),
+            OpenApiParameter(
+                name="page", required=False, type=int, location=OpenApiParameter.QUERY
+            ),
+            OpenApiParameter(
+                name="per_page", required=False, type=int, location=OpenApiParameter.QUERY
+            ),
         ],
         responses={200: ProductSerializer(many=True)},
     )
@@ -166,7 +174,9 @@ def _package_price_from_snapshot(snapshot: dict[str, Any]) -> Decimal | None:
     return (per_day_cost * Decimal(duration_days)).quantize(Decimal("0.01"))
 
 
-def _timeline_change(before_snapshot: dict[str, Any], after_snapshot: dict[str, Any], *, field: str, label: str) -> dict | None:
+def _timeline_change(
+    before_snapshot: dict[str, Any], after_snapshot: dict[str, Any], *, field: str, label: str
+) -> dict | None:
     if field == "package_price_usd":
         before_value = _package_price_from_snapshot(before_snapshot)
         after_value = _package_price_from_snapshot(after_snapshot)
@@ -233,7 +243,9 @@ def _timeline_change(before_snapshot: dict[str, Any], after_snapshot: dict[str, 
     }
 
 
-def _timeline_changes(before_snapshot: dict[str, Any], after_snapshot: dict[str, Any]) -> list[dict]:
+def _timeline_changes(
+    before_snapshot: dict[str, Any], after_snapshot: dict[str, Any]
+) -> list[dict]:
     tracked_fields = (
         ("marketplace_status", "Visibility"),
         ("package_price_usd", "Total Price"),
@@ -264,7 +276,10 @@ def build_product_marketplace_timeline(*, product: Product) -> list[dict]:
         else None
     )
     if initial_status is None:
-        initial_status = _normalize_marketplace_status(product.marketplace_status) or Product.MarketplaceStatus.LIVE
+        initial_status = (
+            _normalize_marketplace_status(product.marketplace_status)
+            or Product.MarketplaceStatus.LIVE
+        )
 
     timeline: list[dict] = [
         {
@@ -352,9 +367,15 @@ class ProductScheduleSlotsView(APIView):
         summary="Get Product Schedule Slots",
         description="Get available slots for a product within booking window constraints.",
         parameters=[
-            OpenApiParameter(name="start_date", required=True, type=str, location=OpenApiParameter.QUERY),
-            OpenApiParameter(name="duration_days", required=True, type=int, location=OpenApiParameter.QUERY),
-            OpenApiParameter(name="timezone", required=False, type=str, location=OpenApiParameter.QUERY),
+            OpenApiParameter(
+                name="start_date", required=True, type=str, location=OpenApiParameter.QUERY
+            ),
+            OpenApiParameter(
+                name="duration_days", required=True, type=int, location=OpenApiParameter.QUERY
+            ),
+            OpenApiParameter(
+                name="timezone", required=False, type=str, location=OpenApiParameter.QUERY
+            ),
         ],
         responses={
             200: inline_serializer(
@@ -414,8 +435,12 @@ class AdminProductListView(APIView):
         summary="List Products (Admin)",
         description="List all products for admin configuration screens.",
         parameters=[
-            OpenApiParameter(name="page", required=False, type=int, location=OpenApiParameter.QUERY),
-            OpenApiParameter(name="per_page", required=False, type=int, location=OpenApiParameter.QUERY),
+            OpenApiParameter(
+                name="page", required=False, type=int, location=OpenApiParameter.QUERY
+            ),
+            OpenApiParameter(
+                name="per_page", required=False, type=int, location=OpenApiParameter.QUERY
+            ),
         ],
         responses={200: ProductSerializer(many=True)},
     )
@@ -425,6 +450,53 @@ class AdminProductListView(APIView):
         page = paginator.paginate_queryset(queryset, request, view=self)
         serializer = ProductSerializer(page, many=True, context={"request": request})
         return paginator.get_paginated_response(serializer.data)
+
+
+class AdminProductCreateView(APIView):
+    permission_classes = [IsAdminOnly]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Create Product (Admin)",
+        description="Create a new lab product for the marketplace.",
+        request=AdminProductCreateSerializer,
+        responses={201: ProductSerializer, 400: OpenApiResponse(description="Validation error")},
+    )
+    def post(self, request, *args, **kwargs):
+        import re
+
+        from django.conf import settings
+
+        serializer = AdminProductCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        name_slug = re.sub(r"[^A-Za-z0-9_-]", "_", data["name"])
+        lab_name = name_slug.replace(" ", "_")
+
+        existing = Product.objects.filter(lab_name=lab_name).first()
+        if existing:
+            return Response(
+                {"detail": f"lab_name '{lab_name}' is already used by product '{existing.name}'"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        product = Product.objects.create(
+            name=data["name"],
+            product_type=data["product_type"],
+            lab_name=lab_name,
+            per_day_cost_usd=data["per_day_cost_usd"],
+            default_duration_days=data.get("default_duration_days", 1),
+            max_duration_days=data.get("default_duration_days", 14),
+            marketplace_status=Product.MarketplaceStatus.OFFLINE,
+            is_active=True,
+            skill_level=data.get("skill_level", ""),
+            awx_provision_template_id=getattr(settings, "AWX_DEFAULT_PROVISION_TEMPLATE_ID", 1),
+            awx_destroy_template_id=getattr(settings, "AWX_DEFAULT_DESTROY_TEMPLATE_ID", 2),
+        )
+
+        response_serializer = ProductSerializer(product, context={"request": request})
+        return Response(response_serializer.data, status=status.HTTP_201_CREATED)
 
 
 def generate_product_image_from_provider(*, prompt: str) -> tuple[bytes, str]:
@@ -442,7 +514,10 @@ class AdminProductDetailView(APIView):
     )
     def get(self, request, product_id, *args, **kwargs):
         product = get_object_or_404(Product, id=product_id)
-        return Response(build_admin_product_response(product=product, request=request), status=status.HTTP_200_OK)
+        return Response(
+            build_admin_product_response(product=product, request=request),
+            status=status.HTTP_200_OK,
+        )
 
     @extend_schema(
         tags=["Admin"],
@@ -475,8 +550,18 @@ class AdminProductDetailView(APIView):
             product.draft_data = base_draft
             product.has_unpublished_changes = True
             product.draft_updated_at = timezone.now()
-            product.save(update_fields=["draft_data", "has_unpublished_changes", "draft_updated_at", "updated_at"])
-            return Response(build_admin_product_response(product=product, request=request), status=status.HTTP_200_OK)
+            product.save(
+                update_fields=[
+                    "draft_data",
+                    "has_unpublished_changes",
+                    "draft_updated_at",
+                    "updated_at",
+                ]
+            )
+            return Response(
+                build_admin_product_response(product=product, request=request),
+                status=status.HTTP_200_OK,
+            )
 
         if validated:
             before_snapshot = product_editable_snapshot(product)
@@ -493,7 +578,10 @@ class AdminProductDetailView(APIView):
                 actor=request.user,
                 note="Direct publish from editor",
             )
-            return Response(build_admin_product_response(product=product, request=request), status=status.HTTP_200_OK)
+            return Response(
+                build_admin_product_response(product=product, request=request),
+                status=status.HTTP_200_OK,
+            )
 
         if product.has_unpublished_changes and isinstance(product.draft_data, dict):
             before_snapshot = product_editable_snapshot(product)
@@ -509,7 +597,10 @@ class AdminProductDetailView(APIView):
                 actor=request.user,
                 note="Published staged draft",
             )
-            return Response(build_admin_product_response(product=product, request=request), status=status.HTTP_200_OK)
+            return Response(
+                build_admin_product_response(product=product, request=request),
+                status=status.HTTP_200_OK,
+            )
 
         return Response({"detail": "No changes to publish."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -521,12 +612,17 @@ class AdminProductPublishView(APIView):
         tags=["Admin"],
         summary="Publish Product Draft (Admin)",
         description="Publish currently staged draft changes for product marketplace fields.",
-        responses={200: ProductSerializer, 400: OpenApiResponse(description="No staged draft to publish")},
+        responses={
+            200: ProductSerializer,
+            400: OpenApiResponse(description="No staged draft to publish"),
+        },
     )
     def post(self, request, product_id, *args, **kwargs):
         product = get_object_or_404(Product, id=product_id)
         if not product.has_unpublished_changes or not isinstance(product.draft_data, dict):
-            return Response({"detail": "No staged draft to publish."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"detail": "No staged draft to publish."}, status=status.HTTP_400_BAD_REQUEST
+            )
 
         before_snapshot = product_editable_snapshot(product)
         apply_product_snapshot(product=product, snapshot=product.draft_data)
@@ -541,7 +637,10 @@ class AdminProductPublishView(APIView):
             actor=request.user,
             note="Published staged draft",
         )
-        return Response(build_admin_product_response(product=product, request=request), status=status.HTTP_200_OK)
+        return Response(
+            build_admin_product_response(product=product, request=request),
+            status=status.HTTP_200_OK,
+        )
 
 
 class AdminProductRevisionListView(APIView):
@@ -555,7 +654,9 @@ class AdminProductRevisionListView(APIView):
     )
     def get(self, request, product_id, *args, **kwargs):
         get_object_or_404(Product, id=product_id)
-        revisions = ProductRevision.objects.filter(product_id=product_id).select_related("actor")[:50]
+        revisions = ProductRevision.objects.filter(product_id=product_id).select_related("actor")[
+            :50
+        ]
         serializer = ProductRevisionSerializer(revisions, many=True)
         return Response({"results": serializer.data}, status=status.HTTP_200_OK)
 
@@ -580,7 +681,9 @@ class AdminProductRollbackView(APIView):
             product_id=product_id,
         ).first()
         if revision is None:
-            return Response({"detail": "Revision not found for product."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"detail": "Revision not found for product."}, status=status.HTTP_400_BAD_REQUEST
+            )
 
         before_snapshot = product_editable_snapshot(product)
         apply_product_snapshot(product=product, snapshot=revision.snapshot)
@@ -595,7 +698,10 @@ class AdminProductRollbackView(APIView):
             actor=request.user,
             note=f"Rollback to revision {revision.id}",
         )
-        return Response(build_admin_product_response(product=product, request=request), status=status.HTTP_200_OK)
+        return Response(
+            build_admin_product_response(product=product, request=request),
+            status=status.HTTP_200_OK,
+        )
 
 
 class AdminProductImageUploadView(APIView):
@@ -653,7 +759,9 @@ class AdminProductImageAutoGenerateView(APIView):
         except ValueError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
-        filename_hint = f"{Path(product.lab_name or product.name).stem or 'generated'}-generated.png"
+        filename_hint = (
+            f"{Path(product.lab_name or product.name).stem or 'generated'}-generated.png"
+        )
         save_product_thumbnail_from_bytes(
             product=product,
             image_bytes=image_bytes,
@@ -661,6 +769,72 @@ class AdminProductImageAutoGenerateView(APIView):
             focus_x=product.thumbnail_focus_x,
             focus_y=product.thumbnail_focus_y,
         )
+        response_serializer = ProductSerializer(product, context={"request": request})
+        return Response(response_serializer.data, status=status.HTTP_200_OK)
+
+
+class AdminProductUnlUploadView(APIView):
+    permission_classes = [IsAdminOnly]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Upload Product UNL File (Admin)",
+        description="Upload and store a lab UNL topology file. Updates lab_name from filename.",
+        request=AdminProductUnlUploadSerializer,
+        responses={200: ProductSerializer, 400: OpenApiResponse(description="Validation error")},
+    )
+    def post(self, request, product_id, *args, **kwargs):
+        product = get_object_or_404(Product, id=product_id)
+        serializer = AdminProductUnlUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        unl_file = serializer.validated_data["unl_file"]
+
+        if not hasattr(unl_file, "read"):
+            return Response(
+                {"detail": "Invalid file upload - no file content"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        unl_bytes = unl_file.read()
+        unl_filename = unl_file.name
+
+        if unl_filename.endswith(".zip"):
+            lab_name = unl_filename[:-4]
+        elif unl_filename.endswith(".unl"):
+            lab_name = unl_filename[:-4]
+        else:
+            lab_name = unl_filename
+
+        if lab_name:
+            existing = Product.objects.filter(lab_name=lab_name).exclude(id=product_id).first()
+            if existing:
+                return Response(
+                    {
+                        "detail": f"lab_name '{lab_name}' is already used by product '{existing.name}'"
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        if product.unl_file:
+            try:
+                product.unl_file.delete(save=True)
+            except Exception:
+                pass
+
+        from django.core.files.base import ContentFile
+        from apps.core.storage import EVENGStorage
+
+        storage = EVENGStorage()
+        file_path = f"unl-files/{lab_name}.zip"
+        saved_path = storage.save(file_path, ContentFile(unl_bytes))
+        product.unl_file = saved_path
+        product.save(update_fields=["unl_file"])
+
+        if lab_name:
+            product.lab_name = lab_name
+            product.save(update_fields=["lab_name"])
+
         response_serializer = ProductSerializer(product, context={"request": request})
         return Response(response_serializer.data, status=status.HTTP_200_OK)
 
@@ -676,7 +850,9 @@ class AdminProductQATemplateListCreateView(APIView):
     )
     def get(self, request, product_id, *args, **kwargs):
         get_object_or_404(Product, id=product_id)
-        templates = QAChecklistTemplate.objects.filter(product_id=product_id).order_by("order", "created_at")
+        templates = QAChecklistTemplate.objects.filter(product_id=product_id).order_by(
+            "order", "created_at"
+        )
         serializer = QAChecklistTemplateSerializer(templates, many=True)
         return Response({"results": serializer.data}, status=status.HTTP_200_OK)
 
@@ -685,7 +861,10 @@ class AdminProductQATemplateListCreateView(APIView):
         summary="Create Product QA Template",
         description="Create a QA checklist template for a specific product.",
         request=QAChecklistTemplateCreateSerializer,
-        responses={201: QAChecklistTemplateSerializer, 400: OpenApiResponse(description="Validation error")},
+        responses={
+            201: QAChecklistTemplateSerializer,
+            400: OpenApiResponse(description="Validation error"),
+        },
     )
     def post(self, request, product_id, *args, **kwargs):
         product = get_object_or_404(Product, id=product_id)
@@ -719,7 +898,10 @@ class AdminProductQATemplateDetailView(APIView):
         summary="Update Product QA Template",
         description="Partially update product QA checklist template fields.",
         request=QAChecklistTemplateUpdateSerializer,
-        responses={200: QAChecklistTemplateSerializer, 400: OpenApiResponse(description="Validation error")},
+        responses={
+            200: QAChecklistTemplateSerializer,
+            400: OpenApiResponse(description="Validation error"),
+        },
     )
     def patch(self, request, product_id, template_id, *args, **kwargs):
         template = self._get_template(product_id, template_id)

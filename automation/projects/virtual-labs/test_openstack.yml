@@ -1,0 +1,34 @@
+---
+# Test OpenStack role
+- name: Test OpenStack Provisioning
+  hosts: localhost
+  gather_facts: false
+
+  vars:
+    steps: {}
+    vm_id: ""
+    vm_ip: ""
+    shared_vm_ip: ""
+    network_id: ""
+    router_id: ""
+    username: testuser
+    lab_name: testlab
+    new_password: testpass
+    order_item_id: test
+
+  tasks:
+    - name: Render config from credential store vars
+      ansible.builtin.template:
+        src: files/config.yml.j2
+        dest: /tmp/cloudmylab_config_test.yml
+        mode: '0600'
+
+    - name: Load rendered config
+      ansible.builtin.include_vars:
+        file: /tmp/cloudmylab_config_test.yml
+        name: config
+
+    - name: OpenStack — provision jumphost VM
+      ansible.builtin.include_role:
+        name: openstack
+      when: not (PROVISION_SKIP_OPENSTACK | default(false) | bool)

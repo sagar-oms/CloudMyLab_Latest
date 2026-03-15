@@ -173,29 +173,10 @@
 
 - name: "[EVE-NG] Upload lab topology"
   block:
-    - name: EVE-NG — resolve lab file path from lab_name
-      ansible.builtin.set_fact:
-        lab_zip_path_candidates:
-          - "files/labs/{{ lab_name }}.zip"
-          - "files/{{ lab_name }}.zip"
-
-    - name: EVE-NG — check candidate lab zip paths
-      ansible.builtin.stat:
-        path: "{{ item }}"
-      loop: "{{ lab_zip_path_candidates }}"
-      register: lab_zip_stats
-
-    - name: EVE-NG — pick first existing lab zip path
-      ansible.builtin.set_fact:
-        lab_zip_path: "{{ (lab_zip_stats.results | selectattr('stat.exists') | map(attribute='stat.path') | first) | default('') }}"
-
-    - name: EVE-NG — fail if lab file not found
+    - name: EVE-NG — validate unl_file_presigned_url is provided
       ansible.builtin.fail:
-        msg: >-
-          Lab zip not found. Checked:
-          {{ lab_zip_path_candidates | join(', ') }}.
-          Ensure lab_name='{{ lab_name }}' maps to an existing zip in roles/eveng/files/labs or roles/eveng/files.
-      when: lab_zip_path | length == 0
+        msg: "unl_file_presigned_url is required. Ensure the product has an UNL file uploaded."
+      when: unl_file_presigned_url is not defined or unl_file_presigned_url | length == 0
 
     - name: EVE-NG — ensure temp extraction directory exists
       ansible.builtin.file:
@@ -203,9 +184,23 @@
         state: directory
         mode: "0700"
 
+    - name: EVE-NG — set download path
+      ansible.builtin.set_fact:
+        lab_zip_download_path: "/tmp/cloudmylab_labs/{{ order_item_id }}/downloaded_lab.zip"
+
+    - name: EVE-NG — download UNL file from MinIO presigned URL
+      ansible.builtin.get_url:
+        url: "{{ unl_file_presigned_url }}"
+        dest: "{{ lab_zip_download_path }}"
+        mode: "0600"
+      register: lab_download
+      until: lab_download is succeeded
+      retries: 3
+      delay: 5
+
     - name: EVE-NG — unzip topology to temp location
       ansible.builtin.unarchive:
-        src: "{{ lab_zip_path }}"
+        src: "{{ lab_zip_download_path }}"
         dest: "/tmp/cloudmylab_labs/{{ order_item_id }}/"
 
     - name: EVE-NG — discover UNL file from extracted topology
@@ -217,7 +212,7 @@
 
     - name: EVE-NG — fail if no UNL topology was found in zip
       ansible.builtin.fail:
-        msg: "No .unl file found after extracting {{ lab_zip_path }}."
+        msg: "No .unl file found after extracting downloaded zip."
       when: eveng_unl_files.matched | int == 0
 
     - name: EVE-NG — set active UNL path and upload filename
@@ -230,6 +225,25 @@
         state: count_needed
         unl_path: "{{ lab_unl_path }}"
       register: pnet_count
+
+    - name: EVE-NG — re-login as admin before network operations
+      ansible.builtin.uri:
+        url: "{{ config.EVENG_BASE_URL }}/api/auth/login"
+        method: POST
+        body_format: json
+        body:
+          username: "{{ config.EVENG_USERNAME }}"
+          password: "{{ config.EVENG_PASSWORD }}"
+          html5: 0
+        validate_certs: "{{ config.EVENG_VERIFY_TLS }}"
+        status_code: [200]
+      register: eveng_admin_relogin
+      when: eveng_cookie is defined
+
+    - name: EVE-NG — store refreshed admin session cookie
+      ansible.builtin.set_fact:
+        eveng_cookie: "{{ eveng_admin_relogin.cookies.PHPSESSID }}; unetlab_session={{ eveng_admin_relogin.cookies.unetlab_session }}; unetlab_user={{ eveng_admin_relogin.cookies.unetlab_user }}"
+      when: eveng_admin_relogin is defined and eveng_admin_relogin.cookies is defined
 
     - name: EVE-NG — list available network types
       ansible.builtin.uri:

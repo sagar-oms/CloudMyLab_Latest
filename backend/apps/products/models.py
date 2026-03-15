@@ -5,6 +5,8 @@ import uuid
 from django.conf import settings
 from django.db import models
 
+from apps.core.storage import MediaStorage
+
 
 class Product(models.Model):
     class MarketplaceStatus(models.TextChoices):
@@ -33,7 +35,12 @@ class Product(models.Model):
     technical_specs = models.JSONField(default=list, blank=True)
     learning_outcomes = models.JSONField(default=list, blank=True)
     thumbnail_url = models.URLField(blank=True)
-    thumbnail_image = models.ImageField(upload_to="product-thumbnails/", blank=True, null=True)
+    thumbnail_image = models.ImageField(
+        storage=MediaStorage(),
+        upload_to="product-thumbnails/",
+        blank=True,
+        null=True,
+    )
     thumbnail_focus_x = models.PositiveSmallIntegerField(default=50)
     thumbnail_focus_y = models.PositiveSmallIntegerField(default=50)
     unl_file = models.FileField(

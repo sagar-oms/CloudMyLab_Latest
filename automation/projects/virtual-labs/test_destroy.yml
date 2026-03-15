@@ -1,0 +1,28 @@
+---
+# Test OpenStack Destroy
+- name: Test OpenStack Destroy
+  hosts: localhost
+  gather_facts: false
+
+  vars:
+    vm_id: "1387b16c-ae5b-4244-9992-0f2b930b99b9"
+    network_id: "4b84774c-ca49-4452-8867-29a5c82c9c70"
+    router_id: "633f8914-c077-4451-a75a-a3991aef24e4"
+    steps: {}
+    username: testuser
+    lab_name: testlab
+
+  tasks:
+    - name: Render config from credential store vars
+      ansible.builtin.template:
+        src: files/config.yml.j2
+        dest: /tmp/cloudmylab_config_test.yml
+        mode: '0600'
+
+    - name: Load rendered config
+      ansible.builtin.include_vars:
+        file: /tmp/cloudmylab_config_test.yml
+        name: config
+
+    - name: OpenStack — destroy resources
+      ansible.builtin.include_tasks: roles/openstack/tasks/destroy.yml

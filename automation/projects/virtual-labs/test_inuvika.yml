@@ -1,0 +1,29 @@
+---
+# Test Inuvika role
+- name: Test Inuvika Provisioning
+  hosts: localhost
+  gather_facts: false
+
+  vars:
+    steps: {}
+    shared_vm_ip: "10.42.3.128"
+    username: testuser
+    lab_name: testlab
+    new_password: testpass
+    order_item_id: test
+
+  tasks:
+    - name: Render config from credential store vars
+      ansible.builtin.template:
+        src: files/config.yml.j2
+        dest: /tmp/cloudmylab_config_test.yml
+        mode: '0600'
+
+    - name: Load rendered config
+      ansible.builtin.include_vars:
+        file: /tmp/cloudmylab_config_test.yml
+        name: config
+
+    - name: Inuvika — configure VDI access
+      ansible.builtin.include_role:
+        name: inuvika

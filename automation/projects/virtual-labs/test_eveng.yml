@@ -1,0 +1,30 @@
+---
+# Test EVE-NG role
+- name: Test EVE-NG Provisioning
+  hosts: localhost
+  gather_facts: false
+
+  vars:
+    steps: {}
+    provisioning_failed: false
+    username: testuser
+    lab_name: "Cisco Firepower Lab"
+    order_item_id: test
+    email: test@example.com
+    new_password: testpass
+
+  tasks:
+    - name: Render config from credential store vars
+      ansible.builtin.template:
+        src: files/config.yml.j2
+        dest: /tmp/cloudmylab_config_test.yml
+        mode: '0600'
+
+    - name: Load rendered config
+      ansible.builtin.include_vars:
+        file: /tmp/cloudmylab_config_test.yml
+        name: config
+
+    - name: EVE-NG — configure lab access
+      ansible.builtin.include_role:
+        name: eveng
