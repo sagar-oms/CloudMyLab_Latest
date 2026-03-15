@@ -161,6 +161,7 @@ class SupportTicketMessageSerializer(serializers.ModelSerializer):
             "sender_name",
             "sender_role",
             "body",
+            "is_internal",
             "created_at",
         ]
 

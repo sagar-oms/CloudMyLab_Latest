@@ -716,6 +716,7 @@ class CustomerSupportTicketDetailView(APIView):
     )
     def get(self, request, ticket_id, *args, **kwargs):
         ticket = get_object_or_404(_ticket_queryset(), id=ticket_id, customer=request.user)
+        ticket.messages = ticket.messages.filter(is_internal=False)
         return Response(SupportTicketDetailSerializer(ticket).data, status=status.HTTP_200_OK)
 
 
@@ -1543,11 +1544,13 @@ class AdminSupportTicketMessageCreateView(APIView):
             )
 
         previous_status = ticket.status
+        is_internal = request.data.get("is_internal", False)
         message = SupportTicketMessage.objects.create(
             ticket=ticket,
             sender=request.user,
             sender_role=request.user.role,
             body=serializer.validated_data["message"],
+            is_internal=is_internal,
         )
         problem_description = serializer.validated_data.get("problem_description")
         troubleshooting_done = serializer.validated_data.get("troubleshooting_done")
