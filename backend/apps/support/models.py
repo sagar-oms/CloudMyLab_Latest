@@ -93,6 +93,20 @@ class SupportEngineerProfile(models.Model):
         return f"SupportEngineerProfile({self.user.email})"
 
 
+class SupportTag(models.Model):
+    name = models.CharField(max_length=50, unique=True)
+    slug = models.SlugField(max_length=50, unique=True)
+    color = models.CharField(max_length=7, default="#6B7280")
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class SupportTicket(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     customer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="support_tickets")
@@ -115,6 +129,7 @@ class SupportTicket(models.Model):
     last_staff_message_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    tags = models.ManyToManyField(SupportTag, blank=True, related_name="tickets")
 
     first_response_at = models.DateTimeField(null=True, blank=True)
     first_response_sla = models.PositiveSmallIntegerField(
