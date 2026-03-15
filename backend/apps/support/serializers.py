@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.accounts.models import User, UserRole
@@ -192,6 +193,18 @@ class SupportTicketListSerializer(serializers.ModelSerializer):
             return ""
         return latest.body[:160]
 
+    def get_sla_status(self, obj):
+        if obj.status in [SupportTicketStatus.RESOLVED, SupportTicketStatus.CLOSED]:
+            return "resolved"
+        if obj.is_sla_breached:
+            return "breached"
+        now = timezone.now()
+        sla_hours = obj.first_response_sla or 8
+        elapsed = (now - obj.created_at).total_seconds() / 3600
+        if elapsed > sla_hours * 0.75:
+            return "warning"
+        return "ok"
+
     class Meta:
         model = SupportTicket
         fields = [
@@ -214,6 +227,12 @@ class SupportTicketListSerializer(serializers.ModelSerializer):
             "last_staff_message_at",
             "created_at",
             "updated_at",
+            "first_response_at",
+            "first_response_sla",
+            "resolution_sla",
+            "sla_breached",
+            "is_sla_breached",
+            "sla_status",
         ]
 
 
