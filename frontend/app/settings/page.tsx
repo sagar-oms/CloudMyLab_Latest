@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Bell, CreditCard, Loader2, Save, Shield, UserCircle2 } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { GeneratedAvatar } from "@/components/ui/Avatar";
 import api from "@/lib/api";
 import { extractApiErrorMessage } from "@/lib/marketplace";
 import { formatOrderRef } from "@/lib/orderRef";
@@ -212,9 +213,7 @@ export default function UserSettingsPage() {
 
                         <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
                             <div className="rounded-2xl border border-[#274172] bg-[#0f2145] p-4">
-                                <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#1b3f79] text-3xl font-bold text-slate-100">
-                                    {fullName.charAt(0).toUpperCase()}
-                                </div>
+                                <GeneratedAvatar seed={fullName} size="xl" />
                                 <p className="mt-3 text-lg font-semibold text-slate-100">{fullName}</p>
                                 <p className="text-sm text-slate-400">{profileQuery.data?.email || "-"}</p>
                                 {profileQuery.data?.email_verified && (
