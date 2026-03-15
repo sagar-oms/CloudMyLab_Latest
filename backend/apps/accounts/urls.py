@@ -1,5 +1,15 @@
 from django.urls import path
 
+from apps.accounts.views_admin_internal import (
+    AdminInternalUserActionsView,
+    AdminInternalUserAuditView,
+    AdminInternalUserDeleteView,
+    AdminInternalUserFeedbackView,
+    AdminInternalUserListView,
+    AdminInternalUserOverviewView,
+    AdminInternalUserScheduleView,
+    AdminInternalUserTicketsView,
+)
 from apps.accounts.views_admin import (
     AdminCustomerActionsView,
     AdminCustomerAuditView,
@@ -52,4 +62,13 @@ urlpatterns = [
     path("admin/customers/<str:user_id>/audit", AdminCustomerAuditView.as_view(), name="admin-customer-audit"),
     path("admin/customers/<str:user_id>/timeline", AdminCustomerTimelineView.as_view(), name="admin-customer-timeline"),
     path("admin/customers/<str:user_id>/actions", AdminCustomerActionsView.as_view(), name="admin-customer-actions"),
+    # Admin: Internal Users
+    path("admin/internal-users", AdminInternalUserListView.as_view(), name="admin-internal-user-list"),
+    path("admin/internal-users/<str:user_id>/overview", AdminInternalUserOverviewView.as_view(), name="admin-internal-user-overview"),
+    path("admin/internal-users/<str:user_id>/tickets", AdminInternalUserTicketsView.as_view(), name="admin-internal-user-tickets"),
+    path("admin/internal-users/<str:user_id>/feedback", AdminInternalUserFeedbackView.as_view(), name="admin-internal-user-feedback"),
+    path("admin/internal-users/<str:user_id>/audit", AdminInternalUserAuditView.as_view(), name="admin-internal-user-audit"),
+    path("admin/internal-users/<str:user_id>/actions", AdminInternalUserActionsView.as_view(), name="admin-internal-user-actions"),
+    path("admin/internal-users/<str:user_id>/delete", AdminInternalUserDeleteView.as_view(), name="admin-internal-user-delete"),
+    path("admin/internal-users/<str:user_id>/schedule", AdminInternalUserScheduleView.as_view(), name="admin-internal-user-schedule"),
 ]

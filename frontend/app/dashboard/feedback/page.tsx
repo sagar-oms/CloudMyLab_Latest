@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { MessageSquare, Star, X, Loader2, ShoppingBag, Lightbulb } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import api from "@/lib/api";
@@ -48,6 +49,7 @@ function getStatusLabel(status: string): string {
 }
 
 export default function FeedbackPage() {
+    const router = useRouter();
     const queryClient = useQueryClient();
     const [feedbackType, setFeedbackType] = useState<FeedbackType>(null);
     const [showProductForm, setShowProductForm] = useState(false);
@@ -114,8 +116,7 @@ export default function FeedbackPage() {
         onSuccess: () => {
             setShowSupportForm(false);
             setSupportForm({ order_id: null, rating: 5, went_well: "", could_improve: "", additional_comments: "" });
-            setFeedback("Thank you! Your support feedback has been submitted.");
-            setTimeout(() => setFeedback(null), 5000);
+            router.push("/dashboard");
         },
     });
 

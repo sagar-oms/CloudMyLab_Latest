@@ -570,20 +570,20 @@ export default function CustomerDetailPage() {
     const color = avatarColor(profile.id);
 
     return (
-        <DashboardLayout>
+        <DashboardLayout hideBreadcrumbs>
             <div className="min-h-screen bg-[#060f1e] p-6">
                 {/* Breadcrumb */}
                 <nav className="flex items-center gap-1.5 text-xs text-slate-500 mb-4">
                     <button onClick={() => router.push("/admin")} className="hover:text-slate-300 transition-colors">Admin</button>
                     <span>›</span>
-                    <button onClick={() => router.push("/admin/customers")} className="hover:text-slate-300 transition-colors">Customers</button>
+                    <button onClick={() => router.push("/admin/customers")} className="hover:text-slate-300 transition-colors">Customers 360</button>
                     <span>›</span>
                     <span className="text-slate-300 font-medium">{profile.full_name || profile.email}</span>
                 </nav>
 
                 {/* Back */}
                 <button onClick={() => router.push("/admin/customers")} className="flex items-center gap-1.5 text-slate-400 hover:text-slate-200 text-sm mb-5 transition-colors">
-                    <ArrowLeft className="w-3.5 h-3.5" /> Back to Customers
+                    <ArrowLeft className="w-3.5 h-3.5" /> Back to Customers 360
                 </button>
 
                 {/* Header card */}

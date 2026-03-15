@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
     Activity,
-    CalendarClock,
     CreditCard,
     DraftingCompass,
     FileText,
@@ -17,6 +16,7 @@ import {
     Settings,
     ShoppingBag,
     MessageSquareText,
+    UserCog,
     Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -39,10 +39,10 @@ const sidebarItems: SidebarItem[] = [
     { title: "Support", href: "/support", icon: MessageSquareText, roles: ["CUSTOMER"] },
     { title: "Feedback", href: "/dashboard/feedback", icon: MessageSquareText, roles: ["CUSTOMER"] },
     { title: "Admin Dashboard", href: "/admin/dashboard", icon: LayoutDashboard, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
-    { title: "Customers", href: "/admin/customers", icon: Users, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
+    { title: "Customers 360", href: "/admin/customers", icon: Users, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
+    { title: "Internal Users", href: "/admin/internal-users", icon: UserCog, roles: ["ADMIN"] },
     { title: "Support Queue", href: "/admin/queue", icon: Library, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
-    { title: "Support Roster", href: "/admin/roster", icon: CalendarClock, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
-    { title: "Support Inbox", href: "/admin/support", icon: MessageSquareText, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
+{ title: "Support Inbox", href: "/admin/support", icon: MessageSquareText, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
     { title: "Observability", href: "/admin/health", icon: Activity, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
     { title: "Stripe Reconcile", href: "/admin/stripe", icon: CreditCard, roles: ["ADMIN"] },
     { title: "Lab Inventory", href: "/admin/labs", icon: ShoppingBag, roles: ["ADMIN"] },
@@ -112,7 +112,6 @@ export function Sidebar({ role }: { role: UserRole }) {
                                 item.href === "/orders/history" ? "nav-order-history" :
                                 item.href === "/support" ? "nav-support" :
                                 item.href === "/admin/queue" ? "nav-queue" :
-                                item.href === "/admin/roster" ? "nav-roster" :
                                 item.href === "/admin/support" ? "nav-inbox" :
                                 item.href === "/admin/health" ? "nav-observability" :
                                 item.href === "/admin/stripe" ? "nav-stripe" :

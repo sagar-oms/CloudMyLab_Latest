@@ -24,25 +24,11 @@ class SupportTicketStatus(models.TextChoices):
     CLOSED = "CLOSED", "Closed"
 
 
+
 class SupportShiftKey(models.TextChoices):
     MORNING = "MORNING", "Morning"
     AFTERNOON = "AFTERNOON", "Afternoon"
     NIGHT = "NIGHT", "Night"
-
-
-class SupportShiftStatus(models.TextChoices):
-    CONFIRMED = "CONFIRMED", "Confirmed"
-    ACTIVE = "ACTIVE", "Active"
-    PENDING = "PENDING", "Pending"
-    GAP = "GAP", "Gap"
-
-
-class SupportSwapRequestStatus(models.TextChoices):
-    NEW = "NEW", "New"
-    REVIEW = "REVIEW", "Review"
-    APPROVED = "APPROVED", "Approved"
-    DECLINED = "DECLINED", "Declined"
-    CANCELLED = "CANCELLED", "Cancelled"
 
 
 SLA_CONFIG = {
@@ -205,109 +191,6 @@ class SupportTicketMessage(models.Model):
         if self.is_internal:
             return user.is_staff or user.is_superuser
         return True
-
-
-class SupportRosterAssignment(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    week_start = models.DateField(db_index=True)
-    day_index = models.PositiveSmallIntegerField()
-    shift_key = models.CharField(max_length=20, choices=SupportShiftKey.choices)
-    engineer = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="support_roster_assignments",
-    )
-    status = models.CharField(max_length=20, choices=SupportShiftStatus.choices, default=SupportShiftStatus.CONFIRMED)
-    notes = models.TextField(blank=True, default="")
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ["week_start", "day_index", "shift_key"]
-        constraints = [
-            models.UniqueConstraint(
-                fields=["week_start", "day_index", "shift_key"],
-                name="uniq_support_roster_assignment_slot",
-            )
-        ]
-
-    def __str__(self) -> str:
-        return f"SupportRosterAssignment({self.week_start}, {self.day_index}, {self.shift_key})"
-
-
-class SupportRosterPresenceStatus(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    assignment = models.OneToOneField(
-        SupportRosterAssignment,
-        on_delete=models.CASCADE,
-        related_name="presence_status",
-    )
-    engineer = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="support_roster_presence_statuses",
-    )
-    is_online = models.BooleanField(default=False)
-    last_check_in_at = models.DateTimeField(null=True, blank=True)
-    last_check_out_at = models.DateTimeField(null=True, blank=True)
-    note = models.TextField(blank=True, default="")
-    updated_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="updated_support_roster_presence_statuses",
-    )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ["-updated_at"]
-
-    def __str__(self) -> str:
-        return f"SupportRosterPresenceStatus({self.assignment_id}, online={self.is_online})"
-
-
-class SupportSwapRequest(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    assignment = models.ForeignKey(SupportRosterAssignment, on_delete=models.CASCADE, related_name="swap_requests")
-    requested_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
-        related_name="requested_support_swaps",
-    )
-    target_engineer = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="targeted_support_swaps",
-    )
-    target_day_index = models.PositiveSmallIntegerField(null=True, blank=True)
-    target_shift_key = models.CharField(max_length=20, choices=SupportShiftKey.choices, blank=True, default="")
-    reason = models.TextField()
-    status = models.CharField(max_length=20, choices=SupportSwapRequestStatus.choices, default=SupportSwapRequestStatus.NEW)
-    reviewed_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="reviewed_support_swaps",
-    )
-    reviewed_at = models.DateTimeField(null=True, blank=True)
-    review_notes = models.TextField(blank=True, default="")
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ["-created_at"]
-
-    def __str__(self) -> str:
-        return f"SupportSwapRequest({self.id}, {self.status})"
 
 
 class SupportTicketSurvey(models.Model):

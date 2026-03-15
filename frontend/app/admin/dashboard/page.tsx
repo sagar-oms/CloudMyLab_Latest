@@ -21,7 +21,6 @@ import {
     ClipboardList,
     Radio,
     Shield,
-    CalendarClock,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -121,7 +120,7 @@ const PRIORITY_COLORS: Record<string, string> = {
 
 const QUICK_LINKS = [
     { label: "Orders", href: "/admin/orders", icon: ShoppingCart },
-    { label: "Customers", href: "/admin/customers", icon: Users },
+    { label: "Customers 360", href: "/admin/customers", icon: Users },
     { label: "Support Inbox", href: "/admin/support", icon: MessageSquare },
     { label: "Support Queue", href: "/admin/queue", icon: ClipboardList },
     { label: "Cloud Instances", href: "/admin/cloud-instances", icon: Server },
@@ -131,7 +130,6 @@ const QUICK_LINKS = [
     { label: "QA Templates", href: "/admin/qa-templates", icon: ListChecks },
     { label: "Support Templates", href: "/admin/support-templates", icon: FileText },
     { label: "Watchdog", href: "/admin/watchdog", icon: Radio },
-    { label: "Roster", href: "/admin/roster", icon: CalendarClock },
 ];
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -238,8 +236,6 @@ export default function AdminDashboardPage() {
     return (
         <DashboardLayout>
             <div className="min-h-screen bg-[#060f1e] p-6">
-                <Breadcrumbs />
-
                 {/* Header */}
                 <div className="flex items-center justify-between mb-6">
                     <div className="flex items-center gap-3">
@@ -375,7 +371,7 @@ export default function AdminDashboardPage() {
                         </div>
                         <div className="space-y-3">
                             {healthChecks.map(({ label, key }) => {
-                                const val = healthData ? (healthData as Record<string, string>)[key] : null;
+                                const val = healthData ? ((healthData as unknown) as Record<string, string>)[key] : null;
                                 const isOk = val === "ok";
                                 return (
                                     <div key={key} className="flex items-center justify-between">

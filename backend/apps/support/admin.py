@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from apps.support.models import SupportEngineerProfile, SupportRosterPresenceStatus, SupportShiftConfig, SupportTicket, SupportTicketMessage
+from apps.support.models import SupportEngineerProfile, SupportShiftConfig, SupportTicket, SupportTicketMessage
 
 
 @admin.register(SupportTicket)
@@ -30,8 +30,3 @@ class SupportShiftConfigAdmin(admin.ModelAdmin):
     list_filter = ("is_active",)
 
 
-@admin.register(SupportRosterPresenceStatus)
-class SupportRosterPresenceStatusAdmin(admin.ModelAdmin):
-    list_display = ("assignment", "engineer", "is_online", "last_check_in_at", "last_check_out_at", "updated_at")
-    list_filter = ("is_online",)
-    search_fields = ("assignment__id", "engineer__email", "note")

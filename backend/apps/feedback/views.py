@@ -74,7 +74,7 @@ class CustomerSupportExperienceFeedbackView(APIView):
         order = None
         order_id = serializer.validated_data.get("order_id")
         if order_id:
-            order = Order.objects.filter(id=order_id, user=request.user).first()
+            order = Order.objects.filter(id=order_id, customer=request.user).first()
 
         SupportExperienceFeedback.objects.create(
             user=request.user,

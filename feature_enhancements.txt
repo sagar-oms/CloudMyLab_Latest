@@ -1,5 +1,0 @@
-1. Render topology view from UNL file in customer marketplace lab view page
-2. Fix the Order ID name descrepancy bugs
-3. May be create an experimental feature for customer to create their own drag and drop topology and our automation can convert their view into 
-live EVENG toplogies ( we can restrict the type and node they can use which will directly map to EVENG nodes )
-4. Need to add awx logs to the database. Also need to mention which job_id is for create and which is for delete in admin portal.

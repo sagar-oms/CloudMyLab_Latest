@@ -16,14 +16,14 @@ const SEGMENT_LABELS: Record<string, string> = {
     "custom-lab": "Custom Lab",
     admin: "Admin",
     queue: "Queue",
-    roster: "Roster",
     health: "Observability",
     stripe: "Stripe",
     "qa-templates": "QA Templates",
     "support-templates": "Support Templates",
     logs: "Logs",
     watchdog: "Watchdog",
-    customers: "Customers",
+    customers: "Customers 360",
+    "internal-users": "Internal Users",
     "admin-dashboard": "Admin Dashboard",
 };
 

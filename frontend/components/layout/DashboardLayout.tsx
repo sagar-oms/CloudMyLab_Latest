@@ -16,10 +16,12 @@ function AdminNotificationsMounter() {
 
 export function DashboardLayout({
     children,
-    role = "CUSTOMER"
+    role = "CUSTOMER",
+    hideBreadcrumbs = false,
 }: {
     children: React.ReactNode,
-    role?: UserRole
+    role?: UserRole,
+    hideBreadcrumbs?: boolean,
 }) {
     const [resolvedRole, setResolvedRole] = useState<UserRole>(role);
     const [authChecked, setAuthChecked] = useState(false);
@@ -58,7 +60,7 @@ export function DashboardLayout({
             <div className="flex flex-col flex-1 min-w-0">
                 <Header />
                 <main className="flex-1 overflow-y-auto bg-[radial-gradient(80%_120%_at_50%_-10%,#0d1f44_0%,#040b1f_55%)] p-4 lg:p-8">
-                    <Breadcrumbs />
+                    {!hideBreadcrumbs && <Breadcrumbs />}
                     {children}
                 </main>
             </div>

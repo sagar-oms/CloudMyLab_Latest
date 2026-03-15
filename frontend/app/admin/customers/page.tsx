@@ -97,13 +97,11 @@ export default function AdminCustomersPage() {
     return (
         <DashboardLayout>
             <div className="min-h-screen bg-[#060f1e] p-6">
-                <Breadcrumbs />
-
                 {/* Page header */}
                 <div className="flex items-center justify-between mb-6">
                     <div>
-                        <h1 className="text-2xl font-bold text-slate-100">Customers</h1>
-                        <p className="text-sm text-slate-400 mt-0.5">Search and open a Customer 360 profile to manage accounts</p>
+                        <h1 className="text-2xl font-bold text-slate-100">Customers 360</h1>
+                        <p className="text-sm text-slate-400 mt-0.5">Search and open a Customers 360 profile to manage accounts</p>
                     </div>
                     <button className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors">
                         <UserPlus className="w-4 h-4" />
