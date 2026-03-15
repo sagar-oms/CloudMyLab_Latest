@@ -215,8 +215,8 @@ export default function AdminSupportInboxPage() {
     const cannedResponsesQuery = useQuery({
         queryKey: ["admin", "support", "canned-responses"],
         queryFn: async () => {
-            const response = await api.get<CannedResponse[]>("/api/v1/admin/support/canned-responses");
-            return response.data;
+            const response = await api.get<{ results: CannedResponse[] }>("/api/v1/admin/support/canned-responses");
+            return response.data.results;
         },
         enabled: authReady && hasToken && isStaff,
     });

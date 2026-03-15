@@ -20,6 +20,7 @@ const SEGMENT_LABELS: Record<string, string> = {
     health: "Observability",
     stripe: "Stripe",
     "qa-templates": "QA Templates",
+    "support-templates": "Support Templates",
     logs: "Logs",
     watchdog: "Watchdog",
 };

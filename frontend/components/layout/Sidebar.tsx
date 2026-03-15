@@ -7,6 +7,7 @@ import {
     CalendarClock,
     CreditCard,
     DraftingCompass,
+    FileText,
     History,
     LayoutDashboard,
     Library,
@@ -43,6 +44,7 @@ const sidebarItems: SidebarItem[] = [
     { title: "Stripe Reconcile", href: "/admin/stripe", icon: CreditCard, roles: ["ADMIN"] },
     { title: "Lab Inventory", href: "/admin/labs", icon: ShoppingBag, roles: ["ADMIN"] },
     { title: "QA Templates", href: "/admin/qa-templates", icon: ListChecks, roles: ["ADMIN"] },
+    { title: "Support Templates", href: "/admin/support-templates", icon: FileText, roles: ["ADMIN"] },
     { title: "Feedback", href: "/admin/feedback", icon: MessageSquareText, roles: ["ADMIN"] },
     { title: "Settings", href: "/settings", icon: Settings, roles: ["CUSTOMER", "L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
 ];
@@ -113,6 +115,7 @@ export function Sidebar({ role }: { role: UserRole }) {
                                 item.href === "/admin/stripe" ? "nav-stripe" :
                                 item.href === "/admin/labs" ? "nav-labs" :
                                 item.href === "/admin/qa-templates" ? "nav-qa" :
+                                item.href === "/admin/support-templates" ? "nav-support-templates" :
                                 item.href === "/settings" ? "nav-settings" :
                                 undefined
                             }

@@ -1,15 +1,19 @@
 from __future__ import annotations
 
-from datetime import date, timedelta
 import re
+from datetime import date, timedelta
 
 from django.db import transaction
 from django.db.models import Count, F, OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
-from rest_framework import status
-from rest_framework import serializers
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiResponse,
+    extend_schema,
+    inline_serializer,
+)
+from rest_framework import serializers, status
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -37,17 +41,19 @@ from apps.support.models import (
 )
 from apps.support.serializers import (
     CustomLabRequestCreateSerializer,
+    SupportCannedResponseCreateSerializer,
     SupportCannedResponseSerializer,
+    SupportCannedResponseUpdateSerializer,
     SupportEngineerCreateSerializer,
     SupportEngineerSerializer,
     SupportEngineerUpdateSerializer,
-    SupportRosterBootstrapSerializer,
     SupportRosterAssignmentSerializer,
+    SupportRosterAssignmentTransferSerializer,
+    SupportRosterBootstrapSerializer,
     SupportRosterBulkAssignmentSerializer,
     SupportRosterGeneratePlanSerializer,
     SupportRosterPresenceStatusSerializer,
     SupportRosterPresenceUpdateSerializer,
-    SupportRosterAssignmentTransferSerializer,
     SupportShiftConfigBulkUpdateSerializer,
     SupportShiftConfigSerializer,
     SupportSwapRequestCreateSerializer,
@@ -59,8 +65,8 @@ from apps.support.serializers import (
     SupportTicketListSerializer,
     SupportTicketMessageCreateSerializer,
     SupportTicketMessageSerializer,
-    SupportTicketUpdateSerializer,
     SupportTicketSurveySerializer,
+    SupportTicketUpdateSerializer,
 )
 
 CUSTOM_LAB_REQUEST_CATEGORY = "CUSTOM_LAB_REQUEST"
@@ -1764,3 +1770,91 @@ class AdminCannedResponseListView(ListAPIView):
     )
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)
+
+
+class AdminCannedResponseListCreateView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffOrAdmin]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="List Support Templates",
+        description="List all support canned response templates. By default only returns active templates. Use include_inactive=true to include inactive templates.",
+        parameters=[
+            OpenApiParameter(name="include_inactive", description="Include inactive templates", type=bool, required=False),
+        ],
+        responses={200: SupportCannedResponseSerializer(many=True)},
+    )
+    def get(self, request, *args, **kwargs):
+        include_inactive = request.query_params.get("include_inactive", "false").lower() == "true"
+        if include_inactive:
+            templates = SupportCannedResponse.objects.all().order_by("category", "title")
+        else:
+            templates = SupportCannedResponse.objects.filter(is_active=True).order_by("category", "title")
+        serializer = SupportCannedResponseSerializer(templates, many=True)
+        return Response({"results": serializer.data}, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Create Support Template",
+        description="Create a new support canned response template.",
+        request=SupportCannedResponseCreateSerializer,
+        responses={
+            201: SupportCannedResponseSerializer,
+            400: OpenApiResponse(description="Validation error"),
+        },
+    )
+    def post(self, request, *args, **kwargs):
+        serializer = SupportCannedResponseCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            template = serializer.save()
+        except Exception:
+            return Response(
+                {"detail": "Slug must be unique"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        response_serializer = SupportCannedResponseSerializer(template)
+        return Response(response_serializer.data, status=status.HTTP_201_CREATED)
+
+
+class AdminCannedResponseDetailView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffOrAdmin]
+
+    @staticmethod
+    def _get_template(template_id):
+        return get_object_or_404(SupportCannedResponse, id=template_id)
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Update Support Template",
+        description="Partially update a support canned response template.",
+        request=SupportCannedResponseUpdateSerializer,
+        responses={
+            200: SupportCannedResponseSerializer,
+            400: OpenApiResponse(description="Validation error"),
+        },
+    )
+    def patch(self, request, template_id, *args, **kwargs):
+        template = self._get_template(template_id)
+        serializer = SupportCannedResponseUpdateSerializer(template, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+
+        for field, value in serializer.validated_data.items():
+            setattr(template, field, value)
+        template.save()
+
+        response_serializer = SupportCannedResponseSerializer(template)
+        return Response(response_serializer.data, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Delete Support Template",
+        description="Delete a support canned response template.",
+        responses={204: OpenApiResponse(description="Deleted successfully")},
+    )
+    def delete(self, request, template_id, *args, **kwargs):
+        template = self._get_template(template_id)
+        template.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

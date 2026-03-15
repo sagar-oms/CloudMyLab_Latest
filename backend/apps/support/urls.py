@@ -1,6 +1,8 @@
 from django.urls import path
 
 from apps.support.views import (
+    AdminCannedResponseDetailView,
+    AdminCannedResponseListCreateView,
     AdminCannedResponseListView,
     AdminSupportRosterBulkAssignmentView,
     AdminSupportRosterEngineerDetailView,
@@ -59,5 +61,6 @@ urlpatterns = [
     path("admin/support/tickets/<uuid:ticket_id>/update", AdminSupportTicketUpdateView.as_view(), name="admin-support-ticket-update"),
     path("admin/support/tags", AdminSupportTagListCreateView.as_view(), name="admin-support-tag-list-create"),
     path("admin/support/tags/<uuid:tag_id>", AdminSupportTagDetailView.as_view(), name="admin-support-tag-detail"),
-    path("admin/support/canned-responses", AdminCannedResponseListView.as_view(), name="admin-canned-response-list"),
+    path("admin/support/canned-responses", AdminCannedResponseListCreateView.as_view(), name="admin-canned-response-list-create"),
+    path("admin/support/canned-responses/<int:template_id>", AdminCannedResponseDetailView.as_view(), name="admin-canned-response-detail"),
 ]

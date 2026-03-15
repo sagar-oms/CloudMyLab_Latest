@@ -13,7 +13,6 @@ from apps.support.models import (
     SupportShiftKey,
     SupportShiftStatus,
     SupportSwapRequest,
-    SupportSwapRequestStatus,
     SupportTag,
     SupportTicket,
     SupportTicketMessage,
@@ -492,3 +491,60 @@ class SupportCannedResponseSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
         read_only_fields = ['created_at', 'updated_at', 'usage_count']
+
+
+class SupportCannedResponseCreateSerializer(serializers.ModelSerializer):
+    slug = serializers.SlugField(required=False, allow_blank=True)
+
+    class Meta:
+        model = SupportCannedResponse
+        fields = [
+            'title',
+            'slug',
+            'category',
+            'body',
+            'available_variables',
+            'is_active',
+        ]
+
+    def validate_slug(self, value):
+        if not value:
+            title = ''
+            if self.initial_data:
+                title = self.initial_data.get('title', '')
+            from django.utils.text import slugify
+            value = slugify(title)
+        return value.lower().replace('-', '_')
+
+    def create(self, validated_data):
+        if 'slug' not in validated_data or not validated_data.get('slug'):
+            from django.utils.text import slugify
+            validated_data['slug'] = slugify(validated_data.get('title', '')).lower().replace('-', '_')
+        return super().create(validated_data)
+
+
+class SupportCannedResponseUpdateSerializer(serializers.ModelSerializer):
+    title = serializers.CharField(required=False)
+    slug = serializers.SlugField(required=False, allow_blank=True)
+    category = serializers.CharField(required=False)
+    body = serializers.CharField(required=False)
+    available_variables = serializers.JSONField(required=False)
+    is_active = serializers.BooleanField(required=False)
+
+    class Meta:
+        model = SupportCannedResponse
+        fields = [
+            'title',
+            'slug',
+            'category',
+            'body',
+            'available_variables',
+            'is_active',
+        ]
+
+    def validate_slug(self, value):
+        if not value:
+            title = self.initial_data.get('title', '') or (self.instance.title if self.instance else '')
+            from django.utils.text import slugify
+            value = slugify(title)
+        return value.lower().replace('-', '_')
