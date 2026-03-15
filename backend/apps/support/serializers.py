@@ -13,6 +13,7 @@ from apps.support.models import (
     SupportShiftStatus,
     SupportSwapRequest,
     SupportSwapRequestStatus,
+    SupportTag,
     SupportTicket,
     SupportTicketMessage,
     SupportTicketPriority,
@@ -173,6 +174,7 @@ class SupportTicketListSerializer(serializers.ModelSerializer):
     assigned_to_name = serializers.SerializerMethodField()
     latest_message_preview = serializers.SerializerMethodField()
     message_count = serializers.IntegerField(read_only=True)
+    tags = serializers.SlugRelatedField(many=True, read_only=True, slug_field='slug')
 
     @staticmethod
     def get_customer_name(obj):
@@ -235,6 +237,7 @@ class SupportTicketListSerializer(serializers.ModelSerializer):
             "sla_breached",
             "is_sla_breached",
             "sla_status",
+            "tags",
         ]
 
 
@@ -270,6 +273,12 @@ class SupportTicketUpdateSerializer(serializers.Serializer):
     resolution_summary = serializers.CharField(required=False, allow_blank=True)
     assigned_to_self = serializers.BooleanField(required=False, default=False)
     assigned_to_id = serializers.UUIDField(required=False, allow_null=True)
+    tags = serializers.SlugRelatedField(
+        many=True,
+        slug_field='slug',
+        queryset=SupportTag.objects.all(),
+        required=False
+    )
 
 
 class SupportRosterAssignmentSerializer(serializers.ModelSerializer):
@@ -456,3 +465,10 @@ class SupportTicketSurveySerializer(serializers.ModelSerializer):
         model = SupportTicketSurvey
         fields = ['id', 'rating', 'comment', 'created_at', 'responded_at']
         read_only_fields = ['created_at', 'responded_at']
+
+
+class SupportTagSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SupportTag
+        fields = ['id', 'name', 'slug', 'color', 'description', 'created_at']
+        read_only_fields = ['created_at']

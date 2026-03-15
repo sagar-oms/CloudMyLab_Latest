@@ -16,6 +16,8 @@ from apps.support.views import (
     AdminSupportRosterSwapRequestListCreateView,
     AdminSupportRosterSwapRequestUpdateView,
     AdminSupportSummaryView,
+    AdminSupportTagDetailView,
+    AdminSupportTagListCreateView,
     AdminSupportTicketDetailView,
     AdminSupportTicketListView,
     AdminSupportTicketMessageCreateView,
@@ -54,4 +56,6 @@ urlpatterns = [
     path("admin/support/tickets/<uuid:ticket_id>", AdminSupportTicketDetailView.as_view(), name="admin-support-ticket-detail"),
     path("admin/support/tickets/<uuid:ticket_id>/messages", AdminSupportTicketMessageCreateView.as_view(), name="admin-support-ticket-message-create"),
     path("admin/support/tickets/<uuid:ticket_id>/update", AdminSupportTicketUpdateView.as_view(), name="admin-support-ticket-update"),
+    path("admin/support/tags", AdminSupportTagListCreateView.as_view(), name="admin-support-tag-list-create"),
+    path("admin/support/tags/<uuid:tag_id>", AdminSupportTagDetailView.as_view(), name="admin-support-tag-detail"),
 ]

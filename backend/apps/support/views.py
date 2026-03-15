@@ -26,6 +26,7 @@ from apps.support.models import (
     SupportShiftStatus,
     SupportSwapRequest,
     SupportSwapRequestStatus,
+    SupportTag,
     SupportTicket,
     SupportTicketMessage,
     SupportTicketPriority,
@@ -49,6 +50,7 @@ from apps.support.serializers import (
     SupportSwapRequestCreateSerializer,
     SupportSwapRequestSerializer,
     SupportSwapRequestUpdateSerializer,
+    SupportTagSerializer,
     SupportTicketCreateSerializer,
     SupportTicketDetailSerializer,
     SupportTicketListSerializer,
@@ -71,7 +73,7 @@ def _ticket_queryset():
     latest_message_id = SupportTicketMessage.objects.filter(ticket_id=OuterRef("pk")).order_by("-created_at").values("id")[:1]
     return (
         SupportTicket.objects.select_related("customer", "assigned_to", "order")
-        .prefetch_related("messages__sender")
+        .prefetch_related("messages__sender", "tags")
         .annotate(message_count=Count("messages"), latest_message_id=Subquery(latest_message_id))
     )
 
@@ -1631,6 +1633,7 @@ class AdminSupportTicketUpdateView(APIView):
         resolution_summary = serializer.validated_data.get("resolution_summary")
         assigned_to_self = serializer.validated_data.get("assigned_to_self", False)
         assigned_to_id = serializer.validated_data.get("assigned_to_id", None)
+        tags = serializer.validated_data.get("tags")
         previous_status = ticket.status
 
         _validate_closure_fields(
@@ -1661,6 +1664,9 @@ class AdminSupportTicketUpdateView(APIView):
             else:
                 ticket.assigned_to = None
 
+        if tags is not None:
+            ticket.tags.set(tags)
+
         ticket.last_staff_message_at = timezone.now()
         ticket.save(
             update_fields=[
@@ -1683,3 +1689,56 @@ class AdminSupportTicketUpdateView(APIView):
         )
         refreshed = _ticket_queryset().get(id=ticket.id)
         return Response(SupportTicketDetailSerializer(refreshed).data, status=status.HTTP_200_OK)
+
+
+class AdminSupportTagListCreateView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffOrAdmin]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="List Support Tags",
+        responses={200: SupportTagSerializer(many=True)},
+    )
+    def get(self, request, *args, **kwargs):
+        tags = SupportTag.objects.all().order_by("name")
+        serializer = SupportTagSerializer(tags, many=True)
+        return Response({"results": serializer.data}, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Create Support Tag",
+        request=SupportTagSerializer,
+        responses={201: SupportTagSerializer, 400: OpenApiResponse(description="Validation error")},
+    )
+    def post(self, request, *args, **kwargs):
+        serializer = SupportTagSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        tag = serializer.save()
+        return Response(SupportTagSerializer(tag).data, status=status.HTTP_201_CREATED)
+
+
+class AdminSupportTagDetailView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffOrAdmin]
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Update Support Tag",
+        request=SupportTagSerializer,
+        responses={200: SupportTagSerializer, 404: OpenApiResponse(description="Not found")},
+    )
+    def patch(self, request, tag_id, *args, **kwargs):
+        tag = get_object_or_404(SupportTag, id=tag_id)
+        serializer = SupportTagSerializer(tag, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        tag = serializer.save()
+        return Response(SupportTagSerializer(tag).data, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        tags=["Admin"],
+        summary="Delete Support Tag",
+        responses={204: OpenApiResponse(description="Deleted"), 404: OpenApiResponse(description="Not found")},
+    )
+    def delete(self, request, tag_id, *args, **kwargs):
+        tag = get_object_or_404(SupportTag, id=tag_id)
+        tag.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
