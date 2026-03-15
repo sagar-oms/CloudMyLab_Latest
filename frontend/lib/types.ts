@@ -14,6 +14,60 @@ export interface AuthUser {
     email_verified: boolean;
 }
 
+export type ProductFeedbackCategory = "FEATURE_REQUEST" | "IMPROVEMENT" | "UI_UX_SUGGESTION" | "GENERAL";
+
+export type ProductFeedbackStatus =
+    | "NEW"
+    | "UNDER_REVIEW"
+    | "PLANNED"
+    | "IN_PROGRESS"
+    | "IMPLEMENTED"
+    | "DECLINED";
+
+export interface ProductFeedback {
+    id: string;
+    user_name: string;
+    category: ProductFeedbackCategory;
+    title: string;
+    description: string;
+    product_area: string;
+    status: ProductFeedbackStatus;
+    admin_response: string;
+    attachment_count: number;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface ProductFeedbackDetail extends ProductFeedback {
+    attachments: Array<{
+        id: string;
+        filename: string;
+        url: string;
+        size: number;
+        content_type: string;
+    }>;
+}
+
+export interface SupportExperienceFeedback {
+    id: string;
+    user_name: string;
+    related_ticket_id: string | null;
+    rating: number;
+    went_well: string;
+    could_improve: string;
+    additional_comments: string;
+    created_at: string;
+}
+
+export interface FeedbackAnalytics {
+    total_product_feedback: number;
+    total_support_feedback: number;
+    avg_support_rating: number;
+    product_feedback_by_category: Record<string, number>;
+    product_feedback_by_status: Record<string, number>;
+    support_feedback_by_rating: Record<string, number>;
+}
+
 const ROLE_SET = new Set<UserRole>(["CUSTOMER", "L1_SUPPORT", "L2_SUPPORT", "ADMIN"]);
 
 export function isUserRole(value: unknown): value is UserRole {

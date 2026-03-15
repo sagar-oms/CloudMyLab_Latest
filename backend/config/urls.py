@@ -25,6 +25,7 @@ urlpatterns = [
     path("api/v1/", include("apps.products.urls")),
     path("api/v1/", include("apps.qa.urls")),
     path("api/v1/", include("apps.support.urls")),
+    path("api/v1/", include("apps.feedback.urls")),
     path("api/v1/health", HealthCheckView.as_view(), name="health"),
     path("api/v1/integrations/status", IntegrationsStatusView.as_view(), name="integrations-status"),
     path("api/v1/admin/ops/watchdog", OpsWatchdogView.as_view(), name="admin-ops-watchdog"),

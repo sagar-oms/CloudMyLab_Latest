@@ -63,6 +63,7 @@ services:
       mc mb --ignore-existing local/cloudmylab-eveng &&
       mc mb --ignore-existing local/cloudmylab-invoices &&
       mc mb --ignore-existing local/cloudmylab-ansible-logs &&
+      mc mb --ignore-existing local/cloudmylab-feedback-attachments &&
       mc anonymous set download local/cloudmylab-media &&
       exit 0
       "

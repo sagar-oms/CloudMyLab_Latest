@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "apps.notifications",
     "apps.audit",
     "apps.support",
+    "apps.feedback",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -186,6 +187,7 @@ MINIO_MEDIA_BUCKET = config("MINIO_MEDIA_BUCKET", default="cloudmylab-media")
 MINIO_EVENG_BUCKET = config("MINIO_EVENG_BUCKET", default="cloudmylab-eveng")
 MINIO_INVOICES_BUCKET = config("MINIO_INVOICES_BUCKET", default="cloudmylab-invoices")
 MINIO_ANSIBLE_LOGS_BUCKET = config("MINIO_ANSIBLE_LOGS_BUCKET", default="cloudmylab-ansible-logs")
+MINIO_FEEDBACK_BUCKET = config("MINIO_FEEDBACK_BUCKET", default="cloudmylab-feedback-attachments")
 
 if USE_MINIO:
     STORAGES = {

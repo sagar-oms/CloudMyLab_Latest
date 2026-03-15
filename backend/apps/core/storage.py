@@ -97,3 +97,11 @@ class AnsibleLogStorage(S3Boto3Storage):
         """Generate a fresh presigned URL with longer expiry."""
         object_key = name
         return generate_presigned_url(self.bucket_name, object_key, expires_in=3600)
+
+
+class FeedbackAttachmentStorage(S3Boto3Storage):
+    """Public bucket — Feedback attachments (downloadable)."""
+    bucket_name = settings.MINIO_FEEDBACK_BUCKET
+    querystring_auth = True
+    default_acl = "private"
+    file_overwrite = False
