@@ -24,6 +24,8 @@ export type ProductFeedbackStatus =
     | "IMPLEMENTED"
     | "DECLINED";
 
+export type SupportFeedbackStatus = "NEW" | "ACKNOWLEDGED" | "IN_PROGRESS" | "RESOLVED";
+
 export interface ProductFeedback {
     id: string;
     user_name: string;
@@ -48,15 +50,31 @@ export interface ProductFeedbackDetail extends ProductFeedback {
     }>;
 }
 
+export interface SupportFeedbackNote {
+    id: string;
+    author_name: string;
+    content: string;
+    created_at: string;
+    updated_at: string;
+}
+
 export interface SupportExperienceFeedback {
     id: string;
     user_name: string;
+    order_id: string | null;
+    order_name: string | null;
     related_ticket_id: string | null;
     rating: number;
     went_well: string;
     could_improve: string;
     additional_comments: string;
+    status: SupportFeedbackStatus;
     created_at: string;
+    updated_at: string;
+}
+
+export interface SupportExperienceFeedbackDetail extends SupportExperienceFeedback {
+    notes: SupportFeedbackNote[];
 }
 
 export interface FeedbackAnalytics {

@@ -35,6 +35,7 @@ const sidebarItems: SidebarItem[] = [
     { title: "Cloud Instances", href: "/cloud-instances", icon: Monitor, roles: ["CUSTOMER"] },
     { title: "Order History", href: "/orders/history", icon: History, roles: ["CUSTOMER"] },
     { title: "Support", href: "/support", icon: MessageSquareText, roles: ["CUSTOMER"] },
+    { title: "Feedback", href: "/dashboard/feedback", icon: MessageSquareText, roles: ["CUSTOMER"] },
     { title: "Support Queue", href: "/admin/queue", icon: Library, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
     { title: "Support Roster", href: "/admin/roster", icon: CalendarClock, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
     { title: "Support Inbox", href: "/admin/support", icon: MessageSquareText, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
@@ -42,6 +43,7 @@ const sidebarItems: SidebarItem[] = [
     { title: "Stripe Reconcile", href: "/admin/stripe", icon: CreditCard, roles: ["ADMIN"] },
     { title: "Lab Inventory", href: "/admin/labs", icon: ShoppingBag, roles: ["ADMIN"] },
     { title: "QA Templates", href: "/admin/qa-templates", icon: ListChecks, roles: ["ADMIN"] },
+    { title: "Feedback", href: "/admin/feedback", icon: MessageSquareText, roles: ["ADMIN"] },
     { title: "Settings", href: "/settings", icon: Settings, roles: ["CUSTOMER", "L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
 ];
 

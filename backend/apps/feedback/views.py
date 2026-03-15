@@ -8,6 +8,9 @@ from apps.accounts.permissions import IsCustomer, IsStaffOrAdmin
 from apps.feedback.models import (
     ProductFeedback,
     SupportExperienceFeedback,
+    SupportFeedbackNote,
+    SUPPORT_FEEDBACK_STATUS_TRANSITIONS,
+    SupportFeedbackStatus,
 )
 from apps.feedback.serializers import (
     FeedbackAnalyticsSerializer,
@@ -16,8 +19,13 @@ from apps.feedback.serializers import (
     ProductFeedbackListSerializer,
     ProductFeedbackUpdateSerializer,
     SupportExperienceFeedbackCreateSerializer,
+    SupportExperienceFeedbackDetailSerializer,
     SupportExperienceFeedbackSerializer,
+    SupportFeedbackNoteCreateSerializer,
+    SupportFeedbackNoteSerializer,
+    SupportFeedbackStatusUpdateSerializer,
 )
+from apps.orders.models import Order
 
 
 class CustomerProductFeedbackListCreateView(APIView):
@@ -63,8 +71,14 @@ class CustomerSupportExperienceFeedbackView(APIView):
         serializer = SupportExperienceFeedbackCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        order = None
+        order_id = serializer.validated_data.get("order_id")
+        if order_id:
+            order = Order.objects.filter(id=order_id, user=request.user).first()
+
         SupportExperienceFeedback.objects.create(
             user=request.user,
+            order=order,
             related_ticket_id=serializer.validated_data.get("related_ticket_id"),
             rating=serializer.validated_data["rating"],
             went_well=serializer.validated_data.get("went_well", ""),
@@ -143,8 +157,119 @@ class AdminSupportExperienceFeedbackListView(APIView):
         if min_rating:
             feedbacks = feedbacks.filter(rating__gte=int(min_rating))
 
+        status_filter = request.query_params.get("status")
+        if status_filter and status_filter != "ALL":
+            feedbacks = feedbacks.filter(status=status_filter)
+
         serializer = SupportExperienceFeedbackSerializer(feedbacks, many=True)
         return Response({"results": serializer.data}, status=status.HTTP_200_OK)
+
+
+class AdminSupportExperienceFeedbackDetailView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffOrAdmin]
+
+    def get(self, request, feedback_id, *args, **kwargs):
+        feedback = SupportExperienceFeedback.objects.filter(id=feedback_id).first()
+        if not feedback:
+            return Response({"detail": "Not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = SupportExperienceFeedbackDetailSerializer(feedback)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    def patch(self, request, feedback_id, *args, **kwargs):
+        feedback = SupportExperienceFeedback.objects.filter(id=feedback_id).first()
+        if not feedback:
+            return Response({"detail": "Not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = SupportFeedbackStatusUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        new_status = serializer.validated_data["status"]
+
+        allowed_transitions = SUPPORT_FEEDBACK_STATUS_TRANSITIONS.get(feedback.status, [])
+        if new_status not in allowed_transitions and new_status != feedback.status:
+            return Response(
+                {
+                    "detail": f"Cannot transition from {feedback.status} to {new_status}. "
+                    f"Allowed transitions: {allowed_transitions or 'none'}"
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        feedback.status = new_status
+        feedback.save()
+
+        detail_serializer = SupportExperienceFeedbackDetailSerializer(feedback)
+        return Response(detail_serializer.data, status=status.HTTP_200_OK)
+
+
+class AdminSupportFeedbackNoteView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffOrAdmin]
+
+    def post(self, request, feedback_id, *args, **kwargs):
+        feedback = SupportExperienceFeedback.objects.filter(id=feedback_id).first()
+        if not feedback:
+            return Response({"detail": "Feedback not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = SupportFeedbackNoteCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        note = SupportFeedbackNote.objects.create(
+            feedback=feedback,
+            author=request.user,
+            content=serializer.validated_data["content"],
+        )
+
+        note_serializer = SupportFeedbackNoteSerializer(note)
+        return Response(note_serializer.data, status=status.HTTP_201_CREATED)
+
+    def get(self, request, feedback_id, *args, **kwargs):
+        feedback = SupportExperienceFeedback.objects.filter(id=feedback_id).first()
+        if not feedback:
+            return Response({"detail": "Feedback not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        notes = feedback.notes.all().order_by("created_at")
+        serializer = SupportFeedbackNoteSerializer(notes, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class AdminSupportFeedbackNoteDetailView(APIView):
+    permission_classes = [IsAuthenticated, IsStaffOrAdmin]
+
+    def patch(self, request, note_id, *args, **kwargs):
+        note = SupportFeedbackNote.objects.filter(id=note_id).first()
+        if not note:
+            return Response({"detail": "Note not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        if note.author != request.user:
+            return Response(
+                {"detail": "You can only edit your own notes"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        content = request.data.get("content")
+        if not content:
+            return Response({"detail": "Content is required"}, status=status.HTTP_400_BAD_REQUEST)
+
+        note.content = content
+        note.save()
+
+        serializer = SupportFeedbackNoteSerializer(note)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    def delete(self, request, note_id, *args, **kwargs):
+        note = SupportFeedbackNote.objects.filter(id=note_id).first()
+        if not note:
+            return Response({"detail": "Note not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        if note.author != request.user:
+            return Response(
+                {"detail": "You can only delete your own notes"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        note.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class AdminFeedbackAnalyticsView(APIView):
