@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class SupportTicketPriority(models.TextChoices):
@@ -33,6 +35,22 @@ class SupportShiftStatus(models.TextChoices):
     ACTIVE = "ACTIVE", "Active"
     PENDING = "PENDING", "Pending"
     GAP = "GAP", "Gap"
+
+
+class SupportSwapRequestStatus(models.TextChoices):
+    NEW = "NEW", "New"
+    REVIEW = "REVIEW", "Review"
+    APPROVED = "APPROVED", "Approved"
+    DECLINED = "DECLINED", "Declined"
+    CANCELLED = "CANCELLED", "Cancelled"
+
+
+SLA_CONFIG = {
+    SupportTicketPriority.URGENT: {"first_response": 1, "resolution": 4},
+    SupportTicketPriority.HIGH: {"first_response": 4, "resolution": 24},
+    SupportTicketPriority.MEDIUM: {"first_response": 8, "resolution": 48},
+    SupportTicketPriority.LOW: {"first_response": 24, "resolution": 168},
+}
 
 
 class SupportShiftConfig(models.Model):
@@ -75,14 +93,6 @@ class SupportEngineerProfile(models.Model):
         return f"SupportEngineerProfile({self.user.email})"
 
 
-class SupportSwapRequestStatus(models.TextChoices):
-    NEW = "NEW", "New"
-    REVIEW = "REVIEW", "Review"
-    APPROVED = "APPROVED", "Approved"
-    DECLINED = "DECLINED", "Declined"
-    CANCELLED = "CANCELLED", "Cancelled"
-
-
 class SupportTicket(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     customer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="support_tickets")
@@ -106,11 +116,55 @@ class SupportTicket(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    first_response_at = models.DateTimeField(null=True, blank=True)
+    first_response_sla = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        help_text="SLA in hours for first response",
+    )
+    resolution_sla = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        help_text="SLA in hours for resolution",
+    )
+    sla_breached = models.BooleanField(default=False)
+    sla_breach_notified = models.BooleanField(default=False)
+
     class Meta:
         ordering = ["-updated_at"]
 
     def __str__(self) -> str:
         return f"SupportTicket({self.id}, {self.status})"
+
+    @property
+    def is_sla_breached(self) -> bool:
+        """Calculate if SLA is breached"""
+        if self.status in [SupportTicketStatus.RESOLVED, SupportTicketStatus.CLOSED]:
+            return self.sla_breached
+
+        now = timezone.now()
+
+        if not self.first_response_at:
+            sla_hours = self.first_response_sla or SLA_CONFIG.get(self.priority, {}).get("first_response", 8)
+            sla_deadline = self.created_at + timedelta(hours=sla_hours)
+            if now > sla_deadline:
+                return True
+
+        sla_hours = self.resolution_sla or SLA_CONFIG.get(self.priority, {}).get("resolution", 48)
+        sla_deadline = self.created_at + timedelta(hours=sla_hours)
+        if now > sla_deadline:
+            return True
+
+        return False
+
+    def save(self, *args, **kwargs):
+        if not self.pk and self.priority:
+            config = SLA_CONFIG.get(self.priority, {})
+            if not self.first_response_sla:
+                self.first_response_sla = config.get("first_response", 8)
+            if not self.resolution_sla:
+                self.resolution_sla = config.get("resolution", 48)
+        super().save(*args, **kwargs)
 
 
 class SupportTicketMessage(models.Model):
