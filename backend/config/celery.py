@@ -42,4 +42,8 @@ app.conf.beat_schedule = {
         "task": "cloud_instances.ingest_monitoring_snapshots_placeholder",
         "schedule": crontab(minute="*/20"),
     },
+    "check-sla-breaches": {
+        "task": "apps.support.tasks.check_sla_breaches",
+        "schedule": 300.0,
+    },
 }
