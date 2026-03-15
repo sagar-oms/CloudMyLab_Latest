@@ -17,6 +17,7 @@ from apps.support.models import (
     SupportTicketMessage,
     SupportTicketPriority,
     SupportTicketStatus,
+    SupportTicketSurvey,
 )
 
 
@@ -447,3 +448,10 @@ class SupportRosterAssignmentTransferSerializer(serializers.Serializer):
         if attrs.get("set_pending"):
             attrs["status"] = SupportShiftStatus.PENDING
         return attrs
+
+
+class SupportTicketSurveySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SupportTicketSurvey
+        fields = ['id', 'rating', 'comment', 'created_at', 'responded_at']
+        read_only_fields = ['created_at', 'responded_at']

@@ -30,6 +30,7 @@ from apps.support.models import (
     SupportTicketMessage,
     SupportTicketPriority,
     SupportTicketStatus,
+    SupportTicketSurvey,
 )
 from apps.support.serializers import (
     CustomLabRequestCreateSerializer,
@@ -54,6 +55,7 @@ from apps.support.serializers import (
     SupportTicketMessageCreateSerializer,
     SupportTicketMessageSerializer,
     SupportTicketUpdateSerializer,
+    SupportTicketSurveySerializer,
 )
 
 CUSTOM_LAB_REQUEST_CATEGORY = "CUSTOM_LAB_REQUEST"
@@ -754,6 +756,35 @@ class CustomerSupportTicketMessageCreateView(APIView):
             to_status=ticket.status,
         )
         return Response(SupportTicketMessageSerializer(message).data, status=status.HTTP_201_CREATED)
+
+
+class CustomerSupportSurveyView(APIView):
+    permission_classes = [IsAuthenticated, IsCustomer]
+
+    @extend_schema(
+        tags=["Support"],
+        summary="Get Customer Support Ticket Survey",
+        responses={200: SupportTicketSurveySerializer, 404: OpenApiResponse(description="Not found")},
+    )
+    def get(self, request, ticket_id, *args, **kwargs):
+        ticket = get_object_or_404(SupportTicket, id=ticket_id, customer=request.user)
+        survey = get_object_or_404(SupportTicketSurvey, ticket=ticket)
+        serializer = SupportTicketSurveySerializer(survey)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        tags=["Support"],
+        summary="Submit Customer Support Ticket Survey",
+        request=SupportTicketSurveySerializer,
+        responses={200: SupportTicketSurveySerializer},
+    )
+    def post(self, request, ticket_id, *args, **kwargs):
+        ticket = get_object_or_404(SupportTicket, id=ticket_id, customer=request.user)
+        survey = get_object_or_404(SupportTicketSurvey, ticket=ticket)
+        serializer = SupportTicketSurveySerializer(survey, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(responded_at=timezone.now())
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
 
 class AdminSupportTicketListView(APIView):
