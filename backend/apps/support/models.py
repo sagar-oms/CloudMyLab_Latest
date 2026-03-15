@@ -284,3 +284,22 @@ class SupportSwapRequest(models.Model):
 
     def __str__(self) -> str:
         return f"SupportSwapRequest({self.id}, {self.status})"
+
+
+class SupportTicketSurvey(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    ticket = models.OneToOneField(
+        SupportTicket,
+        on_delete=models.CASCADE,
+        related_name="survey"
+    )
+    rating = models.PositiveSmallIntegerField(
+        choices=[(i, str(i)) for i in range(1, 6)],
+        null=True, blank=True
+    )
+    comment = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
