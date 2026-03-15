@@ -56,6 +56,12 @@ interface SupportTicketDetail extends SupportTicket {
     messages: SupportMessage[];
 }
 
+interface CannedResponse {
+    id: string;
+    title: string;
+    body: string;
+}
+
 interface SupportTicketListResponse {
     results: SupportTicket[];
 }
@@ -203,6 +209,15 @@ export default function AdminSupportInboxPage() {
         staleTime: 0,
         refetchInterval: selectedTicketId ? 4_000 : false,
         refetchIntervalInBackground: true,
+    });
+
+    const cannedResponsesQuery = useQuery({
+        queryKey: ["admin", "support", "canned-responses"],
+        queryFn: async () => {
+            const response = await api.get<CannedResponse[]>("/api/v1/admin/support/canned-responses");
+            return response.data;
+        },
+        enabled: authReady && hasToken && isStaff,
     });
 
     useEffect(() => {
@@ -615,6 +630,20 @@ export default function AdminSupportInboxPage() {
                                     />
                                     <span className="text-sm text-yellow-600 font-medium">Internal Note (not visible to customer)</span>
                                 </label>
+                            </div>
+                            <div className="mb-2">
+                                <select
+                                    onChange={(e) => {
+                                        const template = cannedResponsesQuery.data?.find(t => t.id === e.target.value);
+                                        if (template) setReplyMessage(template.body);
+                                    }}
+                                    className="h-8 rounded-md border border-[#325180] bg-[#0f2247] px-2 text-xs text-slate-100 focus:outline-none"
+                                >
+                                    <option value="">Select template...</option>
+                                    {cannedResponsesQuery.data?.map(t => (
+                                        <option key={t.id} value={t.id}>{t.title}</option>
+                                    ))}
+                                </select>
                             </div>
                             <div className="flex items-center gap-2 rounded-lg border border-[#31507d] bg-[#102349] px-3 py-2">
                                 <input
