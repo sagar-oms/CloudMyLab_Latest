@@ -87,7 +87,7 @@ const STEPS: Step[] = [
     },
 ];
 
-interface Rect { top: number; left: number; width: number; height: number }
+interface Rect { top: number; left: number; width: number; height: number; bottom: number }
 
 function getPopoverStyle(rect: Rect, side: Step["side"]): React.CSSProperties {
     const gap = 12;
@@ -121,7 +121,7 @@ export function OnboardingTour() {
         const el = document.querySelector(STEPS[step].target);
         if (el) {
             const r = el.getBoundingClientRect();
-            setRect({ top: r.top, left: r.left, width: r.width, height: r.height });
+            setRect({ top: r.top, left: r.left, width: r.width, height: r.height, bottom: r.bottom });
             el.scrollIntoView({ behavior: "smooth", block: "nearest" });
         } else {
             setRect(null);

@@ -176,6 +176,7 @@ class SupportTicketListSerializer(serializers.ModelSerializer):
     latest_message_preview = serializers.SerializerMethodField()
     message_count = serializers.IntegerField(read_only=True)
     tags = serializers.SlugRelatedField(many=True, read_only=True, slug_field='slug')
+    sla_status = serializers.SerializerMethodField()
 
     @staticmethod
     def get_customer_name(obj):

@@ -721,8 +721,13 @@ class CustomerSupportTicketDetailView(APIView):
     )
     def get(self, request, ticket_id, *args, **kwargs):
         ticket = get_object_or_404(_ticket_queryset(), id=ticket_id, customer=request.user)
-        ticket.messages = ticket.messages.filter(is_internal=False)
-        return Response(SupportTicketDetailSerializer(ticket).data, status=status.HTTP_200_OK)
+        # Filter internal messages for customer view
+        visible_messages = ticket.messages.filter(is_internal=False)
+        serializer = SupportTicketDetailSerializer(ticket)
+        data = serializer.data
+        # Replace messages with filtered ones
+        data['messages'] = SupportTicketMessageSerializer(visible_messages, many=True).data
+        return Response(data, status=status.HTTP_200_OK)
 
 
 class CustomerSupportTicketMessageCreateView(APIView):

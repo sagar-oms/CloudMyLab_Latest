@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
     Activity,
@@ -164,6 +164,7 @@ export default function AdminSupportInboxPage() {
     const [assignedFilter, setAssignedFilter] = useState<"all" | "me" | "unassigned">("all");
     const [replyMessage, setReplyMessage] = useState("");
     const [isInternalNote, setIsInternalNote] = useState(false);
+    const messagesEndRef = useRef<HTMLDivElement>(null);
     const [replyStatus, setReplyStatus] = useState<EngineerStatusAction>("PENDING_CUSTOMER");
     const [updateStatus, setUpdateStatus] = useState<EngineerStatusAction>("SUPPORT_PENDING");
     const [updatePriority, setUpdatePriority] = useState<SupportTicket["priority"]>("MEDIUM");
@@ -243,6 +244,11 @@ export default function AdminSupportInboxPage() {
         setTroubleshootingDone(ticket.troubleshooting_done || "");
         setResolutionSummary(ticket.resolution_summary || "");
     }, [detailQuery.data]);
+
+    // Auto-scroll to bottom when messages change
+    useEffect(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }, [detailQuery.data?.messages]);
 
     const closureRequiredForReply = replyStatus === "CLOSED";
     const closureRequiredForUpdate = updateStatus === "CLOSED";
@@ -379,7 +385,7 @@ export default function AdminSupportInboxPage() {
 
     return (
         <DashboardLayout role="L1_SUPPORT">
-            <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
+            <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6">
                 <section className="rounded-2xl border border-[#1f3158] bg-[#091734] px-6 py-6">
                     <h1 className="text-4xl font-bold tracking-tight text-white">Support Ticket Operations</h1>
                     <p className="mt-1 text-sm text-slate-400">
@@ -435,7 +441,7 @@ export default function AdminSupportInboxPage() {
                     </p>
                 )}
 
-                <div className="grid gap-6 xl:grid-cols-[1fr_1.15fr]">
+                <div className="grid gap-6 lg:grid-cols-[380px_1fr] xl:grid-cols-[420px_1fr]">
                     <section className="rounded-2xl border border-[#1f3158] bg-[#0b1733] p-0">
                         <div className="border-b border-[#1f3158] px-5 py-4">
                             <h2 className="inline-flex items-center gap-2 text-2xl font-semibold tracking-tight text-white">
@@ -443,7 +449,7 @@ export default function AdminSupportInboxPage() {
                                 Incoming Tickets
                             </h2>
                         </div>
-                        <div className="max-h-[700px] overflow-y-auto">
+                        <div className="max-h-[calc(100vh-280px)] overflow-y-auto">
                             {ticketsQuery.isLoading && (
                                 <p className="px-5 py-5 text-sm text-slate-400">
                                     <Loader2 size={14} className="mr-2 inline animate-spin" />
@@ -570,7 +576,7 @@ export default function AdminSupportInboxPage() {
                             )}
                         </div>
 
-                        <div className="max-h-[360px] space-y-3 overflow-y-auto px-5 py-4">
+                        <div className="max-h-[calc(100vh-420px)] min-h-[300px] space-y-3 overflow-y-auto px-5 py-4">
                             {detailQuery.isLoading && (
                                 <p className="text-sm text-slate-400">
                                     <Loader2 size={14} className="mr-2 inline animate-spin" />
@@ -605,6 +611,7 @@ export default function AdminSupportInboxPage() {
                                     </div>
                                 );
                             })}
+                            <div ref={messagesEndRef} />
                         </div>
 
                         <div className="border-t border-[#1f3158] px-5 py-4">
@@ -634,36 +641,38 @@ export default function AdminSupportInboxPage() {
                             <div className="mb-2">
                                 <select
                                     onChange={(e) => {
-                                        const template = cannedResponsesQuery.data?.find(t => t.id === e.target.value);
+                                        const template = cannedResponsesQuery.data?.find(t => String(t.id) === e.target.value);
                                         if (template) setReplyMessage(template.body);
                                     }}
                                     className="h-8 rounded-md border border-[#325180] bg-[#0f2247] px-2 text-xs text-slate-100 focus:outline-none"
                                 >
                                     <option value="">Select template...</option>
                                     {cannedResponsesQuery.data?.map(t => (
-                                        <option key={t.id} value={t.id}>{t.title}</option>
+                                        <option key={t.id} value={String(t.id)}>{t.title}</option>
                                     ))}
                                 </select>
                             </div>
-                            <div className="flex items-center gap-2 rounded-lg border border-[#31507d] bg-[#102349] px-3 py-2">
-                                <input
-                                    type="text"
+                            <div className="mb-2 rounded-lg border border-[#31507d] bg-[#102349] px-3 py-2">
+                                <textarea
+                                    rows={4}
                                     value={replyMessage}
                                     onChange={(event) => setReplyMessage(event.target.value)}
                                     placeholder={detailQuery.data?.status === "CLOSED" ? "Reopen ticket first to reply..." : "Reply to customer..."}
                                     disabled={detailQuery.data?.status === "CLOSED" || detailQuery.data?.status === "RESOLVED"}
-                                    className="w-full bg-transparent text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
+                                    className="w-full resize-none bg-transparent text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
                                 />
+                            </div>
+                            <div className="flex items-center justify-between">
                                 <button
                                     type="button"
-                                    disabled={!selectedTicketId || detailQuery.data?.status === "CLOSED" || detailQuery.data?.status === "RESOLVED"}
+                                    disabled={!selectedTicketId || detailQuery.data?.status === "CLOSED" || detailQuery.data?.status === "RESOLVED" || !replyMessage.trim()}
                                     onClick={() => {
                                         void sendReply();
                                     }}
-                                    className="inline-flex items-center gap-1 rounded-md bg-[#2a7fff] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+                                    className="inline-flex items-center gap-1 rounded-md bg-[#2a7fff] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
                                 >
                                     <Send size={13} />
-                                    Send
+                                    Send Reply
                                 </button>
                             </div>
                             {detailQuery.data?.status === "PENDING_CUSTOMER" && (

@@ -272,32 +272,32 @@ function readAccessFields(
     }
 
     const details = primaryItem.access_details ?? {};
-    const orderCredentials = order?.lab_credentials ?? {};
-    const itemCredentials = primaryItem.lab_credentials ?? {};
+    const orderCredentials = order?.lab_credentials;
+    const itemCredentials = primaryItem.lab_credentials as Record<string, unknown> | null;
 
     // Use centralized credentials if available, fallback to item credentials
-    const centralCreds = orderCredentials.eveng_username ? orderCredentials : null;
-    const credentials = centralCreds ?? itemCredentials;
+    const orderCreds = order?.lab_credentials as Record<string, string> | null | undefined;
+    const itemCreds = primaryItem.lab_credentials as Record<string, string> | null | undefined;
+    const credentials = orderCreds ?? itemCreds ?? {};
 
     const evengLabUrl = asString(details?.eveng?.lab_url)
         || asString(details?.lab?.access_url)
         || asString(primaryItem.lab_access_url)
-        || asString(orderCredentials.eveng_lab_url);
+        || asString(orderCreds?.eveng_lab_url);
     const evengUsername = asString(details?.eveng?.username)
-        || asString(credentials.eveng_username)
-        || asString(credentials.username);
+        || asString(credentials?.eveng_username)
+        || asString(credentials?.username);
     const evengPassword = asString(details?.eveng?.password)
-        || asString(credentials.eveng_password)
-        || asString(credentials.password);
+        || asString(credentials?.eveng_password)
+        || asString(credentials?.password);
     const inuvikaSessionUrl = asString(details?.inuvika?.vdi_session_url) 
-        || asString(credentials.vdi_session_url)
-        || asString(orderCredentials.vdi_session_url);
+        || asString(credentials?.vdi_session_url)
+        || asString(orderCreds?.vdi_session_url);
     const inuvikaUsername = asString(details?.inuvika?.username)
-        || asString(credentials.inuvika_username)
-        || asString(orderCredentials.inuvika_username);
+        || asString(credentials?.inuvika_username)
+        || asString(orderCreds?.inuvika_username);
     const inuvikaPassword = asString(details?.inuvika?.password) 
-        || asString(credentials.inuvika_password)
-        || asString(credentials.inuvika_password)
+        || asString(credentials?.inuvika_password)
         || evengPassword;
 
     if (options?.gatedByLifecycle) {
