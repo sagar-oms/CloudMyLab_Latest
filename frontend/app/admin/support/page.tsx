@@ -26,6 +26,7 @@ interface SupportMessage {
     sender_name: string;
     sender_role: "CUSTOMER" | "L1_SUPPORT" | "L2_SUPPORT" | "ADMIN";
     body: string;
+    is_internal: boolean;
     created_at: string;
 }
 
@@ -156,6 +157,7 @@ export default function AdminSupportInboxPage() {
     const [statusFilter, setStatusFilter] = useState<StatusFilter>("ACTIVE");
     const [assignedFilter, setAssignedFilter] = useState<"all" | "me" | "unassigned">("all");
     const [replyMessage, setReplyMessage] = useState("");
+    const [isInternalNote, setIsInternalNote] = useState(false);
     const [replyStatus, setReplyStatus] = useState<EngineerStatusAction>("PENDING_CUSTOMER");
     const [updateStatus, setUpdateStatus] = useState<EngineerStatusAction>("SUPPORT_PENDING");
     const [updatePriority, setUpdatePriority] = useState<SupportTicket["priority"]>("MEDIUM");
@@ -281,11 +283,13 @@ export default function AdminSupportInboxPage() {
             await api.post<SupportMessage>(`/api/v1/admin/support/tickets/${selectedTicketId}/messages`, {
                 message: replyMessage,
                 status: replyStatus,
+                is_internal: isInternalNote,
                 problem_description: problemDescription,
                 troubleshooting_done: troubleshootingDone,
                 resolution_summary: resolutionSummary,
             });
             setReplyMessage("");
+            setIsInternalNote(false);
             await Promise.all([
                 queryClient.invalidateQueries({ queryKey: ["admin", "support", "tickets"] }),
                 queryClient.invalidateQueries({ queryKey: ["admin", "support", "ticket-detail", selectedTicketId] }),
@@ -563,18 +567,22 @@ export default function AdminSupportInboxPage() {
                             )}
                             {detailQuery.data?.messages.map((message) => {
                                 const isCustomer = message.sender_role === "CUSTOMER";
+                                const isInternal = message.is_internal;
                                 return (
                                     <div key={message.id} className={cn("flex", isCustomer ? "justify-start" : "justify-end")}>
                                         <div
                                             className={cn(
                                                 "max-w-[82%] rounded-lg border px-3 py-2",
-                                                isCustomer
-                                                    ? "border-[#32517d] bg-[#0f2348] text-slate-200"
-                                                    : "border-[#2c5fac] bg-[#123468] text-[#d7e7ff]"
+                                                isInternal
+                                                    ? "bg-yellow-50 border-l-4 border-yellow-400 text-slate-800"
+                                                    : isCustomer
+                                                        ? "border-[#32517d] bg-[#0f2348] text-slate-200"
+                                                        : "border-[#2c5fac] bg-[#123468] text-[#d7e7ff]"
                                             )}
                                         >
                                             <p className="text-xs font-semibold text-slate-300">
                                                 {message.sender_name} • {message.sender_role.replace("_", " ")}
+                                                {isInternal && <span className="ml-2 text-yellow-600 font-bold">INTERNAL</span>}
                                             </p>
                                             <p className="mt-1 text-sm">{message.body}</p>
                                             <p className="mt-1 text-[11px] text-slate-400">{formatDateTime(message.created_at)}</p>
@@ -596,6 +604,17 @@ export default function AdminSupportInboxPage() {
                                     <option value="SUPPORT_PENDING">Support Pending</option>
                                     <option value="CLOSED">Closed</option>
                                 </select>
+                            </div>
+                            <div className="mb-2 flex items-center gap-2">
+                                <label className="flex items-center gap-2">
+                                    <input
+                                        type="checkbox"
+                                        checked={isInternalNote}
+                                        onChange={(e) => setIsInternalNote(e.target.checked)}
+                                        className="h-4 w-4 rounded border-[#325180] bg-[#0f2247] text-yellow-500 focus:ring-yellow-500"
+                                    />
+                                    <span className="text-sm text-yellow-600 font-medium">Internal Note (not visible to customer)</span>
+                                </label>
                             </div>
                             <div className="flex items-center gap-2 rounded-lg border border-[#31507d] bg-[#102349] px-3 py-2">
                                 <input
