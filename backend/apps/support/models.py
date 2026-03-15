@@ -327,3 +327,21 @@ class SupportTicketSurvey(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class SupportCannedResponse(models.Model):
+    title = models.CharField(max_length=100)
+    slug = models.SlugField(max_length=100, unique=True)
+    category = models.CharField(max_length=100, blank=True)
+    body = models.TextField()
+    available_variables = models.JSONField(default=list)
+    is_active = models.BooleanField(default=True)
+    usage_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["category", "title"]
+
+    def __str__(self):
+        return self.title
