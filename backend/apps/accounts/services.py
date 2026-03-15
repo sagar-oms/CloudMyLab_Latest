@@ -14,6 +14,8 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.email_templates import (
+    get_admin_password_reset_email_body,
+    get_admin_password_reset_email_html,
     get_password_reset_email_body,
     get_password_reset_email_html,
     get_verification_email_body,
@@ -43,6 +45,10 @@ class EmailNotVerifiedError(AuthServiceError):
 
 
 class PasswordResetError(AuthServiceError):
+    pass
+
+
+class AccountDeactivatedError(AuthServiceError):
     pass
 
 
@@ -107,7 +113,9 @@ class AuthService:
         except User.DoesNotExist as exc:
             raise AuthenticationFailedError("Invalid credentials") from exc
 
-        if not user.is_active or not user.check_password(password):
+        if not user.is_active:
+            raise AccountDeactivatedError("Your account has been deactivated. Please contact support@cloudmylab.com")
+        if not user.check_password(password):
             raise AuthenticationFailedError("Invalid credentials")
         if not user.email_verified:
             raise EmailNotVerifiedError("Email is not verified")
@@ -224,6 +232,39 @@ class AuthService:
         subject = "CloudMyLab - Verify Your Email Address"
         text_content = get_verification_email_body(token, user.email)
         html_content = get_verification_email_html(token, user.email)
+
+        msg = EmailMultiAlternatives(
+            subject=subject,
+            body=text_content,
+            from_email=from_email,
+            to=[user.email],
+        )
+        msg.attach_alternative(html_content, "text/html")
+        msg.send(fail_silently=False)
+
+    def admin_set_password(self, *, user: User, new_password: str) -> None:
+        """Set an explicit password for a user (admin action).
+        Changing the password hash causes SimpleJWT to reject old tokens on
+        next use (the user_id claim no longer matches a valid active+same-password user).
+        Existing access tokens expire naturally within ACCESS_TOKEN_LIFETIME (default 15 min).
+        """
+        user.set_password(new_password)
+        user.save(update_fields=["password", "updated_at"])
+        self._send_admin_password_reset_email(user, new_password)
+
+    def admin_set_random_password(self, *, user: User) -> str:
+        """Generate a random password, set it, and email the user. Returns the new password."""
+        new_password = secrets.token_urlsafe(12)
+        self.admin_set_password(user=user, new_password=new_password)
+        return new_password
+
+    @staticmethod
+    def _send_admin_password_reset_email(user: User, new_password: str) -> None:
+        from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@cloudmylab.local")
+        full_name = f"{user.first_name} {user.last_name}".strip()
+        subject = "CloudMyLab - Your Password Has Been Reset"
+        text_content = get_admin_password_reset_email_body(user.email, full_name, new_password)
+        html_content = get_admin_password_reset_email_html(user.email, full_name, new_password)
 
         msg = EmailMultiAlternatives(
             subject=subject,

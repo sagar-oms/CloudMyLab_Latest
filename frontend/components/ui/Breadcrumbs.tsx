@@ -23,6 +23,8 @@ const SEGMENT_LABELS: Record<string, string> = {
     "support-templates": "Support Templates",
     logs: "Logs",
     watchdog: "Watchdog",
+    customers: "Customers",
+    "admin-dashboard": "Admin Dashboard",
 };
 
 interface Crumb {

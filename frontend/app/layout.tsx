@@ -4,6 +4,7 @@ import "./globals.css";
 import React from "react";
 import { Providers } from "@/components/Providers";
 import { PWARegister } from "@/components/ui/PWARegister";
+import { Toaster } from "sonner";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -34,6 +35,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className={inter.className}>
         <PWARegister />
         <Providers>{children}</Providers>
+        <Toaster
+          position="top-right"
+          theme="dark"
+          richColors
+          toastOptions={{
+            style: { background: "#0a1628", border: "1px solid #1e3a5f", color: "#e2e8f0" },
+          }}
+        />
       </body>
     </html>
   );

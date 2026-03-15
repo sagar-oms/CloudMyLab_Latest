@@ -26,6 +26,7 @@ from apps.accounts.serializers import (
     VerifyEmailSerializer,
 )
 from apps.accounts.services import (
+    AccountDeactivatedError,
     AuthenticationFailedError,
     AuthService,
     EmailNotVerifiedError,
@@ -122,6 +123,8 @@ class BaseLoginView(APIView):
                 password=serializer.validated_data["password"],
                 allowed_roles=self.allowed_roles,
             )
+        except AccountDeactivatedError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_403_FORBIDDEN)
         except RoleNotAllowedError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_403_FORBIDDEN)
         except EmailNotVerifiedError as exc:

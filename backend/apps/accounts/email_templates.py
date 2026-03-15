@@ -586,3 +586,119 @@ def get_lab_expiry_email_html(
   </table>
 </body>
 </html>"""
+
+
+def get_admin_password_reset_email_html(user_email: str, full_name: str, new_password: str) -> str:
+    """Branded HTML email sent when an admin sets a new password for a customer."""
+    frontend_url = getattr(settings, "FRONTEND_URL", "http://localhost:3000")
+    login_url = f"{frontend_url}/auth/login"
+    display_name = full_name or user_email
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Password Has Been Reset - CloudMyLab</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f0f4fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f0f4fb;padding:32px 0;">
+    <tr>
+      <td align="center">
+        <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;">
+
+          <!-- Header -->
+          <tr>
+            <td style="background:linear-gradient(135deg,#1a3a8f 0%,#0e2260 100%);padding:32px 36px;border-radius:12px 12px 0 0;text-align:center;">
+              <table width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td align="center">
+                    <div style="display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:12px;background:rgba(255,255,255,0.15);margin-bottom:12px;">
+                      <span style="font-size:24px;">🔑</span>
+                    </div>
+                    <h1 style="margin:0;font-size:26px;font-weight:700;color:#ffffff;letter-spacing:-0.5px;">CloudMyLab</h1>
+                    <p style="margin:6px 0 0;font-size:13px;color:rgba(255,255,255,0.7);letter-spacing:0.08em;text-transform:uppercase;font-weight:600;">Password Reset by Administrator</p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Body -->
+          <tr>
+            <td style="background:#ffffff;padding:36px 36px 28px;border-left:1px solid #e2e8f4;border-right:1px solid #e2e8f4;">
+              <p style="margin:0 0 16px;font-size:16px;color:#1e293b;">Hi <strong>{display_name}</strong>,</p>
+              <p style="margin:0 0 20px;font-size:15px;color:#475569;line-height:1.6;">
+                An administrator has reset your password on CloudMyLab. Your new temporary password is shown below.
+                Please log in and change it immediately.
+              </p>
+
+              <!-- Password box -->
+              <table width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0;">
+                <tr>
+                  <td style="background:#f0f4fb;border:1px dashed #94a3b8;border-radius:8px;padding:20px;text-align:center;">
+                    <p style="margin:0 0 6px;font-size:12px;color:#64748b;text-transform:uppercase;letter-spacing:0.1em;font-weight:600;">Your Temporary Password</p>
+                    <p style="margin:0;font-size:22px;font-weight:700;color:#1a3a8f;font-family:monospace;letter-spacing:0.05em;">{new_password}</p>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:0 0 24px;font-size:14px;color:#ef4444;font-weight:500;">
+                ⚠️ This password was generated for you. Please change it immediately after logging in.
+              </p>
+
+              <!-- CTA -->
+              <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 28px;">
+                <tr>
+                  <td align="center">
+                    <a href="{login_url}"
+                       style="display:inline-block;background:linear-gradient(135deg,#1a3a8f 0%,#0e2260 100%);color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:14px 36px;border-radius:8px;letter-spacing:0.02em;">
+                      Log In to CloudMyLab
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:0;font-size:13px;color:#94a3b8;line-height:1.6;">
+                If you did not expect this change or believe this was done in error, please contact our support team immediately at
+                <a href="mailto:support@cloudmylab.com" style="color:#1a3a8f;text-decoration:none;">support@cloudmylab.com</a>.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background:#f8fafd;padding:20px 36px;border-radius:0 0 12px 12px;border:1px solid #e2e8f4;border-top:none;text-align:center;">
+              <p style="margin:0;font-size:12px;color:#94a3b8;">
+                &copy; CloudMyLab · Virtual Lab Platform<br>
+                <a href="{frontend_url}" style="color:#1a3a8f;text-decoration:none;">cloudmylab.com</a>
+                &nbsp;·&nbsp;
+                <a href="mailto:support@cloudmylab.com" style="color:#1a3a8f;text-decoration:none;">support@cloudmylab.com</a>
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"""
+
+
+def get_admin_password_reset_email_body(user_email: str, full_name: str, new_password: str) -> str:
+    """Plain-text version of admin password reset email."""
+    frontend_url = getattr(settings, "FRONTEND_URL", "http://localhost:3000")
+    display_name = full_name or user_email
+    return f"""Hi {display_name},
+
+An administrator has reset your CloudMyLab password.
+
+Your temporary password is: {new_password}
+
+Please log in at {frontend_url}/auth/login and change your password immediately.
+
+If you did not expect this change, contact support@cloudmylab.com right away.
+
+CloudMyLab Team
+"""

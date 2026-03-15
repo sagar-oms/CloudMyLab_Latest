@@ -17,6 +17,7 @@ import {
     Settings,
     ShoppingBag,
     MessageSquareText,
+    Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { UserRole } from "@/lib/types";
@@ -30,13 +31,15 @@ interface SidebarItem {
 }
 
 const sidebarItems: SidebarItem[] = [
-    { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard, roles: ["CUSTOMER", "L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
+    { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard, roles: ["CUSTOMER"] },
     { title: "Marketplace", href: "/marketplace", icon: ShoppingBag, roles: ["CUSTOMER"] },
     { title: "Custom Lab", href: "/custom-lab", icon: DraftingCompass, roles: ["CUSTOMER"] },
     { title: "Cloud Instances", href: "/cloud-instances", icon: Monitor, roles: ["CUSTOMER"] },
     { title: "Order History", href: "/orders/history", icon: History, roles: ["CUSTOMER"] },
     { title: "Support", href: "/support", icon: MessageSquareText, roles: ["CUSTOMER"] },
     { title: "Feedback", href: "/dashboard/feedback", icon: MessageSquareText, roles: ["CUSTOMER"] },
+    { title: "Admin Dashboard", href: "/admin/dashboard", icon: LayoutDashboard, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
+    { title: "Customers", href: "/admin/customers", icon: Users, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
     { title: "Support Queue", href: "/admin/queue", icon: Library, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
     { title: "Support Roster", href: "/admin/roster", icon: CalendarClock, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },
     { title: "Support Inbox", href: "/admin/support", icon: MessageSquareText, roles: ["L1_SUPPORT", "L2_SUPPORT", "ADMIN"] },

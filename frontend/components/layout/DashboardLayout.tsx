@@ -6,7 +6,13 @@ import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { OnboardingTour } from "@/components/ui/OnboardingTour";
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AuthUser, isUserRole, UserRole } from "@/lib/types";
+import { AuthUser, isUserRole, isStaffRole, UserRole } from "@/lib/types";
+import { useAdminNotifications } from "@/lib/hooks/useAdminNotifications";
+
+function AdminNotificationsMounter() {
+    useAdminNotifications();
+    return null;
+}
 
 export function DashboardLayout({
     children,
@@ -47,6 +53,7 @@ export function DashboardLayout({
     return (
         <div className="flex h-screen overflow-hidden bg-[#040b1f] text-slate-50">
             <OnboardingTour />
+            {isStaffRole(resolvedRole) && <AdminNotificationsMounter />}
             <Sidebar role={resolvedRole} />
             <div className="flex flex-col flex-1 min-w-0">
                 <Header />
