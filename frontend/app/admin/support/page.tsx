@@ -16,6 +16,7 @@ import {
 import api from "@/lib/api";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { SLATimer } from "@/components/support/SLATimer";
 import { AuthUser, isStaffRole } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -44,6 +45,8 @@ interface SupportTicket {
     resolution_summary: string;
     latest_message_preview: string;
     message_count: number;
+    sla_status: "ok" | "warning" | "breached";
+    first_response_sla: string | null;
     created_at: string;
     updated_at: string;
 }
@@ -450,6 +453,14 @@ export default function AdminSupportInboxPage() {
                                         <div className="text-right">
                                             <StatusBadge status={ticket.status} variant={statusVariant(ticket.status)} />
                                             <p className={cn("mt-1 text-xs font-semibold", priorityClass(ticket.priority))}>{ticket.priority}</p>
+                                            {ticket.first_response_sla && (
+                                                <p className="mt-1 text-xs">
+                                                    <SLATimer 
+                                                        slaDeadline={new Date(ticket.first_response_sla)} 
+                                                        slaStatus={ticket.sla_status} 
+                                                    />
+                                                </p>
+                                            )}
                                         </div>
                                     </div>
                                     <div className="mt-2 flex items-center justify-between text-xs text-slate-400">

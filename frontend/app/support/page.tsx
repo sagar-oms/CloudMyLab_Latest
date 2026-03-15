@@ -25,6 +25,7 @@ import {
 import api from "@/lib/api";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { SLATimer } from "@/components/support/SLATimer";
 import { AuthUser } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +54,8 @@ interface SupportTicket {
     resolution_summary: string;
     latest_message_preview: string;
     message_count: number;
+    sla_status: "ok" | "warning" | "breached";
+    first_response_sla: string | null;
     created_at: string;
     updated_at: string;
 }
@@ -765,6 +768,7 @@ export default function CustomerSupportPage() {
                                         <th className="px-5 py-3">Subject</th>
                                         <th className="px-5 py-3">Status</th>
                                         <th className="px-5 py-3">Priority</th>
+                                        <th className="px-5 py-3">SLA</th>
                                         <th className="px-5 py-3">Last Updated</th>
                                         <th className="px-5 py-3 text-right">Action</th>
                                     </tr>
@@ -772,7 +776,7 @@ export default function CustomerSupportPage() {
                                 <tbody>
                                     {ticketsQuery.isLoading && (
                                         <tr>
-                                            <td colSpan={6} className="px-5 py-5 text-sm text-slate-400">
+                                            <td colSpan={7} className="px-5 py-5 text-sm text-slate-400">
                                                 <Loader2 size={14} className="mr-2 inline animate-spin" />
                                                 Loading tickets...
                                             </td>
@@ -780,7 +784,7 @@ export default function CustomerSupportPage() {
                                     )}
                                     {!ticketsQuery.isLoading && filteredTickets.length === 0 && (
                                         <tr>
-                                            <td colSpan={6} className="px-5 py-5 text-sm text-slate-400">No tickets found for selected filter.</td>
+                                            <td colSpan={7} className="px-5 py-5 text-sm text-slate-400">No tickets found for selected filter.</td>
                                         </tr>
                                     )}
                                     {filteredTickets.slice(0, 8).map((ticket) => (
@@ -801,6 +805,16 @@ export default function CustomerSupportPage() {
                                                 <StatusBadge status={formatStatusLabel(ticket.status)} variant={statusVariant(ticket.status)} />
                                             </td>
                                             <td className={cn("px-5 py-4 text-sm font-semibold", priorityTone(ticket.priority))}>{ticket.priority}</td>
+                                            <td className="px-5 py-4 text-sm">
+                                                {ticket.first_response_sla ? (
+                                                    <SLATimer 
+                                                        slaDeadline={new Date(ticket.first_response_sla)} 
+                                                        slaStatus={ticket.sla_status} 
+                                                    />
+                                                ) : (
+                                                    <span className="text-slate-500">-</span>
+                                                )}
+                                            </td>
                                             <td className="px-5 py-4 text-sm text-slate-300">{formatDateTime(ticket.updated_at)}</td>
                                             <td className="px-5 py-4 text-right">
                                                 <button
