@@ -244,7 +244,35 @@ class AWXService:
             "callback_secret": settings.AWX_CALLBACK_SECRET,
             "unl_file_presigned_url": unl_file_presigned_url,
         }
+        
+        from apps.awx.openstack_helper import get_best_openstack_project
+        best_project = get_best_openstack_project(os.getenv("OPENSTACK_FLAVOR_NAME", ""))
+        
+        # 1. Start with runtime vars
         payload.update(AWXService._runtime_credential_vars())
+        
+        # 2. Override with best project credentials if we found one
+        if best_project:
+            app_cred_id = best_project.get("app_cred_id")
+            app_cred_secret = best_project.get("app_cred_secret")
+            project_name = best_project.get("name")
+            
+            payload.update({
+                "OPENSTACK_APP_CRED_ID": app_cred_id,
+                "OPENSTACK_APP_CRED_SECRET": app_cred_secret,
+                "OPENSTACK_PROJECT_NAME": project_name
+            })
+            
+            # Save into OrderItem so we know which project was used during destroy!
+            creds = order_item.lab_credentials or {}
+            creds.update({
+                "OPENSTACK_APP_CRED_ID": app_cred_id,
+                "OPENSTACK_APP_CRED_SECRET": app_cred_secret,
+                "OPENSTACK_PROJECT_NAME": project_name
+            })
+            order_item.lab_credentials = creds
+            order_item.save(update_fields=["lab_credentials", "updated_at"])
+            
         payload.update(product.resource_metadata or {})
         return payload
 
@@ -268,7 +296,28 @@ class AWXService:
             "callback_url": settings.AWX_CALLBACK_URL,
             "callback_secret": settings.AWX_CALLBACK_SECRET,
         }
+        
         payload.update(AWXService._runtime_credential_vars())
+        
+        # Override with the project credentials used during provisioning (if available)
+        if creds.get("OPENSTACK_APP_CRED_ID"):
+            payload.update({
+                "OPENSTACK_APP_CRED_ID": creds.get("OPENSTACK_APP_CRED_ID"),
+                "OPENSTACK_APP_CRED_SECRET": creds.get("OPENSTACK_APP_CRED_SECRET"),
+                "OPENSTACK_PROJECT_NAME": creds.get("OPENSTACK_PROJECT_NAME")
+            })
+        else:
+            # Fallback to dynamic selection if not found on the order
+            from apps.awx.openstack_helper import get_best_openstack_project
+            best_project = get_best_openstack_project(os.getenv("OPENSTACK_FLAVOR_NAME", ""))
+            
+            if best_project:
+                payload.update({
+                    "OPENSTACK_APP_CRED_ID": best_project.get("app_cred_id"),
+                    "OPENSTACK_APP_CRED_SECRET": best_project.get("app_cred_secret"),
+                    "OPENSTACK_PROJECT_NAME": best_project.get("name")
+                })
+            
         payload.update(order_item.product.resource_metadata or {})
         return payload
 

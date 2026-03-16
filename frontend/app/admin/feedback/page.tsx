@@ -58,12 +58,12 @@ const STATUS_LABELS: Record<ProductFeedbackStatus, string> = {
 };
 
 const STATUS_COLORS: Record<ProductFeedbackStatus, string> = {
-    NEW: "bg-blue-500/20 text-blue-400 border-blue-500/30",
-    UNDER_REVIEW: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
-    PLANNED: "bg-purple-500/20 text-purple-400 border-purple-500/30",
-    IN_PROGRESS: "bg-cyan-500/20 text-cyan-400 border-cyan-500/30",
-    IMPLEMENTED: "bg-green-500/20 text-green-400 border-green-500/30",
-    DECLINED: "bg-rose-500/20 text-rose-400 border-rose-500/30",
+    NEW: "bg-blue-50 text-blue-700 border-blue-200",
+    UNDER_REVIEW: "bg-amber-50 text-amber-700 border-amber-200",
+    PLANNED: "bg-purple-50 text-purple-700 border-purple-200",
+    IN_PROGRESS: "bg-cyan-50 text-cyan-700 border-cyan-200",
+    IMPLEMENTED: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    DECLINED: "bg-red-50 text-red-700 border-red-200",
 };
 
 const SUPPORT_STATUS_LABELS: Record<SupportFeedbackStatus, string> = {
@@ -74,10 +74,10 @@ const SUPPORT_STATUS_LABELS: Record<SupportFeedbackStatus, string> = {
 };
 
 const SUPPORT_STATUS_COLORS: Record<SupportFeedbackStatus, string> = {
-    NEW: "bg-blue-500/20 text-blue-400 border-blue-500/30",
-    ACKNOWLEDGED: "bg-amber-500/20 text-amber-400 border-amber-500/30",
-    IN_PROGRESS: "bg-cyan-500/20 text-cyan-400 border-cyan-500/30",
-    RESOLVED: "bg-green-500/20 text-green-400 border-green-500/30",
+    NEW: "bg-blue-50 text-blue-700 border-blue-200",
+    ACKNOWLEDGED: "bg-amber-50 text-amber-700 border-amber-200",
+    IN_PROGRESS: "bg-cyan-50 text-cyan-700 border-cyan-200",
+    RESOLVED: "bg-emerald-50 text-emerald-700 border-emerald-200",
 };
 
 export default function AdminFeedbackPage() {
@@ -88,7 +88,7 @@ export default function AdminFeedbackPage() {
     const [searchText, setSearchText] = useState("");
     const [selectedFeedback, setSelectedFeedback] = useState<ProductFeedback | null>(null);
     const [adminResponse, setAdminResponse] = useState("");
-    
+
     const [supportStatusFilter, setSupportStatusFilter] = useState<string>("ALL");
     const [selectedSupportFeedback, setSelectedSupportFeedback] = useState<SupportExperienceFeedbackDetail | null>(null);
     const [supportNoteText, setSupportNoteText] = useState("");
@@ -207,19 +207,19 @@ export default function AdminFeedbackPage() {
             <div className="mx-auto max-w-7xl p-6">
                 <div className="mb-6 flex items-center justify-between">
                     <div>
-                        <h1 className="text-2xl font-bold text-slate-100">Feedback Management</h1>
-                        <p className="text-slate-400">Review and manage customer feedback</p>
+                        <h1 className="text-2xl font-semibold text-gray-900">Feedback Management</h1>
+                        <p className="text-sm text-gray-500">Review and manage customer feedback</p>
                     </div>
                     <button
                         onClick={() => queryClient.invalidateQueries({ queryKey: ["admin", "feedback"] })}
-                        className="inline-flex items-center gap-2 rounded-xl border border-[#33568f] bg-[#102246] px-3 py-2 text-sm font-semibold text-slate-100"
+                        className="border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 rounded-lg px-3 py-1.5 text-sm font-medium inline-flex items-center gap-2"
                     >
                         <RefreshCw size={14} className={cn(feedbacksQuery.isFetching && "animate-spin")} />
                         Refresh
                     </button>
                 </div>
 
-                <div className="mb-6 flex gap-2 border-b border-[#2c426e]">
+                <div className="mb-6 flex gap-2 border-b border-gray-100">
                     {[
                         { id: "product", label: "Product Feedback", icon: MessageSquare },
                         { id: "support", label: "Support Experience", icon: Star },
@@ -231,8 +231,8 @@ export default function AdminFeedbackPage() {
                             className={cn(
                                 "flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-medium transition-colors",
                                 activeTab === tab.id
-                                    ? "border-blue-500 text-blue-400"
-                                    : "border-transparent text-slate-400 hover:text-slate-200"
+                                    ? "border-indigo-600 text-indigo-600"
+                                    : "border-transparent text-gray-500 hover:text-gray-700"
                             )}
                         >
                             <tab.icon size={16} />
@@ -246,19 +246,19 @@ export default function AdminFeedbackPage() {
                         <div className="lg:col-span-2 space-y-4">
                             <div className="flex flex-wrap gap-2">
                                 <div className="relative flex-1 min-w-[200px]">
-                                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                                     <input
                                         type="text"
                                         placeholder="Search feedback..."
                                         value={searchText}
                                         onChange={(e) => setSearchText(e.target.value)}
-                                        className="h-10 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] pl-9 pr-3 text-sm text-slate-100 placeholder:text-slate-500"
+                                        className="h-10 w-full pl-9 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                     />
                                 </div>
                                 <select
                                     value={statusFilter}
                                     onChange={(e) => setStatusFilter(e.target.value)}
-                                    className="h-10 rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100"
+                                    className="h-9 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none"
                                 >
                                     <option value="ALL">All Statuses</option>
                                     {Object.entries(STATUS_LABELS).map(([value, label]) => (
@@ -270,7 +270,7 @@ export default function AdminFeedbackPage() {
                                 <select
                                     value={categoryFilter}
                                     onChange={(e) => setCategoryFilter(e.target.value)}
-                                    className="h-10 rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100"
+                                    className="h-9 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none"
                                 >
                                     <option value="ALL">All Categories</option>
                                     {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
@@ -283,10 +283,10 @@ export default function AdminFeedbackPage() {
 
                             {feedbacksQuery.isLoading ? (
                                 <div className="flex justify-center py-12">
-                                    <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+                                    <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
                                 </div>
                             ) : feedbacksQuery.data?.results.length === 0 ? (
-                                <div className="rounded-xl border border-[#2c426e] bg-[#111f3d] p-8 text-center text-slate-400">
+                                <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-8 text-center text-gray-400">
                                     No feedback found
                                 </div>
                             ) : (
@@ -299,16 +299,16 @@ export default function AdminFeedbackPage() {
                                                 setAdminResponse(fb.admin_response || "");
                                             }}
                                             className={cn(
-                                                "w-full rounded-xl border bg-[#111f3d] p-4 text-left transition-colors",
+                                                "w-full overflow-hidden rounded-xl border bg-white shadow-sm p-4 text-left transition-colors",
                                                 selectedFeedback?.id === fb.id
-                                                    ? "border-blue-500"
-                                                    : "border-[#2c426e] hover:border-[#4c6fb3]"
+                                                    ? "border-indigo-300"
+                                                    : "border-gray-100 hover:border-gray-200"
                                             )}
                                         >
                                             <div className="flex items-start justify-between">
                                                 <div className="flex-1">
                                                     <div className="flex items-center gap-2">
-                                                        <span className="text-xs font-medium text-slate-400">
+                                                        <span className="text-xs font-medium text-gray-500">
                                                             {CATEGORY_LABELS[fb.category]}
                                                         </span>
                                                         <span
@@ -320,11 +320,11 @@ export default function AdminFeedbackPage() {
                                                             {STATUS_LABELS[fb.status]}
                                                         </span>
                                                     </div>
-                                                    <h3 className="mt-1 font-medium text-slate-100">{fb.title}</h3>
-                                                    <p className="mt-1 text-sm text-slate-400 line-clamp-2">{fb.description}</p>
+                                                    <h3 className="mt-1 font-medium text-gray-900">{fb.title}</h3>
+                                                    <p className="mt-1 text-sm text-gray-500 line-clamp-2">{fb.description}</p>
                                                 </div>
                                             </div>
-                                            <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
+                                            <div className="mt-2 flex items-center justify-between text-xs text-gray-400">
                                                 <span>{fb.user_name}</span>
                                                 <span>{new Date(fb.created_at).toLocaleDateString()}</span>
                                             </div>
@@ -334,34 +334,34 @@ export default function AdminFeedbackPage() {
                             )}
                         </div>
 
-                        <div className="rounded-xl border border-[#2c426e] bg-[#111f3d] p-4">
+                        <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
                             {selectedFeedback ? (
                                 <div className="flex h-full flex-col">
-                                    <div className="flex items-center justify-between border-b border-[#2c426e] pb-3">
+                                    <div className="flex items-center justify-between border-b border-gray-100 pb-3">
                                         <div>
-                                            <h3 className="font-semibold text-slate-100">{selectedFeedback.title}</h3>
-                                            <p className="text-xs text-slate-400">
+                                            <h3 className="font-semibold text-gray-900">{selectedFeedback.title}</h3>
+                                            <p className="text-xs text-gray-500">
                                                 {CATEGORY_LABELS[selectedFeedback.category]} • {new Date(selectedFeedback.created_at).toLocaleString()}
                                             </p>
                                         </div>
-                                        <button onClick={() => setSelectedFeedback(null)} className="text-slate-400 hover:text-slate-200">
+                                        <button onClick={() => setSelectedFeedback(null)} className="text-gray-400 hover:text-gray-600">
                                             <X size={18} />
                                         </button>
                                     </div>
 
                                     <div className="flex-1 space-y-4 overflow-y-auto py-4">
                                         <div className="flex gap-3">
-                                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-600">
+                                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-600">
                                                 <User size={16} className="text-white" />
                                             </div>
-                                            <div className="flex-1 rounded-lg rounded-tl-none border border-[#2c426e] bg-[#0b1834] p-3">
+                                            <div className="flex-1 rounded-lg rounded-tl-none border border-gray-100 bg-gray-50 p-3">
                                                 <div className="flex items-center gap-2">
-                                                    <span className="text-sm font-medium text-slate-100">{selectedFeedback.user_name}</span>
-                                                    <span className="text-xs text-slate-500">Customer</span>
+                                                    <span className="text-sm font-medium text-gray-900">{selectedFeedback.user_name}</span>
+                                                    <span className="text-xs text-gray-400">Customer</span>
                                                 </div>
-                                                <p className="mt-2 text-sm text-slate-300 whitespace-pre-wrap">{selectedFeedback.description}</p>
+                                                <p className="mt-2 text-sm text-gray-700 whitespace-pre-wrap">{selectedFeedback.description}</p>
                                                 {selectedFeedback.attachment_count > 0 && (
-                                                    <div className="mt-2 flex items-center gap-1 text-xs text-slate-400">
+                                                    <div className="mt-2 flex items-center gap-1 text-xs text-gray-400">
                                                         <Paperclip size={12} />
                                                         <span>{selectedFeedback.attachment_count} attachment(s)</span>
                                                     </div>
@@ -371,35 +371,35 @@ export default function AdminFeedbackPage() {
 
                                         {selectedFeedback.admin_response && (
                                             <div className="flex gap-3">
-                                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-600">
+                                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-600">
                                                     <Send size={14} className="text-white" />
                                                 </div>
-                                                <div className="flex-1 rounded-lg rounded-tl-none border border-[#2c426e] bg-[#0d2440] p-3">
+                                                <div className="flex-1 rounded-lg rounded-tl-none border border-emerald-100 bg-emerald-50 p-3">
                                                     <div className="flex items-center gap-2">
-                                                        <span className="text-sm font-medium text-green-400">Admin Response</span>
-                                                        <span className="text-xs text-slate-500">
-                                                            {selectedFeedback.updated_at !== selectedFeedback.created_at 
-                                                                ? new Date(selectedFeedback.updated_at).toLocaleString() 
+                                                        <span className="text-sm font-medium text-emerald-700">Admin Response</span>
+                                                        <span className="text-xs text-gray-400">
+                                                            {selectedFeedback.updated_at !== selectedFeedback.created_at
+                                                                ? new Date(selectedFeedback.updated_at).toLocaleString()
                                                                 : ""}
                                                         </span>
                                                     </div>
-                                                    <p className="mt-2 text-sm text-slate-300 whitespace-pre-wrap">{selectedFeedback.admin_response}</p>
+                                                    <p className="mt-2 text-sm text-gray-700 whitespace-pre-wrap">{selectedFeedback.admin_response}</p>
                                                 </div>
                                             </div>
                                         )}
                                     </div>
 
-                                    <div className="space-y-3 border-t border-[#2c426e] pt-3">
+                                    <div className="space-y-3 border-t border-gray-100 pt-3">
                                         <div className="flex items-center gap-3">
                                             <div className="flex-1">
-                                                <label className="text-xs font-medium text-slate-400">Status</label>
+                                                <label className="text-xs font-medium text-gray-500">Status</label>
                                                 <select
                                                     value={selectedFeedback.status}
                                                     onChange={(e) => {
                                                         const updated = { ...selectedFeedback, status: e.target.value as ProductFeedbackStatus };
                                                         setSelectedFeedback(updated);
                                                     }}
-                                                    className="mt-1 h-9 w-full rounded-lg border border-[#2c426e] bg-[#0b1834] px-2 text-sm text-slate-100"
+                                                    className="mt-1 h-9 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none"
                                                 >
                                                     {Object.entries(STATUS_LABELS).map(([value, label]) => (
                                                         <option key={value} value={value}>
@@ -410,19 +410,19 @@ export default function AdminFeedbackPage() {
                                             </div>
                                         </div>
                                         <div>
-                                            <label className="text-xs font-medium text-slate-400">Reply to customer</label>
+                                            <label className="text-xs font-medium text-gray-500">Reply to customer</label>
                                             <textarea
                                                 value={adminResponse}
                                                 onChange={(e) => setAdminResponse(e.target.value)}
                                                 rows={3}
                                                 placeholder="Write your response..."
-                                                className="mt-1 w-full rounded-lg border border-[#2c426e] bg-[#0b1834] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+                                                className="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                             />
                                         </div>
                                         <button
                                             onClick={() => handleUpdateStatus(selectedFeedback.status)}
                                             disabled={updateFeedbackMutation.isPending}
-                                            className="w-full rounded-lg bg-blue-600 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                            className="w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"
                                         >
                                             {updateFeedbackMutation.isPending ? (
                                                 <span className="flex items-center justify-center gap-2">
@@ -435,7 +435,7 @@ export default function AdminFeedbackPage() {
                                     </div>
                                 </div>
                             ) : (
-                                <div className="py-12 text-center text-slate-400">
+                                <div className="py-12 text-center text-gray-400">
                                     Select feedback to view details
                                 </div>
                             )}
@@ -450,7 +450,7 @@ export default function AdminFeedbackPage() {
                                 <select
                                     value={supportStatusFilter}
                                     onChange={(e) => setSupportStatusFilter(e.target.value)}
-                                    className="h-10 rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100"
+                                    className="h-9 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none"
                                 >
                                     <option value="ALL">All Statuses</option>
                                     <option value="NEW">New</option>
@@ -462,10 +462,10 @@ export default function AdminFeedbackPage() {
 
                             {supportFeedbacksQuery.isLoading ? (
                                 <div className="flex justify-center py-12">
-                                    <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+                                    <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
                                 </div>
                             ) : supportFeedbacksQuery.data?.results.length === 0 ? (
-                                <div className="rounded-xl border border-[#2c426e] bg-[#111f3d] p-8 text-center text-slate-400">
+                                <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-8 text-center text-gray-400">
                                     No support feedback found
                                 </div>
                             ) : (
@@ -475,10 +475,10 @@ export default function AdminFeedbackPage() {
                                             key={fb.id}
                                             onClick={() => setSelectedSupportFeedback(fb as SupportExperienceFeedbackDetail)}
                                             className={cn(
-                                                "cursor-pointer rounded-lg border bg-[#0b1834] p-4 transition-colors",
+                                                "cursor-pointer overflow-hidden rounded-xl border bg-white shadow-sm p-4 transition-colors",
                                                 selectedSupportFeedback?.id === fb.id
-                                                    ? "border-blue-500"
-                                                    : "border-[#2c426e] hover:border-[#4c6fb3]"
+                                                    ? "border-indigo-300"
+                                                    : "border-gray-100 hover:border-gray-200"
                                             )}
                                         >
                                             <div className="flex items-center justify-between">
@@ -489,27 +489,27 @@ export default function AdminFeedbackPage() {
                                                                 key={i}
                                                                 className={cn(
                                                                     "h-4 w-4",
-                                                                    i < fb.rating ? "fill-yellow-400 text-yellow-400" : "text-slate-600"
+                                                                    i < fb.rating ? "fill-amber-400 text-amber-400" : "text-gray-200"
                                                                 )}
                                                             />
                                                         ))}
                                                     </div>
-                                                    <span className="text-sm text-slate-100">{fb.user_name}</span>
+                                                    <span className="text-sm text-gray-900">{fb.user_name}</span>
                                                     <span className={cn("rounded-full border px-2 py-0.5 text-xs", SUPPORT_STATUS_COLORS[fb.status])}>
                                                         {SUPPORT_STATUS_LABELS[fb.status]}
                                                     </span>
                                                 </div>
-                                                <span className="text-xs text-slate-500">{new Date(fb.created_at).toLocaleDateString()}</span>
+                                                <span className="text-xs text-gray-400">{new Date(fb.created_at).toLocaleDateString()}</span>
                                             </div>
                                             {fb.order_name && (
-                                                <p className="mt-2 text-xs text-slate-400">
+                                                <p className="mt-2 text-xs text-gray-500">
                                                     <ShoppingBag className="inline h-3 w-3 mr-1" />
                                                     {fb.order_name}
                                                 </p>
                                             )}
                                             {fb.went_well && (
-                                                <p className="mt-2 text-sm text-slate-300 line-clamp-2">
-                                                    <span className="text-green-400">What went well:</span> {fb.went_well}
+                                                <p className="mt-2 text-sm text-gray-700 line-clamp-2">
+                                                    <span className="text-emerald-600">What went well:</span> {fb.went_well}
                                                 </p>
                                             )}
                                         </div>
@@ -518,63 +518,63 @@ export default function AdminFeedbackPage() {
                             )}
                         </div>
 
-                        <div className="rounded-xl border border-[#2c426e] bg-[#111f3d] p-4">
+                        <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
                             {selectedSupportFeedback ? (
                                 <div className="flex h-full flex-col">
-                                    <div className="flex items-center justify-between border-b border-[#2c426e] pb-3">
+                                    <div className="flex items-center justify-between border-b border-gray-100 pb-3">
                                         <div>
-                                            <h3 className="font-semibold text-slate-100">Feedback from {selectedSupportFeedback.user_name}</h3>
-                                            <p className="text-xs text-slate-400">
+                                            <h3 className="font-semibold text-gray-900">Feedback from {selectedSupportFeedback.user_name}</h3>
+                                            <p className="text-xs text-gray-500">
                                                 {new Date(selectedSupportFeedback.created_at).toLocaleString()}
                                             </p>
                                         </div>
-                                        <button onClick={() => setSelectedSupportFeedback(null)} className="text-slate-400 hover:text-slate-200">
+                                        <button onClick={() => setSelectedSupportFeedback(null)} className="text-gray-400 hover:text-gray-600">
                                             <X size={18} />
                                         </button>
                                     </div>
 
                                     <div className="flex-1 space-y-4 overflow-y-auto py-4">
                                         <div className="flex gap-3">
-                                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-600">
+                                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-600">
                                                 <User size={16} className="text-white" />
                                             </div>
-                                            <div className="flex-1 rounded-lg rounded-tl-none border border-[#2c426e] bg-[#0b1834] p-3">
+                                            <div className="flex-1 rounded-lg rounded-tl-none border border-gray-100 bg-gray-50 p-3">
                                                 <div className="flex items-center gap-2">
-                                                    <span className="text-sm font-medium text-slate-100">Customer</span>
+                                                    <span className="text-sm font-medium text-gray-900">Customer</span>
                                                     <div className="flex">
                                                         {Array.from({ length: 5 }).map((_, i) => (
                                                             <Star
                                                                 key={i}
                                                                 className={cn(
                                                                     "h-3 w-3",
-                                                                    i < selectedSupportFeedback.rating ? "fill-yellow-400 text-yellow-400" : "text-slate-600"
+                                                                    i < selectedSupportFeedback.rating ? "fill-amber-400 text-amber-400" : "text-gray-200"
                                                                 )}
                                                             />
                                                         ))}
                                                     </div>
                                                 </div>
                                                 {selectedSupportFeedback.order_name && (
-                                                    <p className="mt-2 text-xs text-slate-400">
+                                                    <p className="mt-2 text-xs text-gray-500">
                                                         <ShoppingBag className="inline h-3 w-3 mr-1" />
                                                         {selectedSupportFeedback.order_name}
                                                     </p>
                                                 )}
                                                 {selectedSupportFeedback.went_well && (
                                                     <div className="mt-2">
-                                                        <p className="text-xs font-medium text-green-400">What went well:</p>
-                                                        <p className="mt-1 text-sm text-slate-300 whitespace-pre-wrap">{selectedSupportFeedback.went_well}</p>
+                                                        <p className="text-xs font-medium text-emerald-600">What went well:</p>
+                                                        <p className="mt-1 text-sm text-gray-700 whitespace-pre-wrap">{selectedSupportFeedback.went_well}</p>
                                                     </div>
                                                 )}
                                                 {selectedSupportFeedback.could_improve && (
                                                     <div className="mt-2">
-                                                        <p className="text-xs font-medium text-amber-400">What could be improved:</p>
-                                                        <p className="mt-1 text-sm text-slate-300 whitespace-pre-wrap">{selectedSupportFeedback.could_improve}</p>
+                                                        <p className="text-xs font-medium text-amber-600">What could be improved:</p>
+                                                        <p className="mt-1 text-sm text-gray-700 whitespace-pre-wrap">{selectedSupportFeedback.could_improve}</p>
                                                     </div>
                                                 )}
                                                 {selectedSupportFeedback.additional_comments && (
                                                     <div className="mt-2">
-                                                        <p className="text-xs font-medium text-slate-400">Additional comments:</p>
-                                                        <p className="mt-1 text-sm text-slate-300 whitespace-pre-wrap">{selectedSupportFeedback.additional_comments}</p>
+                                                        <p className="text-xs font-medium text-gray-500">Additional comments:</p>
+                                                        <p className="mt-1 text-sm text-gray-700 whitespace-pre-wrap">{selectedSupportFeedback.additional_comments}</p>
                                                     </div>
                                                 )}
                                             </div>
@@ -582,29 +582,29 @@ export default function AdminFeedbackPage() {
 
                                         {selectedSupportDetailQuery.data?.notes?.map((note) => (
                                             <div key={note.id} className="flex gap-3">
-                                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-600">
+                                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-600">
                                                     <Send size={14} className="text-white" />
                                                 </div>
-                                                <div className="flex-1 rounded-lg rounded-tl-none border border-[#2c426e] bg-[#0d2440] p-3">
+                                                <div className="flex-1 rounded-lg rounded-tl-none border border-emerald-100 bg-emerald-50 p-3">
                                                     <div className="flex items-center gap-2">
-                                                        <span className="text-sm font-medium text-green-400">{note.author_name}</span>
-                                                        <span className="text-xs text-slate-500">
+                                                        <span className="text-sm font-medium text-emerald-700">{note.author_name}</span>
+                                                        <span className="text-xs text-gray-400">
                                                             {new Date(note.created_at).toLocaleString()}
                                                         </span>
                                                     </div>
-                                                    <p className="mt-2 text-sm text-slate-300 whitespace-pre-wrap">{note.content}</p>
+                                                    <p className="mt-2 text-sm text-gray-700 whitespace-pre-wrap">{note.content}</p>
                                                 </div>
                                             </div>
                                         ))}
                                     </div>
 
-                                    <div className="space-y-3 border-t border-[#2c426e] pt-3">
+                                    <div className="space-y-3 border-t border-gray-100 pt-3">
                                         <div>
-                                            <label className="text-xs font-medium text-slate-400">Status</label>
+                                            <label className="text-xs font-medium text-gray-500">Status</label>
                                             <select
                                                 value={selectedSupportFeedback.status}
                                                 onChange={(e) => handleUpdateSupportStatus(e.target.value as SupportFeedbackStatus)}
-                                                className="mt-1 h-9 w-full rounded-lg border border-[#2c426e] bg-[#0b1834] px-2 text-sm text-slate-100"
+                                                className="mt-1 h-9 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none"
                                             >
                                                 {Object.entries(SUPPORT_STATUS_LABELS).map(([value, label]) => (
                                                     <option key={value} value={value}>
@@ -614,19 +614,19 @@ export default function AdminFeedbackPage() {
                                             </select>
                                         </div>
                                         <div>
-                                            <label className="text-xs font-medium text-slate-400">Internal Note</label>
+                                            <label className="text-xs font-medium text-gray-500">Internal Note</label>
                                             <textarea
                                                 value={supportNoteText}
                                                 onChange={(e) => setSupportNoteText(e.target.value)}
                                                 rows={3}
                                                 placeholder="Add an internal note..."
-                                                className="mt-1 w-full rounded-lg border border-[#2c426e] bg-[#0b1834] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+                                                className="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                             />
                                         </div>
                                         <button
                                             onClick={handleAddSupportNote}
                                             disabled={addSupportNoteMutation.isPending || !supportNoteText.trim()}
-                                            className="w-full rounded-lg bg-green-600 py-2 text-sm font-semibold text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                            className="w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"
                                         >
                                             {addSupportNoteMutation.isPending ? (
                                                 <span className="flex items-center justify-center gap-2">
@@ -639,7 +639,7 @@ export default function AdminFeedbackPage() {
                                     </div>
                                 </div>
                             ) : (
-                                <div className="py-12 text-center text-slate-400">
+                                <div className="py-12 text-center text-gray-400">
                                     Select feedback to view details
                                 </div>
                             )}
@@ -649,34 +649,34 @@ export default function AdminFeedbackPage() {
 
                 {activeTab === "analytics" && (
                     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-                        <div className="rounded-xl border border-[#2c426e] bg-[#111f3d] p-6">
-                            <p className="text-sm text-slate-400">Total Product Feedback</p>
-                            <p className="mt-2 text-3xl font-bold text-slate-100">
+                        <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-6">
+                            <p className="text-sm text-gray-500">Total Product Feedback</p>
+                            <p className="mt-2 text-3xl font-semibold text-gray-900">
                                 {analyticsQuery.data?.total_product_feedback || 0}
                             </p>
                         </div>
-                        <div className="rounded-xl border border-[#2c426e] bg-[#111f3d] p-6">
-                            <p className="text-sm text-slate-400">Total Support Feedback</p>
-                            <p className="mt-2 text-3xl font-bold text-slate-100">
+                        <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-6">
+                            <p className="text-sm text-gray-500">Total Support Feedback</p>
+                            <p className="mt-2 text-3xl font-semibold text-gray-900">
                                 {analyticsQuery.data?.total_support_feedback || 0}
                             </p>
                         </div>
-                        <div className="rounded-xl border border-[#2c426e] bg-[#111f3d] p-6">
-                            <p className="text-sm text-slate-400">Avg Support Rating</p>
-                            <p className="mt-2 text-3xl font-bold text-slate-100">
+                        <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-6">
+                            <p className="text-sm text-gray-500">Avg Support Rating</p>
+                            <p className="mt-2 text-3xl font-semibold text-gray-900">
                                 {analyticsQuery.data?.avg_support_rating?.toFixed(1) || "0.0"}
                             </p>
                         </div>
-                        <div className="rounded-xl border border-[#2c426e] bg-[#111f3d] p-6">
-                            <p className="text-sm text-slate-400">Support Ratings</p>
+                        <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-6">
+                            <p className="text-sm text-gray-500">Support Ratings</p>
                             <div className="mt-2 space-y-1">
                                 {[5, 4, 3, 2, 1].map((star) => (
                                     <div key={star} className="flex items-center gap-2">
-                                        <span className="w-3 text-xs text-slate-400">{star}</span>
-                                        <Star className="h-3 w-3 text-yellow-400" />
-                                        <div className="flex-1 rounded bg-[#2c426e]">
+                                        <span className="w-3 text-xs text-gray-400">{star}</span>
+                                        <Star className="h-3 w-3 text-amber-400" />
+                                        <div className="flex-1 rounded bg-gray-100">
                                             <div
-                                                className="h-2 rounded bg-yellow-500"
+                                                className="h-2 rounded bg-amber-400"
                                                 style={{
                                                     width: `${
                                                         ((analyticsQuery.data?.support_feedback_by_rating?.[star.toString()] || 0) /
@@ -686,7 +686,7 @@ export default function AdminFeedbackPage() {
                                                 }}
                                             />
                                         </div>
-                                        <span className="w-6 text-xs text-slate-400">
+                                        <span className="w-6 text-xs text-gray-400">
                                             {analyticsQuery.data?.support_feedback_by_rating?.[star.toString()] || 0}
                                         </span>
                                     </div>

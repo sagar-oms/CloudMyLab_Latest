@@ -23,6 +23,7 @@ import {
     Briefcase,
 } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import api from "@/lib/api";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -82,32 +83,11 @@ const TAB_LABELS: Record<Tab, string> = {
     audit: "Audit",
 };
 
-const FLAG_STYLES: Record<string, { label: string; color: string }> = {
-    payment_overdue: { label: "Payment Overdue", color: "bg-red-900/40 text-red-300 border-red-700" },
-    open_p1_ticket: { label: "Open P1 Ticket", color: "bg-orange-900/40 text-orange-300 border-orange-700" },
-    negative_csat: { label: "Negative CSAT", color: "bg-yellow-900/40 text-yellow-300 border-yellow-700" },
-    high_value_customer: { label: "High Value", color: "bg-emerald-900/40 text-emerald-300 border-emerald-700" },
-};
-
-const ORDER_STATE_COLORS: Record<string, string> = {
-    ACTIVE: "text-emerald-400",
-    EXTENDED: "text-teal-400",
-    PENDING_PAYMENT: "text-yellow-400",
-    PAYMENT_CONFIRMED: "text-blue-400",
-    PROVISIONING: "text-blue-400",
-    PROVISIONING_COMPLETE: "text-blue-400",
-    DESTROYED: "text-slate-400",
-    CANCELLED: "text-slate-400",
-    FAILED: "text-red-400",
-};
-
-const TICKET_STATUS_COLORS: Record<string, string> = {
-    OPEN: "text-red-400",
-    IN_PROGRESS: "text-blue-400",
-    SUPPORT_PENDING: "text-yellow-400",
-    PENDING_CUSTOMER: "text-orange-400",
-    RESOLVED: "text-emerald-400",
-    CLOSED: "text-slate-400",
+const FLAG_STYLES: Record<string, { label: string; variant: "red" | "amber" | "emerald" | "gray" }> = {
+    payment_overdue:      { label: "Payment Overdue",  variant: "red" },
+    open_p1_ticket:       { label: "Open P1 Ticket",   variant: "amber" },
+    negative_csat:        { label: "Negative CSAT",    variant: "amber" },
+    high_value_customer:  { label: "High Value",        variant: "emerald" },
 };
 
 const AVATAR_COLORS = [
@@ -132,14 +112,34 @@ function getInitials(name: string, email: string): string {
 }
 
 function SectionEmpty({ text }: { text: string }) {
-    return <div className="py-16 text-center text-slate-500 text-sm">{text}</div>;
+    return <div className="py-16 text-center text-sm text-gray-400">{text}</div>;
 }
 
-function KpiCard({ label, value, valueColor }: { label: string; value: string | number; valueColor?: string }) {
+function KpiCard({ label, value, highlight }: { label: string; value: string | number; highlight?: "red" | "amber" | "emerald" }) {
+    const valueColor = highlight === "red" ? "text-red-600" : highlight === "amber" ? "text-amber-600" : highlight === "emerald" ? "text-emerald-600" : "text-gray-900";
     return (
-        <div className="rounded-xl border border-[#1e3a5f] bg-[#0d1f3c] p-4">
-            <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-2">{label}</div>
-            <div className={`text-2xl font-bold ${valueColor ?? "text-slate-100"}`}>{value}</div>
+        <div className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
+            <p className="text-xs font-medium uppercase tracking-wide text-gray-400 mb-2">{label}</p>
+            <p className={`text-2xl font-bold tabular-nums ${valueColor}`}>{value}</p>
+        </div>
+    );
+}
+
+// ─── Table wrapper ────────────────────────────────────────────────────────────
+
+function TableCard({ headers, children }: { headers: string[]; children: React.ReactNode }) {
+    return (
+        <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+            <table className="w-full">
+                <thead>
+                    <tr className="border-b border-gray-50">
+                        {headers.map((h) => (
+                            <th key={h} className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-400">{h}</th>
+                        ))}
+                    </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-50">{children}</tbody>
+            </table>
         </div>
     );
 }
@@ -150,60 +150,39 @@ function OverviewTab({ overview }: { overview: Overview }) {
     const { kpis, profile } = overview;
     return (
         <div className="space-y-5">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
                 <KpiCard label="Lifetime Value" value={`$${parseFloat(kpis.lifetime_value_usd).toFixed(2)}`} />
                 <KpiCard label="Orders" value={kpis.orders_count} />
                 <KpiCard label="Total Paid" value={`$${parseFloat(kpis.total_paid_usd).toFixed(2)}`} />
-                <KpiCard
-                    label="Outstanding"
-                    value={`$${parseFloat(kpis.outstanding_usd).toFixed(2)}`}
-                    valueColor={parseFloat(kpis.outstanding_usd) > 0 ? "text-red-400" : "text-slate-100"}
-                />
+                <KpiCard label="Outstanding" value={`$${parseFloat(kpis.outstanding_usd).toFixed(2)}`}
+                    highlight={parseFloat(kpis.outstanding_usd) > 0 ? "red" : undefined} />
                 <KpiCard label="Labs Booked" value={kpis.labs_booked} />
-                <KpiCard
-                    label="Open Tickets"
-                    value={kpis.open_tickets}
-                    valueColor={kpis.open_tickets > 0 ? "text-orange-400" : "text-slate-100"}
-                />
-                <KpiCard label="CSAT Average" value={kpis.csat_average !== null ? `${kpis.csat_average} / 5` : "—"} />
-                <KpiCard
-                    label="Active Subscription"
-                    value={kpis.active_subscription ? "Yes" : "No"}
-                    valueColor={kpis.active_subscription ? "text-emerald-400" : "text-slate-100"}
-                />
+                <KpiCard label="Open Tickets" value={kpis.open_tickets}
+                    highlight={kpis.open_tickets > 0 ? "amber" : undefined} />
+                <KpiCard label="CSAT Average" value={kpis.csat_average !== null ? `${kpis.csat_average}/5` : "—"} />
+                <KpiCard label="Active Subscription" value={kpis.active_subscription ? "Yes" : "No"}
+                    highlight={kpis.active_subscription ? "emerald" : undefined} />
             </div>
 
-            <div className="rounded-xl border border-[#1e3a5f] bg-[#0a1628] p-5">
-                <h3 className="text-sm font-semibold text-slate-200 mb-4">Profile Details</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-0 divide-y divide-[#1e3a5f] md:divide-y-0">
+            <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+                <h3 className="mb-4 text-base font-semibold text-gray-900">Profile Details</h3>
+                <div className="divide-y divide-gray-50">
                     {[
-                        { icon: Mail, label: "Email", value: profile.email, type: "text" },
-                        { icon: Phone, label: "Phone", value: profile.phone || "—", type: "text" },
-                        { icon: Briefcase, label: "Role", value: profile.role, type: "badge" },
-                        { icon: Globe, label: "Timezone", value: profile.timezone, type: "text" },
-                        { icon: ShieldCheck, label: "Email Verified", value: profile.email_verified ? "Yes" : "No", type: profile.email_verified ? "verified" : "text" },
-                        { icon: CheckCircle2, label: "Account Status", value: profile.is_active ? "Active" : "Suspended", type: profile.is_active ? "active" : "suspended" },
-                        { icon: Clock, label: "Joined", value: new Date(profile.created_at).toLocaleDateString("en-US", { month: "numeric", day: "numeric", year: "numeric" }), type: "text" },
-                        { icon: Clock, label: "Last Login", value: profile.last_login ? new Date(profile.last_login).toLocaleString() : "—", type: "text" },
-                    ].map(({ icon: Icon, label, value, type }) => (
-                        <div key={label} className="flex items-center justify-between py-3 border-b border-[#1e3a5f] last:border-0 px-1 md:odd:pr-8">
-                            <div className="flex items-center gap-2 text-slate-400 text-sm min-w-0">
-                                <Icon className="w-3.5 h-3.5 flex-shrink-0" />
+                        { icon: Mail,        label: "Email",          value: profile.email },
+                        { icon: Phone,       label: "Phone",          value: profile.phone || "—" },
+                        { icon: Briefcase,   label: "Role",           value: profile.role },
+                        { icon: Globe,       label: "Timezone",       value: profile.timezone },
+                        { icon: ShieldCheck, label: "Email Verified", value: profile.email_verified ? "Verified" : "Not verified" },
+                        { icon: CheckCircle2,label: "Status",         value: profile.is_active ? "Active" : "Suspended" },
+                        { icon: Clock,       label: "Joined",         value: new Date(profile.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) },
+                        { icon: Clock,       label: "Last Login",     value: profile.last_login ? new Date(profile.last_login).toLocaleString() : "—" },
+                    ].map(({ icon: Icon, label, value }) => (
+                        <div key={label} className="flex items-center justify-between py-3">
+                            <div className="flex items-center gap-2 text-sm text-gray-500">
+                                <Icon className="h-3.5 w-3.5 shrink-0" />
                                 <span>{label}</span>
                             </div>
-                            <div className="text-sm font-medium ml-4">
-                                {type === "badge" && (
-                                    <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">{value}</span>
-                                )}
-                                {type === "verified" && (
-                                    <span className="flex items-center gap-1 text-emerald-400">
-                                        <CheckCircle2 className="w-3.5 h-3.5" /> {value}
-                                    </span>
-                                )}
-                                {type === "active" && <span className="text-emerald-400">{value}</span>}
-                                {type === "suspended" && <span className="text-red-400">{value}</span>}
-                                {type === "text" && <span className="text-slate-200">{value}</span>}
-                            </div>
+                            <span className="text-sm font-medium text-gray-900">{value}</span>
                         </div>
                     ))}
                 </div>
@@ -218,32 +197,21 @@ function OrdersTab({ userId }: { userId: string }) {
         queryKey: ["admin", "customer-orders", userId],
         queryFn: async () => (await api.get(`/api/v1/admin/customers/${userId}/orders`)).data,
     });
-    if (isLoading) return <div className="py-12 text-center text-slate-400"><Loader2 className="inline w-5 h-5 animate-spin" /></div>;
+    if (isLoading) return <div className="py-12 text-center text-gray-400"><Loader2 className="inline h-5 w-5 animate-spin" /></div>;
     if (!data?.results?.length) return <SectionEmpty text="No orders found." />;
     return (
-        <div className="rounded-xl border border-[#1e3a5f] overflow-hidden">
-            <table className="w-full text-sm">
-                <thead className="bg-[#0a1628] border-b border-[#1e3a5f]">
-                    <tr>
-                        {["Invoice", "Product", "Amount", "State", "Date", ""].map((h) => (
-                            <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">{h}</th>
-                        ))}
-                    </tr>
-                </thead>
-                <tbody className="divide-y divide-[#1e3a5f] bg-[#060f1e]">
-                    {data.results.map((o: any) => (
-                        <tr key={o.id} className="hover:bg-[#0a1628] cursor-pointer transition-colors" onClick={() => router.push(`/admin/orders/${o.id}`)}>
-                            <td className="px-4 py-3.5 text-slate-400 font-mono text-xs">{o.invoice_number || "—"}</td>
-                            <td className="px-4 py-3.5 text-slate-200">{o.product_name || "—"}</td>
-                            <td className="px-4 py-3.5 text-slate-200 font-semibold">${o.total_amount_usd}</td>
-                            <td className={`px-4 py-3.5 text-xs font-semibold ${ORDER_STATE_COLORS[o.state] ?? "text-slate-300"}`}>{o.state}</td>
-                            <td className="px-4 py-3.5 text-slate-500 text-xs">{new Date(o.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</td>
-                            <td className="px-4 py-3.5"><ChevronRight className="w-4 h-4 text-slate-600" /></td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
+        <TableCard headers={["Invoice", "Product", "Amount", "State", "Date", ""]}>
+            {data.results.map((o: any) => (
+                <tr key={o.id} className="cursor-pointer hover:bg-gray-50 transition-colors" onClick={() => router.push(`/admin/orders/${o.id}`)}>
+                    <td className="px-5 py-3.5 font-mono text-xs text-gray-400">{o.invoice_number || "—"}</td>
+                    <td className="px-5 py-3.5 text-sm text-gray-700">{o.product_name || "—"}</td>
+                    <td className="px-5 py-3.5 text-sm font-semibold tabular-nums text-gray-900">${o.total_amount_usd}</td>
+                    <td className="px-5 py-3.5"><StatusBadge status={o.state} /></td>
+                    <td className="px-5 py-3.5 text-sm text-gray-400">{new Date(o.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</td>
+                    <td className="px-5 py-3.5"><ChevronRight className="h-4 w-4 text-gray-300" /></td>
+                </tr>
+            ))}
+        </TableCard>
     );
 }
 
@@ -252,35 +220,24 @@ function BillingTab({ userId }: { userId: string }) {
         queryKey: ["admin", "customer-billing", userId],
         queryFn: async () => (await api.get(`/api/v1/admin/customers/${userId}/billing`)).data,
     });
-    if (isLoading) return <div className="py-12 text-center text-slate-400"><Loader2 className="inline w-5 h-5 animate-spin" /></div>;
+    if (isLoading) return <div className="py-12 text-center text-gray-400"><Loader2 className="inline h-5 w-5 animate-spin" /></div>;
     if (!data?.results?.length) return <SectionEmpty text="No invoices found." />;
     return (
-        <div className="rounded-xl border border-[#1e3a5f] overflow-hidden">
-            <table className="w-full text-sm">
-                <thead className="bg-[#0a1628] border-b border-[#1e3a5f]">
-                    <tr>
-                        {["Invoice #", "Amount", "Order State", "Issued", "PDF"].map((h) => (
-                            <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">{h}</th>
-                        ))}
-                    </tr>
-                </thead>
-                <tbody className="divide-y divide-[#1e3a5f] bg-[#060f1e]">
-                    {data.results.map((inv: any) => (
-                        <tr key={inv.id} className="hover:bg-[#0a1628] transition-colors">
-                            <td className="px-4 py-3.5 text-slate-300 font-mono text-xs">{inv.invoice_number}</td>
-                            <td className="px-4 py-3.5 text-slate-200 font-semibold">${inv.amount_usd}</td>
-                            <td className={`px-4 py-3.5 text-xs font-semibold ${ORDER_STATE_COLORS[inv.order_state] ?? "text-slate-300"}`}>{inv.order_state}</td>
-                            <td className="px-4 py-3.5 text-slate-500 text-xs">{new Date(inv.issued_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</td>
-                            <td className="px-4 py-3.5">
-                                {inv.pdf_url
-                                    ? <a href={inv.pdf_url} target="_blank" rel="noreferrer" className="text-blue-400 hover:underline text-xs">Download</a>
-                                    : <span className="text-slate-600 text-xs">—</span>}
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
+        <TableCard headers={["Invoice #", "Amount", "State", "Issued", "PDF"]}>
+            {data.results.map((inv: any) => (
+                <tr key={inv.id} className="hover:bg-gray-50 transition-colors">
+                    <td className="px-5 py-3.5 font-mono text-xs text-gray-400">{inv.invoice_number}</td>
+                    <td className="px-5 py-3.5 text-sm font-semibold tabular-nums text-gray-900">${inv.amount_usd}</td>
+                    <td className="px-5 py-3.5"><StatusBadge status={inv.order_state} /></td>
+                    <td className="px-5 py-3.5 text-sm text-gray-400">{new Date(inv.issued_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</td>
+                    <td className="px-5 py-3.5">
+                        {inv.pdf_url
+                            ? <a href={inv.pdf_url} target="_blank" rel="noreferrer" className="text-xs font-medium text-indigo-600 hover:text-indigo-700">Download</a>
+                            : <span className="text-xs text-gray-300">—</span>}
+                    </td>
+                </tr>
+            ))}
+        </TableCard>
     );
 }
 
@@ -289,34 +246,21 @@ function LabsTab({ userId }: { userId: string }) {
         queryKey: ["admin", "customer-subscriptions", userId],
         queryFn: async () => (await api.get(`/api/v1/admin/customers/${userId}/subscriptions`)).data,
     });
-    if (isLoading) return <div className="py-12 text-center text-slate-400"><Loader2 className="inline w-5 h-5 animate-spin" /></div>;
+    if (isLoading) return <div className="py-12 text-center text-gray-400"><Loader2 className="inline h-5 w-5 animate-spin" /></div>;
     if (!data?.results?.length) return <SectionEmpty text="No cloud subscriptions found." />;
     return (
-        <div className="rounded-xl border border-[#1e3a5f] overflow-hidden">
-            <table className="w-full text-sm">
-                <thead className="bg-[#0a1628] border-b border-[#1e3a5f]">
-                    <tr>
-                        {["Plan", "Status", "Period Start", "Period End", "Expires", "Created"].map((h) => (
-                            <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">{h}</th>
-                        ))}
-                    </tr>
-                </thead>
-                <tbody className="divide-y divide-[#1e3a5f] bg-[#060f1e]">
-                    {data.results.map((s: any) => (
-                        <tr key={s.id} className="hover:bg-[#0a1628] transition-colors">
-                            <td className="px-4 py-3.5 text-slate-200">{s.plan_name || "—"}</td>
-                            <td className="px-4 py-3.5">
-                                <span className={`text-xs font-semibold ${s.status === "ACTIVE" ? "text-emerald-400" : "text-slate-400"}`}>{s.status}</span>
-                            </td>
-                            <td className="px-4 py-3.5 text-slate-500 text-xs">{s.billing_period_start ? new Date(s.billing_period_start).toLocaleDateString() : "—"}</td>
-                            <td className="px-4 py-3.5 text-slate-500 text-xs">{s.billing_period_end ? new Date(s.billing_period_end).toLocaleDateString() : "—"}</td>
-                            <td className="px-4 py-3.5 text-slate-500 text-xs">{s.expires_at ? new Date(s.expires_at).toLocaleDateString() : "—"}</td>
-                            <td className="px-4 py-3.5 text-slate-500 text-xs">{new Date(s.created_at).toLocaleDateString()}</td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
+        <TableCard headers={["Plan", "Status", "Period Start", "Period End", "Expires", "Created"]}>
+            {data.results.map((s: any) => (
+                <tr key={s.id} className="hover:bg-gray-50 transition-colors">
+                    <td className="px-5 py-3.5 text-sm text-gray-700">{s.plan_name || "—"}</td>
+                    <td className="px-5 py-3.5"><StatusBadge status={s.status} /></td>
+                    <td className="px-5 py-3.5 text-sm text-gray-400">{s.billing_period_start ? new Date(s.billing_period_start).toLocaleDateString() : "—"}</td>
+                    <td className="px-5 py-3.5 text-sm text-gray-400">{s.billing_period_end ? new Date(s.billing_period_end).toLocaleDateString() : "—"}</td>
+                    <td className="px-5 py-3.5 text-sm text-gray-400">{s.expires_at ? new Date(s.expires_at).toLocaleDateString() : "—"}</td>
+                    <td className="px-5 py-3.5 text-sm text-gray-400">{new Date(s.created_at).toLocaleDateString()}</td>
+                </tr>
+            ))}
+        </TableCard>
     );
 }
 
@@ -326,39 +270,24 @@ function SupportTab({ userId }: { userId: string }) {
         queryKey: ["admin", "customer-tickets", userId],
         queryFn: async () => (await api.get(`/api/v1/admin/customers/${userId}/tickets`)).data,
     });
-    if (isLoading) return <div className="py-12 text-center text-slate-400"><Loader2 className="inline w-5 h-5 animate-spin" /></div>;
+    if (isLoading) return <div className="py-12 text-center text-gray-400"><Loader2 className="inline h-5 w-5 animate-spin" /></div>;
     if (!data?.results?.length) return <SectionEmpty text="No support tickets found." />;
     return (
-        <div className="rounded-xl border border-[#1e3a5f] overflow-hidden">
-            <table className="w-full text-sm">
-                <thead className="bg-[#0a1628] border-b border-[#1e3a5f]">
-                    <tr>
-                        {["Subject", "Priority", "Status", "Assigned To", "SLA", "CSAT", "Created"].map((h) => (
-                            <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">{h}</th>
-                        ))}
-                    </tr>
-                </thead>
-                <tbody className="divide-y divide-[#1e3a5f] bg-[#060f1e]">
-                    {data.results.map((t: any) => (
-                        <tr key={t.id} className="hover:bg-[#0a1628] cursor-pointer transition-colors" onClick={() => router.push(`/admin/support?ticket=${t.id}`)}>
-                            <td className="px-4 py-3.5 text-slate-200 max-w-xs truncate">{t.subject}</td>
-                            <td className="px-4 py-3.5">
-                                <span className={`text-xs font-semibold ${t.priority === "URGENT" ? "text-red-400" : t.priority === "HIGH" ? "text-orange-400" : "text-slate-400"}`}>{t.priority}</span>
-                            </td>
-                            <td className={`px-4 py-3.5 text-xs font-semibold ${TICKET_STATUS_COLORS[t.status] ?? "text-slate-300"}`}>{t.status}</td>
-                            <td className="px-4 py-3.5 text-slate-500 text-xs">{t.assigned_to || "Unassigned"}</td>
-                            <td className="px-4 py-3.5">
-                                {t.sla_breached
-                                    ? <span className="text-red-400 text-xs font-semibold">Breached</span>
-                                    : <span className="text-emerald-400 text-xs font-semibold">OK</span>}
-                            </td>
-                            <td className="px-4 py-3.5 text-slate-300 text-xs">{t.csat != null ? `${t.csat}/5` : "—"}</td>
-                            <td className="px-4 py-3.5 text-slate-500 text-xs">{new Date(t.created_at).toLocaleDateString()}</td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
+        <TableCard headers={["Subject", "Priority", "Status", "Assigned To", "SLA", "CSAT", "Created"]}>
+            {data.results.map((t: any) => (
+                <tr key={t.id} className="cursor-pointer hover:bg-gray-50 transition-colors" onClick={() => router.push(`/admin/support?ticket=${t.id}`)}>
+                    <td className="max-w-xs truncate px-5 py-3.5 text-sm text-gray-700">{t.subject}</td>
+                    <td className="px-5 py-3.5"><StatusBadge status={t.priority} /></td>
+                    <td className="px-5 py-3.5"><StatusBadge status={t.status} /></td>
+                    <td className="px-5 py-3.5 text-sm text-gray-400">{t.assigned_to || "Unassigned"}</td>
+                    <td className="px-5 py-3.5">
+                        <StatusBadge status={t.sla_breached ? "Breached" : "OK"} variant={t.sla_breached ? "red" : "emerald"} />
+                    </td>
+                    <td className="px-5 py-3.5 text-sm text-gray-600">{t.csat != null ? `${t.csat}/5` : "—"}</td>
+                    <td className="px-5 py-3.5 text-sm text-gray-400">{new Date(t.created_at).toLocaleDateString()}</td>
+                </tr>
+            ))}
+        </TableCard>
     );
 }
 
@@ -367,19 +296,19 @@ function FeedbackTab({ userId }: { userId: string }) {
         queryKey: ["admin", "customer-feedback", userId],
         queryFn: async () => (await api.get(`/api/v1/admin/customers/${userId}/feedback`)).data,
     });
-    if (isLoading) return <div className="py-12 text-center text-slate-400"><Loader2 className="inline w-5 h-5 animate-spin" /></div>;
+    if (isLoading) return <div className="py-12 text-center text-gray-400"><Loader2 className="inline h-5 w-5 animate-spin" /></div>;
     const hasAny = data && (data.product_feedback?.length || data.support_feedback?.length);
     if (!hasAny) return <SectionEmpty text="No feedback found." />;
     return (
         <div className="space-y-6">
             {!!data?.product_feedback?.length && (
                 <div>
-                    <h3 className="text-sm font-semibold text-slate-300 mb-3">Product Feedback</h3>
+                    <h3 className="mb-3 text-sm font-semibold text-gray-900">Product Feedback</h3>
                     <div className="space-y-2">
                         {data.product_feedback.map((f: any) => (
-                            <div key={f.id} className="flex items-center justify-between rounded-xl border border-[#1e3a5f] bg-[#0a1628] px-4 py-3">
-                                <span className="text-slate-300 text-sm">{f.category}</span>
-                                <span className="text-slate-500 text-xs">{new Date(f.created_at).toLocaleDateString()}</span>
+                            <div key={f.id} className="flex items-center justify-between rounded-xl border border-gray-100 bg-white px-4 py-3 shadow-sm">
+                                <span className="text-sm text-gray-700">{f.category}</span>
+                                <span className="text-xs text-gray-400">{new Date(f.created_at).toLocaleDateString()}</span>
                             </div>
                         ))}
                     </div>
@@ -387,15 +316,15 @@ function FeedbackTab({ userId }: { userId: string }) {
             )}
             {!!data?.support_feedback?.length && (
                 <div>
-                    <h3 className="text-sm font-semibold text-slate-300 mb-3">Support Experience</h3>
+                    <h3 className="mb-3 text-sm font-semibold text-gray-900">Support Experience</h3>
                     <div className="space-y-2">
                         {data.support_feedback.map((f: any) => (
-                            <div key={f.id} className="flex items-center justify-between rounded-xl border border-[#1e3a5f] bg-[#0a1628] px-4 py-3">
+                            <div key={f.id} className="flex items-center justify-between rounded-xl border border-gray-100 bg-white px-4 py-3 shadow-sm">
                                 <div className="flex items-center gap-2">
-                                    <Star className="w-4 h-4 text-yellow-400" />
-                                    <span className="text-slate-300 text-sm">{f.rating != null ? `${f.rating}/5` : "—"}</span>
+                                    <Star className="h-4 w-4 text-amber-400" />
+                                    <span className="text-sm text-gray-700">{f.rating != null ? `${f.rating}/5` : "—"}</span>
                                 </div>
-                                <span className="text-slate-500 text-xs">{new Date(f.created_at).toLocaleDateString()}</span>
+                                <span className="text-xs text-gray-400">{new Date(f.created_at).toLocaleDateString()}</span>
                             </div>
                         ))}
                     </div>
@@ -410,23 +339,23 @@ function AuditTab({ userId }: { userId: string }) {
         queryKey: ["admin", "customer-audit", userId],
         queryFn: async () => (await api.get(`/api/v1/admin/customers/${userId}/audit`)).data,
     });
-    if (isLoading) return <div className="py-12 text-center text-slate-400"><Loader2 className="inline w-5 h-5 animate-spin" /></div>;
+    if (isLoading) return <div className="py-12 text-center text-gray-400"><Loader2 className="inline h-5 w-5 animate-spin" /></div>;
     if (!data?.results?.length) return <SectionEmpty text="No audit events found." />;
     return (
         <div className="space-y-2">
             {data.results.map((log: any) => (
-                <div key={log.id} className="flex items-start justify-between rounded-xl border border-[#1e3a5f] bg-[#0a1628] px-4 py-3">
+                <div key={log.id} className="flex items-start justify-between rounded-xl border border-gray-100 bg-white px-4 py-3 shadow-sm">
                     <div>
-                        <div className="text-sm text-slate-200 font-medium">{log.event_type}</div>
-                        <div className="text-xs text-slate-500 mt-0.5">
+                        <p className="text-sm font-medium text-gray-900">{log.event_type}</p>
+                        <p className="mt-0.5 text-xs text-gray-400">
                             {log.actor_email && <span>by {log.actor_email} · </span>}
                             {log.triggered_by && <span>{log.triggered_by}</span>}
                             {log.before_state && log.after_state && (
-                                <span className="ml-2 text-slate-600">{log.before_state} → {log.after_state}</span>
+                                <span className="ml-2 text-gray-300">{log.before_state} → {log.after_state}</span>
                             )}
-                        </div>
+                        </p>
                     </div>
-                    <span className="text-xs text-slate-600 flex-shrink-0 ml-4">{new Date(log.created_at).toLocaleString()}</span>
+                    <span className="ml-4 shrink-0 text-xs text-gray-400">{new Date(log.created_at).toLocaleString()}</span>
                 </div>
             ))}
         </div>
@@ -435,11 +364,7 @@ function AuditTab({ userId }: { userId: string }) {
 
 // ─── Reset Password Modal ─────────────────────────────────────────────────────
 
-function ResetPasswordModal({
-    userId,
-    onClose,
-    onSuccess,
-}: {
+function ResetPasswordModal({ userId, onClose, onSuccess }: {
     userId: string;
     onClose: () => void;
     onSuccess: (msg: string) => void;
@@ -450,10 +375,9 @@ function ResetPasswordModal({
 
     const mutation = useMutation({
         mutationFn: async () => {
-            const payload =
-                mode === "random"
-                    ? { action: "reset-password-random" }
-                    : { action: "reset-password-manual", new_password: manualPassword };
+            const payload = mode === "random"
+                ? { action: "reset-password-random" }
+                : { action: "reset-password-manual", new_password: manualPassword };
             return (await api.post(`/api/v1/admin/customers/${userId}/actions`, payload)).data;
         },
         onSuccess: (data) => { onSuccess(data.detail); onClose(); },
@@ -461,56 +385,56 @@ function ResetPasswordModal({
     });
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-            <div className="w-full max-w-md rounded-xl border border-[#1e3a5f] bg-[#0a1628] shadow-2xl">
-                <div className="flex items-center justify-between px-5 py-4 border-b border-[#1e3a5f]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+            <div className="w-full max-w-md rounded-xl border border-gray-200 bg-white shadow-xl">
+                <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
                     <div className="flex items-center gap-2">
-                        <KeyRound className="w-4 h-4 text-blue-400" />
-                        <span className="text-sm font-semibold text-slate-100">Reset Customer Password</span>
+                        <KeyRound className="h-4 w-4 text-indigo-600" />
+                        <span className="text-sm font-semibold text-gray-900">Reset Customer Password</span>
                     </div>
-                    <button onClick={onClose} className="text-slate-500 hover:text-slate-200 transition-colors"><X className="w-4 h-4" /></button>
+                    <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors"><X className="h-4 w-4" /></button>
                 </div>
-                <div className="p-5 space-y-4">
-                    <p className="text-sm text-slate-400">The customer will be emailed their new password immediately. Their active sessions will be invalidated.</p>
-                    <div className="flex rounded-lg border border-[#1e3a5f] overflow-hidden">
-                        <button onClick={() => setMode("random")} className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-medium transition-colors ${mode === "random" ? "bg-[#0f2247] text-blue-400" : "bg-transparent text-slate-400 hover:text-slate-200"}`}>
-                            <Shuffle className="w-3.5 h-3.5" /> Generate Random
+                <div className="space-y-4 p-5">
+                    <p className="text-sm text-gray-500">The customer will be emailed their new password. Their active sessions will be invalidated.</p>
+                    <div className="flex overflow-hidden rounded-lg border border-gray-200">
+                        <button onClick={() => setMode("random")} className={`flex flex-1 items-center justify-center gap-2 py-2.5 text-sm font-medium transition-colors ${mode === "random" ? "bg-indigo-50 text-indigo-600" : "bg-white text-gray-500 hover:bg-gray-50"}`}>
+                            <Shuffle className="h-3.5 w-3.5" /> Generate Random
                         </button>
-                        <button onClick={() => setMode("manual")} className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-medium transition-colors border-l border-[#1e3a5f] ${mode === "manual" ? "bg-[#0f2247] text-blue-400" : "bg-transparent text-slate-400 hover:text-slate-200"}`}>
-                            <Lock className="w-3.5 h-3.5" /> Set Manually
+                        <button onClick={() => setMode("manual")} className={`flex flex-1 items-center justify-center gap-2 border-l border-gray-200 py-2.5 text-sm font-medium transition-colors ${mode === "manual" ? "bg-indigo-50 text-indigo-600" : "bg-white text-gray-500 hover:bg-gray-50"}`}>
+                            <Lock className="h-3.5 w-3.5" /> Set Manually
                         </button>
                     </div>
                     {mode === "random" && (
-                        <div className="rounded-lg border border-[#1e3a5f] bg-[#060f1e] px-4 py-3 text-sm text-slate-400">
+                        <div className="rounded-lg border border-gray-100 bg-gray-50 px-4 py-3 text-sm text-gray-500">
                             A secure random password will be generated and sent to the customer by email.
                         </div>
                     )}
                     {mode === "manual" && (
                         <div>
-                            <label className="block text-xs text-slate-400 mb-1.5">New Password <span className="text-slate-600">(min 8 characters)</span></label>
+                            <label className="mb-1.5 block text-xs font-medium text-gray-600">New Password <span className="text-gray-400">(min 8 characters)</span></label>
                             <input
                                 type="password"
                                 value={manualPassword}
                                 onChange={(e) => setManualPassword(e.target.value)}
                                 placeholder="Enter new password…"
-                                className="w-full px-3 py-2.5 rounded-lg border border-[#325180] bg-[#060f1e] text-slate-100 text-sm placeholder-slate-600 focus:outline-none focus:border-blue-500"
+                                className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 placeholder-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100"
                                 autoFocus
                             />
                             {manualPassword.length > 0 && manualPassword.length < 8 && (
-                                <p className="text-xs text-red-400 mt-1">Must be at least 8 characters.</p>
+                                <p className="mt-1 text-xs text-red-500">Must be at least 8 characters.</p>
                             )}
                         </div>
                     )}
-                    {error && <div className="text-xs text-red-400 bg-red-900/20 border border-red-800 rounded px-3 py-2">{error}</div>}
+                    {error && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">{error}</div>}
                 </div>
-                <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-[#1e3a5f]">
-                    <button onClick={onClose} className="px-4 py-2 rounded-lg border border-[#1e3a5f] text-slate-300 text-sm hover:bg-[#0f2247] transition-colors">Cancel</button>
+                <div className="flex items-center justify-end gap-2 border-t border-gray-100 px-5 py-4">
+                    <button onClick={onClose} className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors">Cancel</button>
                     <button
                         onClick={() => mutation.mutate()}
                         disabled={(mode === "manual" && manualPassword.length < 8) || mutation.isPending}
-                        className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium disabled:opacity-50 transition-colors"
+                        className="flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
                     >
-                        {mutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                        {mutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                         {mode === "random" ? "Generate & Send" : "Set Password & Send"}
                     </button>
                 </div>
@@ -547,8 +471,8 @@ export default function CustomerDetailPage() {
     if (isLoading) {
         return (
             <DashboardLayout>
-                <div className="flex items-center justify-center min-h-screen">
-                    <Loader2 className="w-8 h-8 animate-spin text-blue-400" />
+                <div className="flex min-h-screen items-center justify-center">
+                    <Loader2 className="h-8 w-8 animate-spin text-indigo-400" />
                 </div>
             </DashboardLayout>
         );
@@ -557,9 +481,9 @@ export default function CustomerDetailPage() {
     if (!overview) {
         return (
             <DashboardLayout>
-                <div className="flex flex-col items-center justify-center min-h-screen gap-4">
-                    <p className="text-slate-400">Customer not found.</p>
-                    <button onClick={() => router.back()} className="text-blue-400 hover:underline text-sm">Go back</button>
+                <div className="flex min-h-screen flex-col items-center justify-center gap-4">
+                    <p className="text-gray-400">Customer not found.</p>
+                    <button onClick={() => router.back()} className="text-sm font-medium text-indigo-600 hover:underline">Go back</button>
                 </div>
             </DashboardLayout>
         );
@@ -571,97 +495,87 @@ export default function CustomerDetailPage() {
 
     return (
         <DashboardLayout hideBreadcrumbs>
-            <div className="min-h-screen bg-[#060f1e] p-6">
-                {/* Breadcrumb */}
-                <nav className="flex items-center gap-1.5 text-xs text-slate-500 mb-4">
-                    <button onClick={() => router.push("/admin")} className="hover:text-slate-300 transition-colors">Admin</button>
-                    <span>›</span>
-                    <button onClick={() => router.push("/admin/customers")} className="hover:text-slate-300 transition-colors">Customers 360</button>
-                    <span>›</span>
-                    <span className="text-slate-300 font-medium">{profile.full_name || profile.email}</span>
-                </nav>
+            <div className="space-y-5">
+                {/* Breadcrumb + back */}
+                <div>
+                    <nav className="mb-2 flex items-center gap-1.5 text-xs text-gray-400">
+                        <button onClick={() => router.push("/admin")} className="hover:text-gray-600 transition-colors">Admin</button>
+                        <span>›</span>
+                        <button onClick={() => router.push("/admin/customers")} className="hover:text-gray-600 transition-colors">Customers 360</button>
+                        <span>›</span>
+                        <span className="font-medium text-gray-700">{profile.full_name || profile.email}</span>
+                    </nav>
+                    <button onClick={() => router.push("/admin/customers")} className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 transition-colors">
+                        <ArrowLeft className="h-3.5 w-3.5" /> Back to Customers 360
+                    </button>
+                </div>
 
-                {/* Back */}
-                <button onClick={() => router.push("/admin/customers")} className="flex items-center gap-1.5 text-slate-400 hover:text-slate-200 text-sm mb-5 transition-colors">
-                    <ArrowLeft className="w-3.5 h-3.5" /> Back to Customers 360
-                </button>
-
-                {/* Header card */}
-                <div className="rounded-xl border border-[#1e3a5f] bg-[#0a1628] p-5 mb-5">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                {/* Profile header card */}
+                <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+                    <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                         <div className="flex items-center gap-4">
-                            <div className={`w-14 h-14 rounded-xl ${color} flex items-center justify-center flex-shrink-0`}>
+                            <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl ${color}`}>
                                 <span className="text-lg font-bold text-white">{initials}</span>
                             </div>
                             <div>
-                                <div className="flex items-center gap-2.5 flex-wrap">
-                                    <h1 className="text-xl font-bold text-slate-100">{profile.full_name || profile.email}</h1>
-                                    {profile.is_active ? (
-                                        <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-400 border border-emerald-800 bg-emerald-900/30 px-2 py-0.5 rounded-full">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> ACTIVE
-                                        </span>
-                                    ) : (
-                                        <span className="flex items-center gap-1 text-[11px] font-semibold text-red-400 border border-red-800 bg-red-900/30 px-2 py-0.5 rounded-full">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-red-400" /> SUSPENDED
-                                        </span>
-                                    )}
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <h1 className="text-xl font-semibold text-gray-900">{profile.full_name || profile.email}</h1>
+                                    <StatusBadge status={profile.is_active ? "ACTIVE" : "SUSPENDED"} />
                                     {kpis.flags.map((flag) => {
                                         const style = FLAG_STYLES[flag];
-                                        return style ? (
-                                            <span key={flag} className={`text-[11px] font-semibold border px-2 py-0.5 rounded-full ${style.color}`}>{style.label}</span>
-                                        ) : null;
+                                        return style ? <StatusBadge key={flag} status={style.label} variant={style.variant} /> : null;
                                     })}
                                 </div>
-                                <div className="text-sm text-slate-400 mt-1">
-                                    {profile.email} · <span className="text-slate-300 font-medium">{profile.role}</span> · {profile.timezone} · Joined {new Date(profile.created_at).toLocaleDateString("en-US", { month: "numeric", day: "numeric", year: "numeric" })}
-                                </div>
+                                <p className="mt-1 text-sm text-gray-500">
+                                    {profile.email} · <span className="font-medium text-gray-700">{profile.role}</span> · {profile.timezone} · Joined {new Date(profile.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                                </p>
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-2 flex-shrink-0">
+                        <div className="flex shrink-0 items-center gap-2">
                             {profile.is_active ? (
                                 <button
                                     onClick={() => actionMutation.mutate("suspend")}
                                     disabled={actionMutation.isPending}
-                                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-red-800 bg-red-900/20 text-red-300 text-sm font-medium hover:bg-red-900/40 transition-colors disabled:opacity-50"
+                                    className="flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-sm font-medium text-red-600 hover:bg-red-100 disabled:opacity-50 transition-colors"
                                 >
-                                    <Ban className="w-3.5 h-3.5" /> Suspend
+                                    <Ban className="h-3.5 w-3.5" /> Suspend
                                 </button>
                             ) : (
                                 <button
                                     onClick={() => actionMutation.mutate("reactivate")}
                                     disabled={actionMutation.isPending}
-                                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-emerald-800 bg-emerald-900/20 text-emerald-300 text-sm font-medium hover:bg-emerald-900/40 transition-colors disabled:opacity-50"
+                                    className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm font-medium text-emerald-600 hover:bg-emerald-100 disabled:opacity-50 transition-colors"
                                 >
-                                    <RotateCcw className="w-3.5 h-3.5" /> Reactivate
+                                    <RotateCcw className="h-3.5 w-3.5" /> Reactivate
                                 </button>
                             )}
                             <button
                                 onClick={() => setShowResetModal(true)}
-                                className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#1e3a5f] bg-[#0f2247] text-slate-200 text-sm font-medium hover:bg-[#1e3a5f] transition-colors"
+                                className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
                             >
-                                <KeyRound className="w-3.5 h-3.5" /> Reset Password
+                                <KeyRound className="h-3.5 w-3.5" /> Reset Password
                             </button>
                         </div>
                     </div>
 
                     {actionMsg && (
-                        <div className="mt-4 text-xs text-emerald-400 bg-emerald-900/20 border border-emerald-800 rounded-lg px-3 py-2.5">
+                        <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs font-medium text-emerald-700">
                             {actionMsg}
                         </div>
                     )}
                 </div>
 
                 {/* Tabs */}
-                <div className="flex border-b border-[#1e3a5f] mb-6 overflow-x-auto">
+                <div className="flex overflow-x-auto border-b border-gray-200">
                     {TABS.map((tab) => (
                         <button
                             key={tab}
                             onClick={() => setActiveTab(tab)}
-                            className={`px-5 py-3 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
+                            className={`whitespace-nowrap border-b-2 px-5 py-3 text-sm font-medium transition-colors ${
                                 activeTab === tab
-                                    ? "border-blue-500 text-blue-400"
-                                    : "border-transparent text-slate-400 hover:text-slate-200 hover:border-slate-600"
+                                    ? "border-indigo-600 text-indigo-600"
+                                    : "border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700"
                             }`}
                         >
                             {TAB_LABELS[tab]}
@@ -669,14 +583,15 @@ export default function CustomerDetailPage() {
                     ))}
                 </div>
 
+                {/* Tab content */}
                 <div>
-                    {activeTab === "overview" && <OverviewTab overview={overview} />}
-                    {activeTab === "orders" && <OrdersTab userId={userId} />}
-                    {activeTab === "billing" && <BillingTab userId={userId} />}
-                    {activeTab === "labs" && <LabsTab userId={userId} />}
-                    {activeTab === "support" && <SupportTab userId={userId} />}
-                    {activeTab === "feedback" && <FeedbackTab userId={userId} />}
-                    {activeTab === "audit" && <AuditTab userId={userId} />}
+                    {activeTab === "overview"  && <OverviewTab overview={overview} />}
+                    {activeTab === "orders"    && <OrdersTab userId={userId} />}
+                    {activeTab === "billing"   && <BillingTab userId={userId} />}
+                    {activeTab === "labs"      && <LabsTab userId={userId} />}
+                    {activeTab === "support"   && <SupportTab userId={userId} />}
+                    {activeTab === "feedback"  && <FeedbackTab userId={userId} />}
+                    {activeTab === "audit"     && <AuditTab userId={userId} />}
                 </div>
             </div>
 

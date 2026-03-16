@@ -51,17 +51,17 @@ export function Breadcrumbs() {
     if (crumbs.length === 0) return null;
 
     return (
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-slate-400 mb-4">
-            <Link href="/dashboard" className="flex items-center hover:text-slate-200 transition">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-gray-400 mb-4">
+            <Link href="/dashboard" className="flex items-center hover:text-gray-600 transition-colors">
                 <Home size={12} />
             </Link>
             {crumbs.map((crumb) => (
                 <span key={crumb.href} className="flex items-center gap-1">
-                    <ChevronRight size={12} className="text-slate-600" />
+                    <ChevronRight size={12} className="text-gray-300" />
                     {crumb.current ? (
-                        <span className="text-slate-300 font-medium">{crumb.label}</span>
+                        <span className="text-gray-600 font-medium">{crumb.label}</span>
                     ) : (
-                        <Link href={crumb.href} className="hover:text-slate-200 transition">
+                        <Link href={crumb.href} className="hover:text-gray-600 transition-colors">
                             {crumb.label}
                         </Link>
                     )}

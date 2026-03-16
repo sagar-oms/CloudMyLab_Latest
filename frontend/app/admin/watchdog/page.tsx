@@ -10,7 +10,7 @@ export default function OpsWatchdogRedirectPage() {
 
     return (
         <DashboardLayout role="L1_SUPPORT">
-            <div className="mx-auto max-w-7xl rounded-2xl border border-[#1d325d] bg-[#0b1734] p-6 text-slate-300">
+            <div className="mx-auto max-w-7xl rounded-2xl border border-gray-100 bg-white shadow-sm p-6 text-gray-500">
                 Redirecting to Observability Console watchdog section...
             </div>
         </DashboardLayout>

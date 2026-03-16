@@ -134,30 +134,31 @@ export default function AdminStripeReconciliationPage() {
     return (
         <DashboardLayout role="ADMIN">
             <div className="mx-auto w-full max-w-7xl space-y-6">
-                <section className="rounded-2xl border border-[#1f3158] bg-[#0c1836] p-5">
+                {/* Header card */}
+                <section className="rounded-2xl border border-gray-100 bg-white shadow-sm p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                            <h1 className="text-4xl font-semibold text-slate-100">Stripe Reconciliation View</h1>
-                            <p className="mt-1 text-sm text-slate-400">Compare Stripe webhook payloads with CloudMyLab internal records.</p>
+                            <h1 className="text-2xl font-semibold text-gray-900">Stripe Reconciliation View</h1>
+                            <p className="mt-1 text-sm text-gray-500">Compare Stripe webhook payloads with CloudMyLab internal records.</p>
                         </div>
                         <div className="flex items-center gap-2">
-                            <label className="inline-flex items-center gap-2 rounded-xl border border-[#2f4778] bg-[#102245] px-3 py-2 text-sm text-slate-200">
-                                <Filter size={14} />
+                            <label className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
+                                <Filter size={14} className="text-gray-400" />
                                 <select
                                     value={statusFilter}
                                     onChange={(event) => setStatusFilter(event.target.value as "ALL" | "MATCHED" | "MISSING")}
-                                    className="bg-transparent text-sm text-slate-100 outline-none"
+                                    className="bg-transparent text-sm text-gray-900 outline-none"
                                 >
-                                    <option value="ALL" className="bg-[#0d1a37]">All</option>
-                                    <option value="MATCHED" className="bg-[#0d1a37]">Matched</option>
-                                    <option value="MISSING" className="bg-[#0d1a37]">Missing</option>
+                                    <option value="ALL">All</option>
+                                    <option value="MATCHED">Matched</option>
+                                    <option value="MISSING">Missing</option>
                                 </select>
                             </label>
                             <button
                                 type="button"
                                 onClick={() => syncMutation.mutate()}
                                 disabled={syncMutation.isPending}
-                                className="inline-flex items-center gap-2 rounded-xl bg-[#2362ea] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+                                className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
                             >
                                 {syncMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <RefreshCcw size={14} />}
                                 Sync Database
@@ -166,48 +167,50 @@ export default function AdminStripeReconciliationPage() {
                     </div>
 
                     {errorMessage && (
-                        <div className="mt-4 rounded-xl border border-rose-500/40 bg-rose-950/30 px-3 py-2 text-sm text-rose-200">
+                        <div className="mt-4 border border-red-200 bg-red-50 text-red-700 rounded-lg px-4 py-3 text-sm">
                             {errorMessage}
                         </div>
                     )}
                 </section>
 
+                {/* Summary stat cards */}
                 <section className="grid gap-3 lg:grid-cols-4">
-                    <article className="rounded-2xl border border-[#22395f] bg-[#0c1a38] p-4 lg:col-span-2">
-                        <p className="text-xs uppercase tracking-[0.12em] text-slate-400">Daily Revenue (7 Days)</p>
-                        <p className="mt-2 text-4xl font-semibold text-slate-100">
+                    <article className="rounded-2xl border border-gray-100 bg-white shadow-sm p-4 lg:col-span-2">
+                        <p className="text-xs uppercase tracking-wide text-gray-400">Daily Revenue (7 Days)</p>
+                        <p className="mt-2 text-4xl font-semibold text-gray-900">
                             {summary ? formatUsd(summary.daily_revenue_7d_usd) : "$0.00"}
                         </p>
                     </article>
-                    <article className="rounded-2xl border border-[#22395f] bg-[#0c1a38] p-4">
-                        <p className="text-xs uppercase tracking-[0.12em] text-slate-400">Matched Events</p>
-                        <p className="mt-2 text-3xl font-semibold text-emerald-300">{summary?.matched_events ?? 0}</p>
+                    <article className="rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
+                        <p className="text-xs uppercase tracking-wide text-gray-400">Matched Events</p>
+                        <p className="mt-2 text-3xl font-semibold text-emerald-600">{summary?.matched_events ?? 0}</p>
                     </article>
-                    <article className="rounded-2xl border border-[#22395f] bg-[#0c1a38] p-4">
-                        <p className="text-xs uppercase tracking-[0.12em] text-slate-400">Missing Events</p>
-                        <p className="mt-2 text-3xl font-semibold text-amber-300">{summary?.missing_events ?? 0}</p>
+                    <article className="rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
+                        <p className="text-xs uppercase tracking-wide text-gray-400">Missing Events</p>
+                        <p className="mt-2 text-3xl font-semibold text-amber-600">{summary?.missing_events ?? 0}</p>
                     </article>
                 </section>
 
-                <section className="rounded-2xl border border-[#1f3158] bg-[#0c1836] p-5">
-                    <h2 className="text-2xl font-semibold text-slate-100">Payment Distribution</h2>
-                    <p className="mt-1 text-sm text-slate-400">
-                        Total events: {summary?.total_events ?? 0}
-                    </p>
-                    <div className="mt-4 grid gap-4 md:grid-cols-3">
+                {/* Payment Distribution */}
+                <section className="rounded-2xl border border-gray-100 bg-white shadow-sm p-5">
+                    <div className="flex items-center justify-between border-b border-gray-100 pb-4 mb-4">
+                        <h2 className="text-base font-semibold text-gray-900">Payment Distribution</h2>
+                        <span className="text-sm text-gray-500">Total events: {summary?.total_events ?? 0}</span>
+                    </div>
+                    <div className="grid gap-4 md:grid-cols-3">
                         {([
-                            { key: "order", label: "Order Payments", color: "bg-[#2f72ff]", value: distribution?.order ?? 0 },
-                            { key: "extension", label: "Extensions", color: "bg-[#24c29a]", value: distribution?.extension ?? 0 },
-                            { key: "unknown", label: "Unknown Scope", color: "bg-[#f4b740]", value: distribution?.unknown ?? 0 },
+                            { key: "order", label: "Order Payments", color: "bg-indigo-500", value: distribution?.order ?? 0 },
+                            { key: "extension", label: "Extensions", color: "bg-emerald-500", value: distribution?.extension ?? 0 },
+                            { key: "unknown", label: "Unknown Scope", color: "bg-amber-400", value: distribution?.unknown ?? 0 },
                         ] as const).map((entry) => {
                             const percent = totalDistribution > 0 ? (entry.value / totalDistribution) * 100 : 0;
                             return (
-                                <div key={entry.key} className="rounded-xl border border-[#203864] bg-[#0b1733] p-3">
-                                    <div className="flex items-center justify-between text-sm text-slate-300">
+                                <div key={entry.key} className="rounded-xl border border-gray-100 bg-gray-50 p-3">
+                                    <div className="flex items-center justify-between text-sm text-gray-700">
                                         <span>{entry.label}</span>
-                                        <span>{entry.value}</span>
+                                        <span className="font-semibold">{entry.value}</span>
                                     </div>
-                                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#1a2b4e]">
+                                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-gray-200">
                                         <div className={`h-full rounded-full ${entry.color}`} style={{ width: `${percent}%` }} />
                                     </div>
                                 </div>
@@ -216,82 +219,83 @@ export default function AdminStripeReconciliationPage() {
                     </div>
                 </section>
 
-                <section className="rounded-2xl border border-[#1f3158] bg-[#0c1836] p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <h2 className="text-3xl font-semibold text-slate-100">Transaction Reconciliation</h2>
+                {/* Transaction table */}
+                <section className="rounded-2xl border border-gray-100 bg-white shadow-sm p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <h2 className="text-base font-semibold text-gray-900">Transaction Reconciliation</h2>
                         <div className="relative min-w-[240px]">
-                            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={15} />
+                            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
                             <input
                                 type="search"
                                 value={searchText}
                                 onChange={(event) => setSearchText(event.target.value)}
                                 placeholder="Search events, refs, customers..."
-                                className="h-10 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] pl-9 pr-3 text-sm text-slate-100"
+                                className="h-9 w-full rounded-xl border border-gray-200 bg-gray-50 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                             />
                         </div>
                     </div>
 
                     {reconciliationQuery.isLoading && (
-                        <div className="mt-4 rounded-xl border border-[#2b416d] bg-[#102041] px-3 py-3 text-sm text-slate-300">
+                        <div className="rounded-lg border border-gray-100 bg-gray-50 px-4 py-3 text-sm text-gray-500">
                             <Loader2 size={14} className="mr-2 inline animate-spin" /> Loading Stripe reconciliation...
                         </div>
                     )}
 
                     {reconciliationQuery.isError && (
-                        <div className="mt-4 rounded-xl border border-rose-500/40 bg-rose-950/30 px-3 py-3 text-sm text-rose-200">
+                        <div className="border border-red-200 bg-red-50 text-red-700 rounded-lg px-4 py-3 text-sm">
                             {extractApiErrorMessage(reconciliationQuery.error)}
                         </div>
                     )}
 
                     {!reconciliationQuery.isLoading && !reconciliationQuery.isError && (
-                        <div className="mt-4 overflow-x-auto rounded-xl border border-[#203864]">
-                            <table className="min-w-full divide-y divide-[#203864] text-sm">
-                                <thead className="bg-[#0f2346] text-slate-300">
-                                    <tr>
-                                        <th className="w-[180px] max-w-[180px] px-3 py-3 text-left font-semibold">Reference ID</th>
-                                        <th className="px-3 py-3 text-left font-semibold">Customer</th>
-                                        <th className="px-3 py-3 text-left font-semibold">Lab</th>
-                                        <th className="px-3 py-3 text-left font-semibold">Amount</th>
-                                        <th className="px-3 py-3 text-left font-semibold">Stripe Status</th>
-                                        <th className="px-3 py-3 text-left font-semibold">Reconcile</th>
-                                        <th className="px-3 py-3 text-left font-semibold">Scope</th>
-                                        <th className="px-3 py-3 text-left font-semibold">Action</th>
+                        <div className="overflow-x-auto rounded-xl border border-gray-100">
+                            <table className="min-w-full divide-y divide-gray-50 text-sm">
+                                <thead>
+                                    <tr className="border-b border-gray-50">
+                                        <th className="w-[180px] max-w-[180px] px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-400">Reference ID</th>
+                                        <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-400">Customer</th>
+                                        <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-400">Lab</th>
+                                        <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-400">Amount</th>
+                                        <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-400">Stripe Status</th>
+                                        <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-400">Reconcile</th>
+                                        <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-400">Scope</th>
+                                        <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-400">Action</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-[#1f3158] bg-[#0b1733] text-slate-200">
+                                <tbody className="divide-y divide-gray-50">
                                     {filteredRows.map((row) => (
-                                        <tr key={row.stripe_event_id}>
-                                            <td className="px-3 py-3">
-                                                <p className="max-w-[160px] truncate font-mono text-xs text-slate-100" title={row.reference_id}>
+                                        <tr key={row.stripe_event_id} className="hover:bg-gray-50 transition-colors">
+                                            <td className="px-5 py-3.5 text-sm text-gray-700">
+                                                <p className="max-w-[160px] truncate font-mono text-xs text-gray-900" title={row.reference_id}>
                                                     {row.reference_id}
                                                 </p>
-                                                <p className="mt-1 text-xs text-slate-500">{formatDateTime(row.processed_at)}</p>
+                                                <p className="mt-1 text-xs text-gray-400">{formatDateTime(row.processed_at)}</p>
                                             </td>
-                                            <td className="px-3 py-3">{row.customer_name}</td>
-                                            <td className="px-3 py-3">{row.lab_name || "-"}</td>
-                                            <td className="px-3 py-3">{formatUsd(row.amount_usd)}</td>
-                                            <td className="px-3 py-3">
-                                                <span className="rounded-full border border-[#2e4a7d] bg-[#112448] px-2 py-0.5 text-xs uppercase tracking-[0.08em] text-slate-200">
+                                            <td className="px-5 py-3.5 text-sm text-gray-700">{row.customer_name}</td>
+                                            <td className="px-5 py-3.5 text-sm text-gray-700">{row.lab_name || "-"}</td>
+                                            <td className="px-5 py-3.5 text-sm text-gray-700">{formatUsd(row.amount_usd)}</td>
+                                            <td className="px-5 py-3.5 text-sm text-gray-700">
+                                                <span className="rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-xs uppercase tracking-wide text-gray-700">
                                                     {row.status}
                                                 </span>
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-5 py-3.5 text-sm text-gray-700">
                                                 {row.reconciliation_status === "MATCHED" ? (
-                                                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/60 bg-emerald-950/40 px-2 py-0.5 text-xs font-semibold uppercase tracking-[0.08em] text-emerald-200">
+                                                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-emerald-700">
                                                         <CheckCircle2 size={12} /> Matched
                                                     </span>
                                                 ) : (
-                                                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/60 bg-amber-950/40 px-2 py-0.5 text-xs font-semibold uppercase tracking-[0.08em] text-amber-200">
+                                                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-amber-700">
                                                         <TriangleAlert size={12} /> Missing
                                                     </span>
                                                 )}
                                             </td>
-                                            <td className="px-3 py-3">{row.payment_scope}</td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-5 py-3.5 text-sm text-gray-700">{row.payment_scope}</td>
+                                            <td className="px-5 py-3.5 text-sm text-gray-700">
                                                 <button
                                                     type="button"
                                                     onClick={() => setSelectedRow(row)}
-                                                    className="inline-flex items-center gap-1 rounded-lg border border-[#2f5ca8] bg-[#123066] px-3 py-1.5 text-xs font-semibold text-slate-100 hover:border-[#4775c7]"
+                                                    className="inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 transition-colors"
                                                 >
                                                     <Braces size={13} />
                                                     Payload
@@ -301,7 +305,7 @@ export default function AdminStripeReconciliationPage() {
                                     ))}
                                     {filteredRows.length === 0 && (
                                         <tr>
-                                            <td colSpan={8} className="px-3 py-8 text-center text-slate-400">
+                                            <td colSpan={8} className="px-5 py-8 text-center text-gray-400">
                                                 No Stripe events match current filters.
                                             </td>
                                         </tr>
@@ -312,29 +316,30 @@ export default function AdminStripeReconciliationPage() {
                     )}
                 </section>
 
+                {/* Payload modal */}
                 {selectedRow && (
                     <div className="fixed inset-0 z-50">
                         <button
                             type="button"
                             aria-label="Close payload view"
                             onClick={() => setSelectedRow(null)}
-                            className="absolute inset-0 bg-[#030814]/80 backdrop-blur-sm"
+                            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
                         />
-                        <section className="absolute left-1/2 top-1/2 w-[min(94vw,920px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-[#2b416d] bg-[#0b1733] shadow-[0_35px_100px_-45px_rgba(0,0,0,0.95)]">
-                            <header className="flex items-center justify-between border-b border-[#203864] px-4 py-3">
+                        <section className="absolute left-1/2 top-1/2 w-[min(94vw,920px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+                            <header className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
                                 <div>
-                                    <p className="text-lg font-semibold text-slate-100">Raw Stripe API Response Payload</p>
-                                    <p className="text-xs text-slate-400">{selectedRow.stripe_event_id}</p>
+                                    <p className="text-base font-semibold text-gray-900">Raw Stripe API Response Payload</p>
+                                    <p className="text-xs text-gray-400">{selectedRow.stripe_event_id}</p>
                                 </div>
                                 <button
                                     type="button"
                                     onClick={() => setSelectedRow(null)}
-                                    className="rounded-lg border border-[#2f4778] bg-[#102245] p-2 text-slate-300 hover:text-white"
+                                    className="rounded-xl border border-gray-200 bg-gray-50 p-2 text-gray-500 hover:text-gray-900 transition-colors"
                                 >
                                     <XCircle size={16} />
                                 </button>
                             </header>
-                            <pre className="max-h-[65vh] overflow-auto bg-[#07102a] p-4 text-sm text-emerald-300">
+                            <pre className="max-h-[65vh] overflow-auto bg-gray-50 p-4 text-sm text-gray-700">
                                 <code>{payloadPreview}</code>
                             </pre>
                         </section>

@@ -592,11 +592,11 @@ export default function AdminCloudInstancesInventoryPage() {
     return (
         <DashboardLayout role="ADMIN">
             <div className="mx-auto w-full max-w-7xl space-y-6">
-                <section className="rounded-2xl border border-[#1f3158] bg-[#0c1836] p-5">
+                <section className="rounded-2xl border border-gray-100 bg-white shadow-sm p-5">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <h1 className="text-3xl font-semibold text-slate-100">Cloud Instance Inventory</h1>
-                            <p className="mt-1 text-sm text-slate-400">
+                            <h1 className="text-2xl font-semibold text-gray-900">Cloud Instance Inventory</h1>
+                            <p className="mt-1 text-sm text-gray-500">
                                 Add, modify, enable, and disable cloud families and plans for marketplace inventory.
                             </p>
                         </div>
@@ -607,7 +607,7 @@ export default function AdminCloudInstancesInventoryPage() {
                                 void familiesQuery.refetch();
                                 void plansQuery.refetch();
                             }}
-                            className="inline-flex items-center gap-2 rounded-xl border border-[#33568f] bg-[#102246] px-3 py-2 text-sm font-semibold text-slate-100"
+                            className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-semibold text-gray-900"
                         >
                             <RefreshCcw size={14} className={cn((flavorsQuery.isFetching || familiesQuery.isFetching || plansQuery.isFetching) && "animate-spin")} />
                             Refresh
@@ -616,46 +616,46 @@ export default function AdminCloudInstancesInventoryPage() {
                 </section>
 
                 <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <article className="rounded-2xl border border-[#22395f] bg-[#0c1a38] p-4">
-                        <p className="text-xs uppercase tracking-[0.12em] text-slate-400">Flavors</p>
-                        <p className="mt-2 text-3xl font-semibold text-slate-100">{stats.totalFlavors}</p>
-                        <p className="mt-1 text-xs text-slate-400">{stats.activeFlavors} active / {stats.inactiveFlavors} inactive</p>
+                    <article className="rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
+                        <p className="text-xs font-medium uppercase tracking-wide text-gray-400">Flavors</p>
+                        <p className="mt-2 text-3xl font-semibold text-gray-900">{stats.totalFlavors}</p>
+                        <p className="mt-1 text-xs text-gray-400 text-gray-400">{stats.activeFlavors} active / {stats.inactiveFlavors} inactive</p>
                     </article>
-                    <article className="rounded-2xl border border-[#22395f] bg-[#0c1a38] p-4">
-                        <p className="text-xs uppercase tracking-[0.12em] text-slate-400">Families</p>
-                        <p className="mt-2 text-3xl font-semibold text-slate-100">{stats.totalFamilies}</p>
-                        <p className="mt-1 text-xs text-slate-400">{stats.activeFamilies} active / {stats.inactiveFamilies} inactive</p>
+                    <article className="rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
+                        <p className="text-xs font-medium uppercase tracking-wide text-gray-400">Families</p>
+                        <p className="mt-2 text-3xl font-semibold text-gray-900">{stats.totalFamilies}</p>
+                        <p className="mt-1 text-xs text-gray-400 text-gray-400">{stats.activeFamilies} active / {stats.inactiveFamilies} inactive</p>
                     </article>
-                    <article className="rounded-2xl border border-[#22395f] bg-[#0c1a38] p-4">
-                        <p className="text-xs uppercase tracking-[0.12em] text-slate-400">Plans</p>
-                        <p className="mt-2 text-3xl font-semibold text-slate-100">{stats.totalPlans}</p>
-                        <p className="mt-1 text-xs text-slate-400">{stats.activePlans} active / {stats.inactivePlans} inactive</p>
+                    <article className="rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
+                        <p className="text-xs font-medium uppercase tracking-wide text-gray-400">Plans</p>
+                        <p className="mt-2 text-3xl font-semibold text-gray-900">{stats.totalPlans}</p>
+                        <p className="mt-1 text-xs text-gray-400 text-gray-400">{stats.activePlans} active / {stats.inactivePlans} inactive</p>
                     </article>
-                    <article className="rounded-2xl border border-[#22395f] bg-[#0c1a38] p-4">
-                        <p className="text-xs uppercase tracking-[0.12em] text-slate-400">Remove Policy</p>
-                        <p className="mt-2 text-sm font-medium text-slate-200">Disable hides a plan; Remove deletes unreferenced plans.</p>
-                        <p className="mt-1 text-xs text-slate-400">If a subscription exists, hard delete is blocked by backend.</p>
+                    <article className="rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
+                        <p className="text-xs font-medium uppercase tracking-wide text-gray-400">Remove Policy</p>
+                        <p className="mt-2 text-sm font-medium text-gray-700">Disable hides a plan; Remove deletes unreferenced plans.</p>
+                        <p className="mt-1 text-xs text-gray-400 text-gray-400">If a subscription exists, hard delete is blocked by backend.</p>
                     </article>
                 </section>
 
                 {message && (
-                    <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/30 px-3 py-2 text-sm text-emerald-200">
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
                         {message}
                     </div>
                 )}
 
                 {errorMessage && (
-                    <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 px-3 py-2 text-sm text-rose-200">
+                    <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                         {errorMessage}
                     </div>
                 )}
 
-                <section className="rounded-2xl border border-[#1f3158] bg-[#0c1836] p-5">
+                <section className="rounded-2xl border border-gray-100 bg-white shadow-sm p-5">
                     <div className="mb-4 flex items-center justify-between gap-2">
-                        <h2 className="text-xl font-semibold text-slate-100">Product Families</h2>
+                        <h2 className="text-base font-semibold text-gray-900">Product Families</h2>
                     </div>
 
-                    <div className="mb-4 grid gap-3 rounded-xl border border-[#22395f] bg-[#0c1a38] p-3 lg:grid-cols-5">
+                    <div className="mb-4 grid gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3 lg:grid-cols-5">
                         <input
                             type="text"
                             value={newFamily.code}
@@ -669,21 +669,21 @@ export default function AdminCloudInstancesInventoryPage() {
                                 }));
                             }}
                             placeholder="Family code (e.g. eve_ng_pro_enterprise)"
-                            className="h-10 rounded-lg border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                            className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                         />
                         <input
                             type="text"
                             value={newFamily.display_name}
                             onChange={(event) => setNewFamily((previous) => ({ ...previous, display_name: event.target.value }))}
                             placeholder="Display name"
-                            className="h-10 rounded-lg border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                            className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                         />
                         <input
                             type="text"
                             value={newFamily.description}
                             onChange={(event) => setNewFamily((previous) => ({ ...previous, description: event.target.value }))}
                             placeholder="Description"
-                            className="h-10 rounded-lg border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100 lg:col-span-2"
+                            className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition lg:col-span-2"
                         />
                         <button
                             type="button"
@@ -691,30 +691,30 @@ export default function AdminCloudInstancesInventoryPage() {
                                 void handleCreateFamily();
                             }}
                             disabled={createFamilyMutation.isPending || !newFamily.code.trim()}
-                            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#2f5ca8] bg-[#123066] px-3 text-sm font-semibold text-slate-100 disabled:opacity-60"
+                            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-3 text-sm font-semibold disabled:opacity-60 transition"
                         >
                             {createFamilyMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
                             Add Family
                         </button>
                     </div>
 
-                    <div className="overflow-x-auto rounded-xl border border-[#203864]">
-                        <table className="min-w-full divide-y divide-[#203864] text-sm">
-                            <thead className="bg-[#0f2346] text-slate-300">
+                    <div className="overflow-x-auto overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+                        <table className="min-w-full divide-y divide-gray-100 text-sm">
+                            <thead className="bg-gray-50">
                                 <tr>
-                                    <th className="px-3 py-3 text-left font-semibold">Code</th>
-                                    <th className="px-3 py-3 text-left font-semibold">Display Name</th>
-                                    <th className="px-3 py-3 text-left font-semibold">Description</th>
-                                    <th className="px-3 py-3 text-left font-semibold">Status</th>
-                                    <th className="px-3 py-3 text-left font-semibold">Actions</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Code</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Display Name</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Description</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Status</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-[#1f3158] bg-[#0b1733] text-slate-200">
+                            <tbody className="divide-y divide-gray-50">
                                 {families.map((family) => {
                                     const isEditing = editingFamilyId === family.id;
                                     return (
                                         <tr key={family.id}>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 {isEditing ? (
                                                     <input
                                                         type="text"
@@ -724,44 +724,44 @@ export default function AdminCloudInstancesInventoryPage() {
                                                             const normalized = normalizeFamilyCode(event.target.value);
                                                             setEditingFamily((previous) => ({ ...previous, code: normalized }));
                                                         }}
-                                                        className="h-9 w-full rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                        className="h-9 w-full rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                                     />
                                                 ) : family.code}
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 {isEditing ? (
                                                     <input
                                                         type="text"
                                                         value={editingFamily.display_name}
                                                         onChange={(event) => setEditingFamily((previous) => ({ ...previous, display_name: event.target.value }))}
-                                                        className="h-9 w-full rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                        className="h-9 w-full rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                                     />
                                                 ) : family.display_name}
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 {isEditing ? (
                                                     <input
                                                         type="text"
                                                         value={editingFamily.description}
                                                         onChange={(event) => setEditingFamily((previous) => ({ ...previous, description: event.target.value }))}
-                                                        className="h-9 w-full rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                        className="h-9 w-full rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                                     />
                                                 ) : (
-                                                    <span className="text-slate-400">{family.description || "-"}</span>
+                                                    <span className="text-gray-400">{family.description || "-"}</span>
                                                 )}
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 <span className={cn(
                                                     "inline-flex rounded-full border px-2 py-1 text-xs font-semibold",
                                                     family.is_active
-                                                        ? "border-emerald-400/60 bg-emerald-950/40 text-emerald-200"
-                                                        : "border-amber-400/60 bg-amber-950/40 text-amber-200"
+                                                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                                        : "border-amber-200 bg-amber-50 text-amber-700"
                                                 )}
                                                 >
                                                     {family.is_active ? "Enabled" : "Disabled"}
                                                 </span>
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 <div className="flex flex-wrap gap-2">
                                                     {isEditing ? (
                                                         <>
@@ -770,7 +770,7 @@ export default function AdminCloudInstancesInventoryPage() {
                                                                 onClick={() => {
                                                                     void handleSaveFamily();
                                                                 }}
-                                                                className="inline-flex items-center gap-1 rounded-md border border-[#2f5ca8] bg-[#123066] px-2 py-1 text-xs font-semibold text-slate-100"
+                                                                className="inline-flex items-center gap-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white px-2 py-1 text-xs font-semibold transition"
                                                             >
                                                                 <Save size={12} /> Save
                                                             </button>
@@ -780,7 +780,7 @@ export default function AdminCloudInstancesInventoryPage() {
                                                                     setEditingFamilyId(null);
                                                                     setEditingFamily(DEFAULT_FAMILY_FORM);
                                                                 }}
-                                                                className="inline-flex items-center gap-1 rounded-md border border-[#3c4f78] bg-[#1b2b4b] px-2 py-1 text-xs font-semibold text-slate-200"
+                                                                className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-white text-gray-700 px-2 py-1 text-xs font-semibold hover:bg-gray-50 transition"
                                                             >
                                                                 <X size={12} /> Cancel
                                                             </button>
@@ -797,7 +797,7 @@ export default function AdminCloudInstancesInventoryPage() {
                                                                     is_active: family.is_active,
                                                                 });
                                                             }}
-                                                            className="rounded-md border border-[#3c4f78] bg-[#1b2b4b] px-2 py-1 text-xs font-semibold text-slate-200"
+                                                            className="rounded-md border border-gray-200 bg-white text-gray-700 px-2 py-1 text-xs font-semibold hover:bg-gray-50 transition"
                                                         >
                                                             Edit
                                                         </button>
@@ -811,8 +811,8 @@ export default function AdminCloudInstancesInventoryPage() {
                                                         className={cn(
                                                             "rounded-md border px-2 py-1 text-xs font-semibold",
                                                             family.is_active
-                                                                ? "border-amber-400/60 bg-amber-950/40 text-amber-200"
-                                                                : "border-emerald-400/60 bg-emerald-950/40 text-emerald-200"
+                                                                ? "border-amber-200 bg-amber-50 text-amber-700"
+                                                                : "border-emerald-200 bg-emerald-50 text-emerald-700"
                                                         )}
                                                     >
                                                         {family.is_active ? "Disable" : "Enable"}
@@ -827,12 +827,12 @@ export default function AdminCloudInstancesInventoryPage() {
                     </div>
                 </section>
 
-                <section className="rounded-2xl border border-[#1f3158] bg-[#0c1836] p-5">
+                <section className="rounded-2xl border border-gray-100 bg-white shadow-sm p-5">
                     <div className="mb-4 flex items-center justify-between gap-2">
-                        <h2 className="text-xl font-semibold text-slate-100">Product Flavors</h2>
+                        <h2 className="text-base font-semibold text-gray-900">Product Flavors</h2>
                     </div>
 
-                    <div className="mb-4 grid gap-3 rounded-xl border border-[#22395f] bg-[#0c1a38] p-3 lg:grid-cols-7">
+                    <div className="mb-4 grid gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3 lg:grid-cols-7">
                         <input
                             type="text"
                             value={newFlavor.code}
@@ -846,21 +846,21 @@ export default function AdminCloudInstancesInventoryPage() {
                                 }));
                             }}
                             placeholder="Flavor code (e.g. xlarge)"
-                            className="h-10 rounded-lg border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                            className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                         />
                         <input
                             type="text"
                             value={newFlavor.display_name}
                             onChange={(event) => setNewFlavor((previous) => ({ ...previous, display_name: event.target.value }))}
                             placeholder="Display name"
-                            className="h-10 rounded-lg border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                            className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                         />
                         <input
                             type="text"
                             value={newFlavor.description}
                             onChange={(event) => setNewFlavor((previous) => ({ ...previous, description: event.target.value }))}
                             placeholder="Description"
-                            className="h-10 rounded-lg border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                            className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                         />
                         <input
                             type="number"
@@ -868,7 +868,7 @@ export default function AdminCloudInstancesInventoryPage() {
                             value={newFlavor.vcpu}
                             onChange={(event) => setNewFlavor((previous) => ({ ...previous, vcpu: event.target.value }))}
                             placeholder="vCPU"
-                            className="h-10 rounded-lg border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                            className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                         />
                         <input
                             type="number"
@@ -876,7 +876,7 @@ export default function AdminCloudInstancesInventoryPage() {
                             value={newFlavor.memory_gb}
                             onChange={(event) => setNewFlavor((previous) => ({ ...previous, memory_gb: event.target.value }))}
                             placeholder="Memory GB"
-                            className="h-10 rounded-lg border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                            className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                         />
                         <input
                             type="number"
@@ -884,7 +884,7 @@ export default function AdminCloudInstancesInventoryPage() {
                             value={newFlavor.storage_gb}
                             onChange={(event) => setNewFlavor((previous) => ({ ...previous, storage_gb: event.target.value }))}
                             placeholder="Storage GB"
-                            className="h-10 rounded-lg border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                            className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                         />
                         <button
                             type="button"
@@ -892,33 +892,33 @@ export default function AdminCloudInstancesInventoryPage() {
                                 void handleCreateFlavor();
                             }}
                             disabled={createFlavorMutation.isPending || !newFlavor.code.trim()}
-                            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#2f5ca8] bg-[#123066] px-3 text-sm font-semibold text-slate-100 disabled:opacity-60"
+                            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-3 text-sm font-semibold disabled:opacity-60 transition"
                         >
                             {createFlavorMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
                             Add Flavor
                         </button>
                     </div>
 
-                    <div className="overflow-x-auto rounded-xl border border-[#203864]">
-                        <table className="min-w-full divide-y divide-[#203864] text-sm">
-                            <thead className="bg-[#0f2346] text-slate-300">
+                    <div className="overflow-x-auto overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+                        <table className="min-w-full divide-y divide-gray-100 text-sm">
+                            <thead className="bg-gray-50">
                                 <tr>
-                                    <th className="px-3 py-3 text-left font-semibold">Code</th>
-                                    <th className="px-3 py-3 text-left font-semibold">Display Name</th>
-                                    <th className="px-3 py-3 text-left font-semibold">Description</th>
-                                    <th className="px-3 py-3 text-left font-semibold">vCPU</th>
-                                    <th className="px-3 py-3 text-left font-semibold">Memory</th>
-                                    <th className="px-3 py-3 text-left font-semibold">Storage</th>
-                                    <th className="px-3 py-3 text-left font-semibold">Status</th>
-                                    <th className="px-3 py-3 text-left font-semibold">Actions</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Code</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Display Name</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Description</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">vCPU</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Memory</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Storage</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Status</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-[#1f3158] bg-[#0b1733] text-slate-200">
+                            <tbody className="divide-y divide-gray-50">
                                 {flavors.map((flavor) => {
                                     const isEditing = editingFlavorId === flavor.id;
                                     return (
                                         <tr key={flavor.id}>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 {isEditing ? (
                                                     <input
                                                         type="text"
@@ -928,77 +928,77 @@ export default function AdminCloudInstancesInventoryPage() {
                                                             const normalized = normalizeFlavorCode(event.target.value);
                                                             setEditingFlavor((previous) => ({ ...previous, code: normalized }));
                                                         }}
-                                                        className="h-9 w-full rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                        className="h-9 w-full rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                                     />
                                                 ) : flavor.code}
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 {isEditing ? (
                                                     <input
                                                         type="text"
                                                         value={editingFlavor.display_name}
                                                         onChange={(event) => setEditingFlavor((previous) => ({ ...previous, display_name: event.target.value }))}
-                                                        className="h-9 w-full rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                        className="h-9 w-full rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                                     />
                                                 ) : flavor.display_name}
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 {isEditing ? (
                                                     <input
                                                         type="text"
                                                         value={editingFlavor.description}
                                                         onChange={(event) => setEditingFlavor((previous) => ({ ...previous, description: event.target.value }))}
-                                                        className="h-9 w-full rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                        className="h-9 w-full rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                                     />
                                                 ) : (
-                                                    <span className="text-slate-400">{flavor.description || "-"}</span>
+                                                    <span className="text-gray-400">{flavor.description || "-"}</span>
                                                 )}
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 {isEditing ? (
                                                     <input
                                                         type="number"
                                                         min="1"
                                                         value={editingFlavor.vcpu}
                                                         onChange={(event) => setEditingFlavor((previous) => ({ ...previous, vcpu: event.target.value }))}
-                                                        className="h-9 w-20 rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                        className="h-9 w-20 rounded border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900"
                                                     />
                                                 ) : flavor.vcpu}
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 {isEditing ? (
                                                     <input
                                                         type="number"
                                                         min="1"
                                                         value={editingFlavor.memory_gb}
                                                         onChange={(event) => setEditingFlavor((previous) => ({ ...previous, memory_gb: event.target.value }))}
-                                                        className="h-9 w-24 rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                        className="h-9 w-24 rounded border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900"
                                                     />
                                                 ) : `${flavor.memory_gb} GB`}
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 {isEditing ? (
                                                     <input
                                                         type="number"
                                                         min="1"
                                                         value={editingFlavor.storage_gb}
                                                         onChange={(event) => setEditingFlavor((previous) => ({ ...previous, storage_gb: event.target.value }))}
-                                                        className="h-9 w-24 rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                        className="h-9 w-24 rounded border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900"
                                                     />
                                                 ) : `${flavor.storage_gb} GB`}
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 <span className={cn(
                                                     "inline-flex rounded-full border px-2 py-1 text-xs font-semibold",
                                                     flavor.is_active
-                                                        ? "border-emerald-400/60 bg-emerald-950/40 text-emerald-200"
-                                                        : "border-amber-400/60 bg-amber-950/40 text-amber-200"
+                                                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                                        : "border-amber-200 bg-amber-50 text-amber-700"
                                                 )}
                                                 >
                                                     {flavor.is_active ? "Enabled" : "Disabled"}
                                                 </span>
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 <div className="flex flex-wrap gap-2">
                                                     {isEditing ? (
                                                         <>
@@ -1007,7 +1007,7 @@ export default function AdminCloudInstancesInventoryPage() {
                                                                 onClick={() => {
                                                                     void handleSaveFlavor();
                                                                 }}
-                                                                className="inline-flex items-center gap-1 rounded-md border border-[#2f5ca8] bg-[#123066] px-2 py-1 text-xs font-semibold text-slate-100"
+                                                                className="inline-flex items-center gap-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white px-2 py-1 text-xs font-semibold transition"
                                                             >
                                                                 <Save size={12} /> Save
                                                             </button>
@@ -1017,7 +1017,7 @@ export default function AdminCloudInstancesInventoryPage() {
                                                                     setEditingFlavorId(null);
                                                                     setEditingFlavor(DEFAULT_FLAVOR_FORM);
                                                                 }}
-                                                                className="inline-flex items-center gap-1 rounded-md border border-[#3c4f78] bg-[#1b2b4b] px-2 py-1 text-xs font-semibold text-slate-200"
+                                                                className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-white text-gray-700 px-2 py-1 text-xs font-semibold hover:bg-gray-50 transition"
                                                             >
                                                                 <X size={12} /> Cancel
                                                             </button>
@@ -1038,7 +1038,7 @@ export default function AdminCloudInstancesInventoryPage() {
                                                                     is_active: flavor.is_active,
                                                                 });
                                                             }}
-                                                            className="rounded-md border border-[#3c4f78] bg-[#1b2b4b] px-2 py-1 text-xs font-semibold text-slate-200"
+                                                            className="rounded-md border border-gray-200 bg-white text-gray-700 px-2 py-1 text-xs font-semibold hover:bg-gray-50 transition"
                                                         >
                                                             Edit
                                                         </button>
@@ -1052,8 +1052,8 @@ export default function AdminCloudInstancesInventoryPage() {
                                                         className={cn(
                                                             "rounded-md border px-2 py-1 text-xs font-semibold",
                                                             flavor.is_active
-                                                                ? "border-amber-400/60 bg-amber-950/40 text-amber-200"
-                                                                : "border-emerald-400/60 bg-emerald-950/40 text-emerald-200"
+                                                                ? "border-amber-200 bg-amber-50 text-amber-700"
+                                                                : "border-emerald-200 bg-emerald-50 text-emerald-700"
                                                         )}
                                                     >
                                                         {flavor.is_active ? "Disable" : "Enable"}
@@ -1068,16 +1068,16 @@ export default function AdminCloudInstancesInventoryPage() {
                     </div>
                 </section>
 
-                <section className="rounded-2xl border border-[#1f3158] bg-[#0c1836] p-5">
+                <section className="rounded-2xl border border-gray-100 bg-white shadow-sm p-5">
                     <div className="mb-4 flex items-center justify-between gap-2">
-                        <h2 className="text-xl font-semibold text-slate-100">Plans & Pricing</h2>
+                        <h2 className="text-base font-semibold text-gray-900">Plans & Pricing</h2>
                     </div>
 
-                    <div className="mb-4 grid gap-3 rounded-xl border border-[#22395f] bg-[#0c1a38] p-3 lg:grid-cols-5">
+                    <div className="mb-4 grid gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3 lg:grid-cols-5">
                         <select
                             value={newPlan.family}
                             onChange={(event) => setNewPlan((previous) => ({ ...previous, family: event.target.value }))}
-                            className="h-10 rounded-lg border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                            className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                         >
                             {families.map((family) => (
                                 <option key={family.id} value={family.id}>{family.display_name}</option>
@@ -1096,7 +1096,7 @@ export default function AdminCloudInstancesInventoryPage() {
                                     storage_gb: selectedFlavor ? String(selectedFlavor.storage_gb) : previous.storage_gb,
                                 }));
                             }}
-                            className="h-10 rounded-lg border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                            className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                         >
                             {flavorOptions.map((option) => (
                                 <option key={option.value} value={option.value}>{option.label}</option>
@@ -1105,7 +1105,7 @@ export default function AdminCloudInstancesInventoryPage() {
                         <select
                             value={newPlan.billing_interval}
                             onChange={(event) => setNewPlan((previous) => ({ ...previous, billing_interval: event.target.value as CloudBillingInterval }))}
-                            className="h-10 rounded-lg border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                            className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                         >
                             {BILLING_OPTIONS.map((option) => (
                                 <option key={option.value} value={option.value}>{option.label}</option>
@@ -1118,7 +1118,7 @@ export default function AdminCloudInstancesInventoryPage() {
                             value={newPlan.price_usd}
                             onChange={(event) => setNewPlan((previous) => ({ ...previous, price_usd: event.target.value }))}
                             placeholder="Price USD"
-                            className="h-10 rounded-lg border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                            className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                         />
                         <button
                             type="button"
@@ -1126,7 +1126,7 @@ export default function AdminCloudInstancesInventoryPage() {
                                 void handleCreatePlan();
                             }}
                             disabled={createPlanMutation.isPending || !isValidPlanForm(newPlan)}
-                            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#2f5ca8] bg-[#123066] px-3 text-sm font-semibold text-slate-100 disabled:opacity-60"
+                            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-3 text-sm font-semibold disabled:opacity-60 transition"
                         >
                             {createPlanMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
                             Add Plan
@@ -1137,25 +1137,25 @@ export default function AdminCloudInstancesInventoryPage() {
                             value={newPlan.display_name}
                             onChange={(event) => setNewPlan((previous) => ({ ...previous, display_name: event.target.value }))}
                             placeholder="Custom display name (optional)"
-                            className="h-10 rounded-lg border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100 lg:col-span-2"
+                            className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition lg:col-span-2"
                         />
                         <input
                             type="text"
                             value={newPlan.description}
                             onChange={(event) => setNewPlan((previous) => ({ ...previous, description: event.target.value }))}
                             placeholder="Custom description (optional)"
-                            className="h-10 rounded-lg border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100 lg:col-span-2"
+                            className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition lg:col-span-2"
                         />
                         <input
                             type="text"
                             value={newPlan.stripe_price_id}
                             onChange={(event) => setNewPlan((previous) => ({ ...previous, stripe_price_id: event.target.value }))}
                             placeholder="Stripe Price ID (optional)"
-                            className="h-10 rounded-lg border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100 lg:col-span-2"
+                            className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition lg:col-span-2"
                         />
-                        <div className="inline-flex h-10 items-center rounded-lg border border-[#2c426e] bg-[#111f3d] px-3 text-xs text-slate-300 lg:col-span-2">
+                        <div className="inline-flex h-10 items-center rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-700 lg:col-span-2">
                             Resources auto from flavor:
-                            <span className="ml-2 font-semibold text-slate-100">
+                            <span className="ml-2 font-semibold text-gray-900">
                                 {newPlan.vcpu} vCPU / {newPlan.memory_gb} GB / {newPlan.storage_gb} GB
                             </span>
                         </div>
@@ -1165,7 +1165,7 @@ export default function AdminCloudInstancesInventoryPage() {
                         <select
                             value={planFilterFamily}
                             onChange={(event) => setPlanFilterFamily(event.target.value)}
-                            className="h-9 rounded-lg border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                            className="h-9 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                         >
                             <option value="all">All Families</option>
                             {families.map((family) => (
@@ -1177,7 +1177,7 @@ export default function AdminCloudInstancesInventoryPage() {
                         <select
                             value={planFilterSize}
                             onChange={(event) => setPlanFilterSize(event.target.value)}
-                            className="h-9 rounded-lg border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                            className="h-9 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                         >
                             <option value="all">All Flavors</option>
                             {flavorOptions.map((option) => (
@@ -1189,7 +1189,7 @@ export default function AdminCloudInstancesInventoryPage() {
                         <select
                             value={planFilterBilling}
                             onChange={(event) => setPlanFilterBilling(event.target.value as CloudBillingInterval | "all")}
-                            className="h-9 rounded-lg border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                            className="h-9 rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                         >
                             <option value="all">All Billing</option>
                             {BILLING_OPTIONS.map((option) => (
@@ -1205,38 +1205,38 @@ export default function AdminCloudInstancesInventoryPage() {
                                 setPlanFilterSize("all");
                                 setPlanFilterBilling("all");
                             }}
-                            className="h-9 rounded-lg border border-[#3c4f78] bg-[#1b2b4b] px-3 text-sm font-semibold text-slate-200"
+                            className="h-9 rounded-xl border border-gray-200 bg-white px-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition"
                         >
                             Clear Filters
                         </button>
                     </div>
 
-                    <div className="overflow-x-auto rounded-xl border border-[#203864]">
-                        <table className="min-w-full divide-y divide-[#203864] text-sm">
-                            <thead className="bg-[#0f2346] text-slate-300">
+                    <div className="overflow-x-auto overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+                        <table className="min-w-full divide-y divide-gray-100 text-sm">
+                            <thead className="bg-gray-50">
                                 <tr>
-                                    <th className="px-3 py-3 text-left font-semibold">Family</th>
-                                    <th className="px-3 py-3 text-left font-semibold">Size</th>
-                                    <th className="px-3 py-3 text-left font-semibold">Billing</th>
-                                    <th className="px-3 py-3 text-left font-semibold">Display</th>
-                                    <th className="px-3 py-3 text-left font-semibold">Price</th>
-                                    <th className="px-3 py-3 text-left font-semibold">Resources</th>
-                                    <th className="px-3 py-3 text-left font-semibold">Status</th>
-                                    <th className="px-3 py-3 text-left font-semibold">Actions</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Family</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Size</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Billing</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Display</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Price</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Resources</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Status</th>
+                                    <th className="text-xs font-medium uppercase tracking-wide text-gray-400 px-4 py-3 text-left border-b border-gray-50">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-[#1f3158] bg-[#0b1733] text-slate-200">
+                            <tbody className="divide-y divide-gray-50">
                                 {filteredPlans.map((plan) => {
                                     const family = familyById.get(plan.family);
                                     const isEditing = editingPlanId === plan.id;
                                     return (
                                         <tr key={plan.id}>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 {isEditing ? (
                                                     <select
                                                         value={editingPlan.family}
                                                         onChange={(event) => setEditingPlan((previous) => ({ ...previous, family: event.target.value }))}
-                                                        className="h-9 rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                        className="h-9 rounded border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900"
                                                     >
                                                         {families.map((familyOption) => (
                                                             <option key={familyOption.id} value={familyOption.id}>
@@ -1246,7 +1246,7 @@ export default function AdminCloudInstancesInventoryPage() {
                                                     </select>
                                                 ) : (family?.display_name ?? familyCodeLabel(plan.family))}
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 {isEditing ? (
                                                     <select
                                                         value={editingPlan.size}
@@ -1261,7 +1261,7 @@ export default function AdminCloudInstancesInventoryPage() {
                                                                 storage_gb: selectedFlavor ? String(selectedFlavor.storage_gb) : previous.storage_gb,
                                                             }));
                                                         }}
-                                                        className="h-9 rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                        className="h-9 rounded border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900"
                                                     >
                                                         {flavorOptions.map((option) => (
                                                             <option key={option.value} value={option.value}>{option.label}</option>
@@ -1269,12 +1269,12 @@ export default function AdminCloudInstancesInventoryPage() {
                                                     </select>
                                                 ) : (plan.size_display_name || flavorsByCode.get(plan.size)?.display_name || familyCodeLabel(plan.size))}
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 {isEditing ? (
                                                     <select
                                                         value={editingPlan.billing_interval}
                                                         onChange={(event) => setEditingPlan((previous) => ({ ...previous, billing_interval: event.target.value as CloudBillingInterval }))}
-                                                        className="h-9 rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                        className="h-9 rounded border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900"
                                                     >
                                                         {BILLING_OPTIONS.map((option) => (
                                                             <option key={option.value} value={option.value}>{option.label}</option>
@@ -1282,33 +1282,33 @@ export default function AdminCloudInstancesInventoryPage() {
                                                     </select>
                                                 ) : plan.billing_interval}
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 {isEditing ? (
                                                     <div className="space-y-1">
                                                         <input
                                                             type="text"
                                                             value={editingPlan.display_name}
                                                             onChange={(event) => setEditingPlan((previous) => ({ ...previous, display_name: event.target.value }))}
-                                                            className="h-9 w-full rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                            className="h-9 w-full rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                                         />
                                                         <input
                                                             type="text"
                                                             value={editingPlan.description}
                                                             onChange={(event) => setEditingPlan((previous) => ({ ...previous, description: event.target.value }))}
-                                                            className="h-9 w-full rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                            className="h-9 w-full rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                                         />
                                                     </div>
                                                 ) : (
                                                     <div>
-                                                        <p className="font-medium text-slate-100">{plan.display_name}</p>
-                                                        <p className="text-xs text-slate-400">{plan.description || "-"}</p>
-                                                        <p className="text-xs text-slate-500">
+                                                        <p className="font-medium text-gray-900">{plan.display_name}</p>
+                                                        <p className="text-xs text-gray-400">{plan.description || "-"}</p>
+                                                        <p className="text-xs text-gray-500">
                                                             Stripe: {plan.stripe_price_id || "not set"}
                                                         </p>
                                                     </div>
                                                 )}
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 {isEditing ? (
                                                     <div className="space-y-1.5">
                                                         <input
@@ -1317,30 +1317,30 @@ export default function AdminCloudInstancesInventoryPage() {
                                                             step="0.01"
                                                             value={editingPlan.price_usd}
                                                             onChange={(event) => setEditingPlan((previous) => ({ ...previous, price_usd: event.target.value }))}
-                                                            className="h-9 w-full rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                            className="h-9 w-full rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                                         />
                                                         <input
                                                             type="text"
                                                             value={editingPlan.currency}
                                                             onChange={(event) => setEditingPlan((previous) => ({ ...previous, currency: event.target.value }))}
-                                                            className="h-9 w-full rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                            className="h-9 w-full rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                                         />
                                                         <input
                                                             type="text"
                                                             value={editingPlan.stripe_price_id}
                                                             onChange={(event) => setEditingPlan((previous) => ({ ...previous, stripe_price_id: event.target.value }))}
                                                             placeholder="Stripe Price ID"
-                                                            className="h-9 w-full rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                            className="h-9 w-full rounded-xl border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                                         />
                                                     </div>
                                                 ) : (
                                                     <div>
-                                                        <p className="font-medium text-slate-100">${Number.parseFloat(plan.price_usd).toFixed(2)}</p>
-                                                        <p className="text-xs text-slate-400">{plan.currency}</p>
+                                                        <p className="font-medium text-gray-900">${Number.parseFloat(plan.price_usd).toFixed(2)}</p>
+                                                        <p className="text-xs text-gray-400">{plan.currency}</p>
                                                     </div>
                                                 )}
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 {isEditing ? (
                                                     <div className="grid grid-cols-3 gap-1">
                                                         <input
@@ -1348,39 +1348,39 @@ export default function AdminCloudInstancesInventoryPage() {
                                                             min="1"
                                                             value={editingPlan.vcpu}
                                                             onChange={(event) => setEditingPlan((previous) => ({ ...previous, vcpu: event.target.value }))}
-                                                            className="h-9 rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                            className="h-9 rounded border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900"
                                                         />
                                                         <input
                                                             type="number"
                                                             min="1"
                                                             value={editingPlan.memory_gb}
                                                             onChange={(event) => setEditingPlan((previous) => ({ ...previous, memory_gb: event.target.value }))}
-                                                            className="h-9 rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                            className="h-9 rounded border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900"
                                                         />
                                                         <input
                                                             type="number"
                                                             min="1"
                                                             value={editingPlan.storage_gb}
                                                             onChange={(event) => setEditingPlan((previous) => ({ ...previous, storage_gb: event.target.value }))}
-                                                            className="h-9 rounded border border-[#2c426e] bg-[#111f3d] px-2 text-sm text-slate-100"
+                                                            className="h-9 rounded border border-gray-200 bg-gray-50 px-2 text-sm text-gray-900"
                                                         />
                                                     </div>
                                                 ) : (
-                                                    <p className="text-xs text-slate-300">{plan.vcpu} vCPU / {plan.memory_gb} GB / {plan.storage_gb} GB</p>
+                                                    <p className="text-xs text-gray-700">{plan.vcpu} vCPU / {plan.memory_gb} GB / {plan.storage_gb} GB</p>
                                                 )}
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 <span className={cn(
                                                     "inline-flex rounded-full border px-2 py-1 text-xs font-semibold",
                                                     plan.is_active
-                                                        ? "border-emerald-400/60 bg-emerald-950/40 text-emerald-200"
-                                                        : "border-amber-400/60 bg-amber-950/40 text-amber-200"
+                                                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                                        : "border-amber-200 bg-amber-50 text-amber-700"
                                                 )}
                                                 >
                                                     {plan.is_active ? "Enabled" : "Disabled"}
                                                 </span>
                                             </td>
-                                            <td className="px-3 py-3">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 <div className="flex flex-wrap gap-2">
                                                     {isEditing ? (
                                                         <>
@@ -1389,7 +1389,7 @@ export default function AdminCloudInstancesInventoryPage() {
                                                                 onClick={() => {
                                                                     void handleSavePlan();
                                                                 }}
-                                                                className="inline-flex items-center gap-1 rounded-md border border-[#2f5ca8] bg-[#123066] px-2 py-1 text-xs font-semibold text-slate-100"
+                                                                className="inline-flex items-center gap-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white px-2 py-1 text-xs font-semibold transition"
                                                             >
                                                                 <Save size={12} /> Save
                                                             </button>
@@ -1399,7 +1399,7 @@ export default function AdminCloudInstancesInventoryPage() {
                                                                     setEditingPlanId(null);
                                                                     setEditingPlan(DEFAULT_PLAN_FORM);
                                                                 }}
-                                                                className="inline-flex items-center gap-1 rounded-md border border-[#3c4f78] bg-[#1b2b4b] px-2 py-1 text-xs font-semibold text-slate-200"
+                                                                className="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-white text-gray-700 px-2 py-1 text-xs font-semibold hover:bg-gray-50 transition"
                                                             >
                                                                 <X size={12} /> Cancel
                                                             </button>
@@ -1411,7 +1411,7 @@ export default function AdminCloudInstancesInventoryPage() {
                                                                 setEditingPlanId(plan.id);
                                                                 setEditingPlan(planToForm(plan));
                                                             }}
-                                                            className="rounded-md border border-[#3c4f78] bg-[#1b2b4b] px-2 py-1 text-xs font-semibold text-slate-200"
+                                                            className="rounded-md border border-gray-200 bg-white text-gray-700 px-2 py-1 text-xs font-semibold hover:bg-gray-50 transition"
                                                         >
                                                             Edit
                                                         </button>
@@ -1425,8 +1425,8 @@ export default function AdminCloudInstancesInventoryPage() {
                                                         className={cn(
                                                             "rounded-md border px-2 py-1 text-xs font-semibold",
                                                             plan.is_active
-                                                                ? "border-amber-400/60 bg-amber-950/40 text-amber-200"
-                                                                : "border-emerald-400/60 bg-emerald-950/40 text-emerald-200"
+                                                                ? "border-amber-200 bg-amber-50 text-amber-700"
+                                                                : "border-emerald-200 bg-emerald-50 text-emerald-700"
                                                         )}
                                                     >
                                                         {plan.is_active ? "Disable" : "Enable"}
@@ -1450,7 +1450,7 @@ export default function AdminCloudInstancesInventoryPage() {
                                 })}
                                 {filteredPlans.length === 0 && (
                                     <tr>
-                                        <td colSpan={8} className="px-3 py-6 text-center text-sm text-slate-400">
+                                        <td colSpan={8} className="px-3 py-6 text-center text-sm text-gray-400">
                                             No plans match current filters.
                                         </td>
                                     </tr>

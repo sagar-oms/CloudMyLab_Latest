@@ -279,22 +279,22 @@ function lifecycleStageIndex(state: string): number {
 function lifecycleTone(state: string): { activeDot: string; activeLine: string; label: string } {
     if (state === "QA_FAILED" || state === "FAILED" || state === "DESTROY_FAILED" || state === "CANCELLED") {
         return {
-            activeDot: "border-rose-300/90 bg-rose-400 shadow-[0_0_14px_-6px_rgba(251,113,133,1)]",
-            activeLine: "bg-rose-400/75",
-            label: "text-rose-200",
+            activeDot: "border-red-300 bg-red-400 shadow-[0_0_14px_-6px_rgba(251,113,133,1)]",
+            activeLine: "bg-red-300",
+            label: "text-red-600",
         };
     }
     if (state === "READY_FOR_DELIVERY" || state === "ACTIVE" || state === "EXTENDED" || state === "DESTROYED") {
         return {
-            activeDot: "border-emerald-200/90 bg-emerald-400 shadow-[0_0_14px_-6px_rgba(52,211,153,1)]",
-            activeLine: "bg-emerald-400/70",
-            label: "text-emerald-200",
+            activeDot: "border-emerald-300 bg-emerald-400 shadow-[0_0_14px_-6px_rgba(52,211,153,1)]",
+            activeLine: "bg-emerald-300",
+            label: "text-emerald-700",
         };
     }
     return {
-        activeDot: "border-sky-200/90 bg-sky-400 shadow-[0_0_14px_-6px_rgba(56,189,248,1)]",
-        activeLine: "bg-sky-400/70",
-        label: "text-sky-200",
+        activeDot: "border-sky-300 bg-sky-400 shadow-[0_0_14px_-6px_rgba(56,189,248,1)]",
+        activeLine: "bg-sky-300",
+        label: "text-sky-600",
     };
 }
 
@@ -499,7 +499,7 @@ export default function SupportQueuePage() {
     if (!authReady) {
         return (
             <DashboardLayout role="L1_SUPPORT">
-                <div className="mx-auto max-w-7xl rounded-2xl border border-[#263a67] bg-[#0e1a37] p-6 text-slate-300">
+                <div className="mx-auto max-w-7xl rounded-xl border border-gray-200 bg-white px-6 py-8 text-center text-sm text-gray-500">
                     Initializing staff session...
                 </div>
             </DashboardLayout>
@@ -509,9 +509,9 @@ export default function SupportQueuePage() {
     if (!hasToken) {
         return (
             <DashboardLayout role="L1_SUPPORT">
-                <div className="mx-auto max-w-7xl rounded-2xl border border-[#263a67] bg-[#0e1a37] p-6 text-slate-300">
+                <div className="mx-auto max-w-7xl rounded-xl border border-gray-200 bg-white px-6 py-8 text-center text-sm text-gray-500">
                     <p className="text-sm">You are not signed in. Use staff login to access support operations.</p>
-                    <Link href="/auth/staff-login" className="mt-3 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white">
+                    <Link href="/auth/staff-login" className="mt-3 inline-flex rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-sm font-semibold text-white transition">
                         Go To Staff Login
                     </Link>
                 </div>
@@ -522,7 +522,7 @@ export default function SupportQueuePage() {
     if (!isStaff) {
         return (
             <DashboardLayout role="L1_SUPPORT">
-                <div className="mx-auto max-w-7xl rounded-2xl border border-rose-500/40 bg-rose-950/30 p-6 text-rose-200">
+                <div className="mx-auto max-w-7xl rounded-xl border border-red-200 bg-red-50 px-6 py-8 text-center text-sm text-red-700">
                     This account is not permitted for staff operations. Sign in with a support/admin account.
                 </div>
             </DashboardLayout>
@@ -532,24 +532,39 @@ export default function SupportQueuePage() {
     return (
         <DashboardLayout role="L1_SUPPORT">
             <div className="mx-auto flex w-full max-w-[1640px] flex-col gap-5">
-                <header className="rounded-2xl border border-[#1f3158] bg-[#0b1733]/95 px-5 py-4">
+                {/* Page header */}
+                <div className="space-y-1">
+                    <h1 className="text-2xl font-semibold text-gray-900">Support Operations Queue</h1>
+                    <p className="text-sm text-gray-500">Monitor and action provisioning, QA, and delivery workflows.</p>
+                </div>
+
+                {/* Toolbar */}
+                <div className="rounded-xl border border-gray-100 bg-white px-5 py-4 shadow-sm">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-4">
-                            <h1 className="text-[32px] font-bold tracking-tight text-white">Support Operations Queue</h1>
-                            <span className="inline-flex items-center gap-2 rounded-full border border-[#244579] bg-[#102349] px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-[#78a7ff]">
-                                <Circle size={8} className="fill-emerald-400 text-emerald-400" />
+                        <div className="flex items-center gap-3">
+                            <span className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
+                                <Circle size={8} className="fill-emerald-500 text-emerald-500" />
                                 {openCount} Open Queue
+                            </span>
+                            <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-indigo-700">
+                                Lead Time: {integrationsQuery.data?.scheduler.provisioning_lead_time_minutes ?? "--"}m
+                            </span>
+                            <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-indigo-700">
+                                Booking Window: {integrationsQuery.data?.scheduler.booking_horizon_days ?? "--"}d
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                                Auto-refresh: 60s
                             </span>
                         </div>
                         <div className="flex items-center gap-2">
                             <div className="relative min-w-[220px]">
-                                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
+                                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
                                 <input
                                     type="text"
                                     value={searchTerm}
                                     onChange={(event) => setSearchTerm(event.target.value)}
                                     placeholder="Search orders, customers..."
-                                    className="h-10 w-full rounded-lg border border-[#253b66] bg-[#0d1c3d] pl-9 pr-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-[#3964b5] focus:outline-none"
+                                    className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                 />
                             </div>
                             <button
@@ -559,77 +574,68 @@ export default function SupportQueuePage() {
                                     void openQueueQuery.refetch();
                                     void integrationsQuery.refetch();
                                 }}
-                                className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#2554a5] bg-[#1b5fe3] px-4 text-sm font-semibold text-white transition hover:bg-[#1a53c3]"
+                                className="inline-flex h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
                             >
                                 <RefreshCcw size={15} className={cn((queueQuery.isFetching || openQueueQuery.isFetching) && "animate-spin")} />
                                 Refresh
                             </button>
                         </div>
                     </div>
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                        <span className="rounded-full border border-[#355ea7] bg-[#0e2a5d] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#69a2ff]">
-                            Lead Time: {integrationsQuery.data?.scheduler.provisioning_lead_time_minutes ?? "--"}m
-                        </span>
-                        <span className="rounded-full border border-[#355ea7] bg-[#0e2a5d] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#69a2ff]">
-                            Booking Window: {integrationsQuery.data?.scheduler.booking_horizon_days ?? "--"}d
-                        </span>
-                        <span className="rounded-full border border-emerald-600/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-300">
-                            Auto-refresh: 60s
-                        </span>
-                    </div>
-                </header>
+                </div>
 
+                {/* Metric cards */}
                 <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                    <article className="rounded-2xl border border-[#1f3158] bg-[#0b1733] p-4">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Queue Load</p>
+                    <article className="rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-500">Queue Load</p>
                         <div className="mt-2 flex items-end justify-between">
-                            <h2 className="text-3xl font-bold text-white">{queueLoad}</h2>
-                            <span className="text-sm text-slate-400">items</span>
+                            <h2 className="text-3xl font-bold text-gray-900">{queueLoad}</h2>
+                            <span className="text-sm text-gray-400">items</span>
                         </div>
                     </article>
-                    <article className="rounded-2xl border border-[#1f3158] bg-[#0b1733] p-4">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Avg. QA Time</p>
+                    <article className="rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-500">Avg. QA Time</p>
                         <div className="mt-2 flex items-end justify-between">
-                            <h2 className="text-3xl font-bold text-white">{avgQaMinutes}</h2>
-                            <span className="text-sm text-slate-400">mins</span>
+                            <h2 className="text-3xl font-bold text-gray-900">{avgQaMinutes}</h2>
+                            <span className="text-sm text-gray-400">mins</span>
                         </div>
                     </article>
-                    <article className="rounded-2xl border border-[#1f3158] bg-[#0b1733] p-4">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">Success Rate</p>
+                    <article className="rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-500">Success Rate</p>
                         <div className="mt-2 flex items-end justify-between">
-                            <h2 className="text-3xl font-bold text-white">{successRate}</h2>
-                            <span className="text-sm text-slate-400">%</span>
+                            <h2 className="text-3xl font-bold text-gray-900">{successRate}</h2>
+                            <span className="text-sm text-gray-400">%</span>
                         </div>
-                        <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-emerald-400">
+                        <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
                             <TrendingUp size={13} />
                             Target
                         </p>
                     </article>
-                    <article className="rounded-2xl border border-[#1f3158] bg-[#0b1733] p-4">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">MTTR</p>
+                    <article className="rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-500">MTTR</p>
                         <div className="mt-2 flex items-end justify-between">
-                            <h2 className="text-3xl font-bold text-white">{mttrMinutes}</h2>
-                            <span className="text-sm text-slate-400">mins</span>
+                            <h2 className="text-3xl font-bold text-gray-900">{mttrMinutes}</h2>
+                            <span className="text-sm text-gray-400">mins</span>
                         </div>
-                        <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-400">
+                        <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-gray-400">
                             <Timer size={13} />
                             Live estimate
                         </p>
                     </article>
                 </section>
 
-                <section className="overflow-hidden rounded-2xl border border-[#1f3158] bg-[#0c1836]">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1e3156] px-4 py-3">
+                {/* Queue table */}
+                <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-3">
                         <div className="flex items-center gap-2">
-                            <Filter size={15} className="text-slate-400" />
-                            <label htmlFor="state-filter" className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+                            <Filter size={15} className="text-gray-400" />
+                            <label htmlFor="state-filter" className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">
                                 State
                             </label>
                             <select
                                 id="state-filter"
                                 value={stateFilter}
                                 onChange={(event) => setStateFilter(event.target.value)}
-                                className="rounded-md border border-[#2a3f69] bg-[#0e1f42] px-2 py-1 text-xs font-semibold text-slate-100 focus:outline-none"
+                                className="rounded-xl border border-gray-200 bg-gray-50 px-2 py-1 text-xs font-semibold text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                             >
                                 {STATE_FILTERS.map((value) => (
                                     <option key={value} value={value}>
@@ -638,7 +644,7 @@ export default function SupportQueuePage() {
                                 ))}
                             </select>
                         </div>
-                        <p className="text-xs text-slate-400">
+                        <p className="text-xs text-gray-500">
                             Showing {filteredRows.length} of {queueQuery.data?.count ?? 0} entries
                         </p>
                     </div>
@@ -654,8 +660,8 @@ export default function SupportQueuePage() {
                                 <col style={{ width: "11%" }} />
                                 <col style={{ width: "7%" }} />
                             </colgroup>
-                            <thead className="bg-[#152846]">
-                                <tr className="text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                            <thead className="bg-gray-50">
+                                <tr className="text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-500">
                                     <th className="px-4 py-3">Order ID</th>
                                     <th className="px-4 py-3">Customer</th>
                                     <th className="px-4 py-3">Product</th>
@@ -665,10 +671,10 @@ export default function SupportQueuePage() {
                                     <th className="px-4 py-3 text-right">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-[#1f3158]">
+                            <tbody className="divide-y divide-gray-100">
                                 {queueQuery.isLoading && (
                                     <tr>
-                                        <td colSpan={7} className="px-4 py-8 text-sm text-slate-300">
+                                        <td colSpan={7} className="px-4 py-8 text-sm text-gray-500">
                                             <Loader2 className="mr-2 inline animate-spin" size={15} />
                                             Loading support queue...
                                         </td>
@@ -676,14 +682,14 @@ export default function SupportQueuePage() {
                                 )}
                                 {!queueQuery.isLoading && queueQuery.isError && (
                                     <tr>
-                                        <td colSpan={7} className="px-4 py-8 text-sm text-rose-300">
+                                        <td colSpan={7} className="px-4 py-8 text-sm text-red-600">
                                             Queue request failed. Please refresh and verify staff credentials.
                                         </td>
                                     </tr>
                                 )}
                                 {!queueQuery.isLoading && !queueQuery.isError && filteredRows.length === 0 && (
                                     <tr>
-                                        <td colSpan={7} className="px-4 py-8 text-sm text-slate-300">
+                                        <td colSpan={7} className="px-4 py-8 text-sm text-gray-500">
                                             No orders match the current filter.
                                         </td>
                                     </tr>
@@ -704,17 +710,17 @@ export default function SupportQueuePage() {
                                             : "Start QA";
 
                                     return (
-                                        <tr key={order.id} className="group hover:bg-[#102349]">
+                                        <tr key={order.id} className="group hover:bg-gray-50">
                                             <td className="px-4 py-3.5">
-                                                <p className="font-mono text-sm font-semibold text-slate-200">{formatOrderRef(order.id)}</p>
+                                                <p className="font-mono text-sm font-semibold text-gray-700">{formatOrderRef(order.id)}</p>
                                             </td>
                                             <td className="px-4 py-3.5">
-                                                <p className="text-base font-semibold tracking-tight text-white">{customerName(order.customer)}</p>
-                                                <p className="mt-1 inline-flex rounded-md bg-[#132d5a] px-2 py-1 text-[11px] font-medium text-[#7eb0ff]">
+                                                <p className="text-base font-semibold tracking-tight text-gray-900">{customerName(order.customer)}</p>
+                                                <p className="mt-1 inline-flex rounded-md bg-indigo-50 px-2 py-1 text-[11px] font-medium text-indigo-700">
                                                     {productTag(productName)}
                                                 </p>
                                             </td>
-                                            <td className="px-4 py-3.5 text-sm text-slate-300">
+                                            <td className="px-4 py-3.5 text-sm text-gray-700">
                                                 {productName}
                                             </td>
                                             <td className="px-4 py-3.5">
@@ -724,7 +730,7 @@ export default function SupportQueuePage() {
                                                 <div className="min-w-[430px] space-y-2.5">
                                                     {LIFECYCLE_LANES.map((lane) => (
                                                         <div key={lane.key}>
-                                                            <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500">{lane.label}</p>
+                                                            <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-gray-400">{lane.label}</p>
                                                             <div
                                                                 className="relative grid gap-2"
                                                                 style={{ gridTemplateColumns: `repeat(${lane.nodes.length}, minmax(0, 1fr))` }}
@@ -745,20 +751,20 @@ export default function SupportQueuePage() {
                                                                             <span
                                                                                 className={cn(
                                                                                     "absolute left-[57%] right-[-43%] top-[7px] h-px",
-                                                                                    complete ? tone.activeLine : "bg-[#30476f]"
+                                                                                    complete ? tone.activeLine : "bg-gray-200"
                                                                                 )}
                                                                             />
                                                                         )}
                                                                         <div className="flex justify-center">
                                                                             <span
                                                                                 className={cn(
-                                                                                    "h-4 w-4 rounded-full border border-[#41567f] bg-[#223a60]",
-                                                                                    complete && "border-[#6b92d2] bg-[#35588d]",
+                                                                                    "h-4 w-4 rounded-full border border-gray-200 bg-gray-100",
+                                                                                    complete && "border-gray-400 bg-gray-300",
                                                                                     active && tone.activeDot
                                                                                 )}
                                                                             />
                                                                         </div>
-                                                                        <p className={cn("mt-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400", (complete || active) && tone.label)}>
+                                                                        <p className={cn("mt-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-gray-400", (complete || active) && tone.label)}>
                                                                             {node.label}
                                                                         </p>
                                                                     </div>
@@ -769,26 +775,26 @@ export default function SupportQueuePage() {
                                                     ))}
                                                     <p className={cn(
                                                         "text-[11px] font-semibold",
-                                                        insight?.issueReason ? "text-rose-300" : "text-slate-400"
+                                                        insight?.issueReason ? "text-red-600" : "text-gray-500"
                                                     )}>
                                                         {insight?.issueReason ? `Issue: ${insight.issueReason}` : `Ops note: ${insight?.opsNote ?? "No additional diagnostics available."}`}
                                                     </p>
-                                                    <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                                                    <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-gray-400">
                                                         Current: {order.state.replaceAll("_", " ")} • In state: {formatInState(order.updated_at)}
                                                     </p>
                                                 </div>
                                             </td>
                                             <td className="px-4 py-3.5">
-                                                <div className="w-24 rounded-full border border-[#27457a] bg-[#0c1f43]">
+                                                <div className="w-24 rounded-full border border-gray-200 bg-gray-100">
                                                     <div
                                                         className={cn(
                                                             "h-1.5 rounded-full",
-                                                            qaFailed ? "bg-rose-500" : "bg-emerald-500"
+                                                            qaFailed ? "bg-red-500" : "bg-emerald-500"
                                                         )}
                                                         style={{ width: `${qaPercent(qa)}%` }}
                                                     />
                                                 </div>
-                                                <p className={cn("mt-2 text-sm font-semibold", qaFailed ? "text-rose-400" : "text-emerald-400")}>
+                                                <p className={cn("mt-2 text-sm font-semibold", qaFailed ? "text-red-600" : "text-emerald-700")}>
                                                     {qaText(qa)}
                                                 </p>
                                             </td>
@@ -798,8 +804,8 @@ export default function SupportQueuePage() {
                                                     className={cn(
                                                         "inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition",
                                                         order.can_deliver
-                                                            ? "bg-[#2563eb] text-white hover:bg-[#1f53c2]"
-                                                            : "border border-[#2b4574] bg-[#102349] text-[#8fb9ff] hover:text-white"
+                                                            ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                                                            : "border border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
                                                     )}
                                                 >
                                                     {actionLabel}
@@ -813,8 +819,8 @@ export default function SupportQueuePage() {
                         </table>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1f3158] px-4 py-3">
-                        <p className="text-sm text-slate-400">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-4 py-3">
+                        <p className="text-sm text-gray-500">
                             Page {page} of {totalPages}
                         </p>
                         <div className="flex items-center gap-1">
@@ -822,7 +828,7 @@ export default function SupportQueuePage() {
                                 type="button"
                                 onClick={() => setPage((prev) => Math.max(1, prev - 1))}
                                 disabled={page <= 1}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#2b4574] bg-[#102349] text-slate-300 disabled:opacity-40"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-500 disabled:opacity-40 hover:bg-gray-50 transition"
                             >
                                 <ChevronLeft size={15} />
                             </button>
@@ -832,10 +838,10 @@ export default function SupportQueuePage() {
                                     type="button"
                                     onClick={() => setPage(value)}
                                     className={cn(
-                                        "inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2 text-sm font-semibold",
+                                        "inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2 text-sm font-semibold transition",
                                         value === page
-                                            ? "border-[#2a69ff] bg-[#1e5be0] text-white"
-                                            : "border-[#2b4574] bg-[#102349] text-slate-300"
+                                            ? "border-indigo-500 bg-indigo-600 text-white"
+                                            : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
                                     )}
                                 >
                                     {value}
@@ -845,7 +851,7 @@ export default function SupportQueuePage() {
                                 type="button"
                                 onClick={() => setPage((prev) => Math.min(totalPages, prev + 1))}
                                 disabled={page >= totalPages}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#2b4574] bg-[#102349] text-slate-300 disabled:opacity-40"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-500 disabled:opacity-40 hover:bg-gray-50 transition"
                             >
                                 <ChevronRight size={15} />
                             </button>
@@ -853,14 +859,14 @@ export default function SupportQueuePage() {
                     </div>
                 </section>
 
-                <footer className="flex flex-wrap items-center justify-between gap-3 px-1 text-xs text-slate-400">
+                <footer className="flex flex-wrap items-center justify-between gap-3 px-1 text-xs text-gray-400">
                     <div className="inline-flex items-center gap-2">
-                        <Circle size={8} className="fill-[#2a69ff] text-[#2a69ff]" />
+                        <Circle size={8} className="fill-indigo-500 text-indigo-500" />
                         Auto-refresh every 60s
-                        <Circle size={8} className="fill-emerald-400 text-emerald-400" />
+                        <Circle size={8} className="fill-emerald-500 text-emerald-500" />
                         Queue health {Math.max(0, 100 - (failedRows.length * 8))}%
                     </div>
-                    <p className="uppercase tracking-[0.14em] text-slate-500">Operations Monitoring</p>
+                    <p className="uppercase tracking-[0.14em] text-gray-400">Operations Monitoring</p>
                 </footer>
             </div>
         </DashboardLayout>

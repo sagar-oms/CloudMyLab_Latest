@@ -53,13 +53,13 @@ export function DashboardLayout({
     if (!authChecked) return null;
 
     return (
-        <div className="flex h-screen overflow-hidden bg-[#040b1f] text-slate-50">
+        <div className="flex h-screen overflow-hidden bg-gray-50 text-gray-900">
             <OnboardingTour />
             {isStaffRole(resolvedRole) && <AdminNotificationsMounter />}
             <Sidebar role={resolvedRole} />
             <div className="flex flex-col flex-1 min-w-0">
                 <Header />
-                <main className="flex-1 overflow-y-auto bg-[radial-gradient(80%_120%_at_50%_-10%,#0d1f44_0%,#040b1f_55%)] p-4 lg:p-8">
+                <main className="flex-1 overflow-y-auto bg-gray-50 p-4 lg:p-8">
                     {!hideBreadcrumbs && <Breadcrumbs />}
                     {children}
                 </main>

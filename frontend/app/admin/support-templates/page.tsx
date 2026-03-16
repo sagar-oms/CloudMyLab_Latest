@@ -62,10 +62,10 @@ function errorMessageFrom(error: unknown): string {
 }
 
 const CATEGORY_COLORS: Record<string, string> = {
-    Account: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300",
-    Billing: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300",
-    Technical: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300",
-    General: "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300",
+    Account: "bg-blue-100 text-blue-700",
+    Billing: "bg-purple-100 text-purple-700",
+    Technical: "bg-amber-100 text-amber-700",
+    General: "bg-gray-100 text-gray-600",
 };
 
 const DEFAULT_CATEGORIES = ["Account", "Billing", "General", "Technical"];
@@ -79,7 +79,7 @@ export default function AdminSupportTemplatesPage() {
     const [searchQuery, setSearchQuery] = useState("");
     const [feedback, setFeedback] = useState<string | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    
+
     const [isAddModalOpen, setIsAddModalOpen] = useState(false);
     const [isEditDrawerOpen, setIsEditDrawerOpen] = useState(false);
     const [editingTemplate, setEditingTemplate] = useState<SupportTemplate | null>(null);
@@ -195,7 +195,7 @@ export default function AdminSupportTemplatesPage() {
 
     const handleUpdateTemplate = async () => {
         if (!editingTemplate) return;
-        
+
         setFeedback(null);
         setErrorMessage(null);
 
@@ -212,7 +212,7 @@ export default function AdminSupportTemplatesPage() {
 
     const handleDeleteTemplate = async () => {
         if (!editingTemplate) return;
-        
+
         const confirmed = window.confirm(`Delete support template '${editingTemplate.title}'?`);
         if (!confirmed) return;
 
@@ -248,7 +248,7 @@ export default function AdminSupportTemplatesPage() {
     if (!authReady) {
         return (
             <DashboardLayout role="ADMIN">
-                <div className="mx-auto max-w-7xl rounded-2xl border border-[#263a67] bg-[#0e1a37] p-6 text-slate-300">
+                <div className="mx-auto max-w-7xl rounded-2xl border border-gray-100 bg-white shadow-sm p-6 text-gray-500">
                     Initializing admin session...
                 </div>
             </DashboardLayout>
@@ -258,9 +258,9 @@ export default function AdminSupportTemplatesPage() {
     if (!hasToken) {
         return (
             <DashboardLayout role="ADMIN">
-                <div className="mx-auto max-w-7xl rounded-2xl border border-[#263a67] bg-[#0e1a37] p-6 text-slate-300">
+                <div className="mx-auto max-w-7xl rounded-2xl border border-gray-100 bg-white shadow-sm p-6 text-gray-700">
                     <p className="text-sm">You are not signed in. Use staff login to access Support template configuration.</p>
-                    <Link href="/auth/staff-login" className="mt-3 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white">
+                    <Link href="/auth/staff-login" className="mt-3 inline-flex rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-sm font-medium text-white">
                         Go To Staff Login
                     </Link>
                 </div>
@@ -271,7 +271,7 @@ export default function AdminSupportTemplatesPage() {
     if (!isAdmin) {
         return (
             <DashboardLayout role="ADMIN">
-                <div className="mx-auto max-w-7xl rounded-2xl border border-rose-500/40 bg-rose-950/30 p-6 text-rose-200">
+                <div className="mx-auto max-w-7xl border border-red-200 bg-red-50 text-red-700 rounded-lg px-4 py-3">
                     This page is restricted to ADMIN users.
                 </div>
             </DashboardLayout>
@@ -281,103 +281,101 @@ export default function AdminSupportTemplatesPage() {
     return (
         <DashboardLayout role="ADMIN">
             <div className="mx-auto max-w-7xl px-6">
-                <header className="border-b border-[#1f3158] bg-white/50 dark:bg-[#0f172a]/50 backdrop-blur-md sticky top-0 z-30">
-                    <div className="max-w-7xl mx-auto h-16 flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div className="bg-[#6366f1] p-2 rounded-lg">
-                                <FileText className="text-white" size={20} />
-                            </div>
-                            <div>
-                                <h1 className="text-lg font-bold tracking-tight text-white">Support Templates</h1>
-                                <p className="text-xs text-slate-400">Manage canned responses for support tickets</p>
-                            </div>
+                <div className="flex items-center justify-between mb-6">
+                    <div className="flex items-center gap-3">
+                        <div className="bg-indigo-600 p-2 rounded-lg">
+                            <FileText className="text-white" size={20} />
                         </div>
-                        <div className="flex items-center gap-3">
-                            <button
-                                onClick={() => void refreshAll()}
-                                className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
-                            >
-                                <RefreshCcw size={18} className={cn(templatesQuery.isFetching && "animate-spin")} />
-                            </button>
-                            <button
-                                onClick={() => setIsAddModalOpen(true)}
-                                className="bg-[#6366f1] hover:bg-indigo-600 text-white px-4 py-2 rounded-lg font-medium text-sm flex items-center gap-2 transition-all shadow-lg shadow-indigo-500/20"
-                            >
-                                <Plus size={16} />
-                                Add Template
-                            </button>
+                        <div>
+                            <h1 className="text-2xl font-semibold text-gray-900">Support Templates</h1>
+                            <p className="text-sm text-gray-500">Manage canned responses for support tickets</p>
                         </div>
                     </div>
-                </header>
+                    <div className="flex items-center gap-3">
+                        <button
+                            onClick={() => void refreshAll()}
+                            className="p-2 text-gray-400 hover:bg-gray-100 rounded-lg transition-colors"
+                        >
+                            <RefreshCcw size={18} className={cn(templatesQuery.isFetching && "animate-spin")} />
+                        </button>
+                        <button
+                            onClick={() => setIsAddModalOpen(true)}
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-medium text-sm flex items-center gap-2 transition-all"
+                        >
+                            <Plus size={16} />
+                            Add Template
+                        </button>
+                    </div>
+                </div>
 
-                <main className="py-8">
+                <main className="py-4">
                     {feedback && (
-                        <div className="mb-6 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
+                        <div className="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
                             {feedback}
                         </div>
                     )}
                     {errorMessage && (
-                        <div className="mb-6 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
+                        <div className="mb-6 border border-red-200 bg-red-50 text-red-700 rounded-lg px-4 py-3 text-sm">
                             {errorMessage}
                         </div>
                     )}
 
                     <div className="mb-6 flex flex-col md:flex-row gap-4 items-center justify-between">
                         <div className="relative w-full md:w-96">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                             <input
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 placeholder="Search by title, slug or content..."
-                                className="w-full pl-10 pr-4 py-2 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#1e293b] rounded-xl focus:ring-2 focus:ring-[#6366f1]/50 focus:border-[#6366f1] transition-all text-sm outline-none text-slate-900 dark:text-slate-100"
+                                className="w-full pl-10 pr-4 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                             />
                         </div>
-                        <div className="flex items-center gap-2 text-sm text-slate-500">
-                            <span>Showing <span className="font-semibold text-slate-900 dark:text-white">{filteredTemplates.length}</span> templates</span>
+                        <div className="flex items-center gap-2 text-sm text-gray-500">
+                            <span>Showing <span className="font-semibold text-gray-900">{filteredTemplates.length}</span> templates</span>
                         </div>
                     </div>
 
-                    <div className="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-[#1e293b] rounded-xl overflow-hidden shadow-sm">
+                    <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
                         <table className="w-full text-left border-collapse">
                             <thead>
-                                <tr className="bg-slate-50 dark:bg-[#0f172a]/50 border-b border-slate-200 dark:border-[#1e293b]">
-                                    <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Title</th>
-                                    <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Slug</th>
-                                    <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Category</th>
-                                    <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Status</th>
-                                    <th className="px-6 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-right">Actions</th>
+                                <tr className="border-b border-gray-50">
+                                    <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-400">Title</th>
+                                    <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-400">Slug</th>
+                                    <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-400">Category</th>
+                                    <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-400">Status</th>
+                                    <th className="px-5 py-3 text-right text-xs font-medium uppercase tracking-wide text-gray-400">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-[#1e293b]">
+                            <tbody className="divide-y divide-gray-50">
                                 {templatesQuery.isLoading && (
                                     <tr>
-                                        <td colSpan={5} className="px-6 py-8 text-center">
-                                            <Loader2 className="mr-2 inline animate-spin text-slate-400" size={16} />
-                                            <span className="text-slate-400">Loading templates...</span>
+                                        <td colSpan={5} className="px-5 py-8 text-center">
+                                            <Loader2 className="mr-2 inline animate-spin text-gray-400" size={16} />
+                                            <span className="text-gray-400">Loading templates...</span>
                                         </td>
                                     </tr>
                                 )}
                                 {!templatesQuery.isLoading && filteredTemplates.length === 0 && (
                                     <tr>
-                                        <td colSpan={5} className="px-6 py-8 text-center text-slate-400">
+                                        <td colSpan={5} className="px-5 py-8 text-center text-gray-400">
                                             {searchQuery ? "No templates match your search." : "No support templates configured yet."}
                                         </td>
                                     </tr>
                                 )}
                                 {filteredTemplates.map((template) => (
-                                    <tr 
-                                        key={template.id} 
-                                        className="group hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer transition-colors"
+                                    <tr
+                                        key={template.id}
+                                        className="group hover:bg-gray-50 cursor-pointer transition-colors"
                                         onClick={() => openEditDrawer(template)}
                                     >
-                                        <td className="px-6 py-4">
-                                            <div className="font-medium text-slate-900 dark:text-slate-200">{template.title}</div>
+                                        <td className="px-5 py-3.5 text-sm text-gray-700">
+                                            <div className="font-medium text-gray-900">{template.title}</div>
                                         </td>
-                                        <td className="px-6 py-4">
-                                            <span className="font-mono text-xs px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded text-slate-600 dark:text-slate-400">{template.slug}</span>
+                                        <td className="px-5 py-3.5 text-sm text-gray-700">
+                                            <span className="font-mono text-xs px-2 py-1 bg-gray-100 rounded text-gray-600">{template.slug}</span>
                                         </td>
-                                        <td className="px-6 py-4">
+                                        <td className="px-5 py-3.5 text-sm text-gray-700">
                                             <span className={cn(
                                                 "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium",
                                                 CATEGORY_COLORS[template.category || "General"] || CATEGORY_COLORS["General"]
@@ -385,15 +383,15 @@ export default function AdminSupportTemplatesPage() {
                                                 {template.category || "General"}
                                             </span>
                                         </td>
-                                        <td className="px-6 py-4 text-sm">
+                                        <td className="px-5 py-3.5 text-sm text-gray-700">
                                             <div className="flex items-center gap-2">
-                                                <span className={cn("h-2 w-2 rounded-full", template.is_active ? "bg-emerald-500" : "bg-slate-400")}></span>
-                                                <span className="text-slate-600 dark:text-slate-400">{template.is_active ? "Active" : "Inactive"}</span>
+                                                <span className={cn("h-2 w-2 rounded-full", template.is_active ? "bg-emerald-500" : "bg-gray-300")}></span>
+                                                <span className="text-gray-600">{template.is_active ? "Active" : "Inactive"}</span>
                                             </div>
                                         </td>
-                                        <td className="px-6 py-4 text-right">
+                                        <td className="px-5 py-3.5 text-right">
                                             <button
-                                                className="p-2 opacity-0 group-hover:opacity-100 text-slate-400 hover:text-[#6366f1] transition-all"
+                                                className="p-2 opacity-0 group-hover:opacity-100 text-gray-400 hover:text-indigo-600 transition-all"
                                                 onClick={(e) => {
                                                     e.stopPropagation();
                                                     openEditDrawer(template);
@@ -413,31 +411,31 @@ export default function AdminSupportTemplatesPage() {
             {/* Add Modal */}
             {isAddModalOpen && (
                 <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-                    <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-md" onClick={() => setIsAddModalOpen(false)}></div>
-                    <div className="bg-white dark:bg-[#0f172a] w-full max-w-lg rounded-2xl shadow-2xl relative overflow-hidden border border-slate-200 dark:border-[#1e293b]">
-                        <div className="p-6 border-b border-slate-200 dark:border-[#1e293b] flex items-center justify-between">
-                            <h3 className="text-xl font-bold text-slate-900 dark:text-white">New Support Template</h3>
-                            <button className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" onClick={() => setIsAddModalOpen(false)}>
+                    <div className="absolute inset-0 bg-gray-900/40 backdrop-blur-sm" onClick={() => setIsAddModalOpen(false)}></div>
+                    <div className="bg-white w-full max-w-lg rounded-xl shadow-2xl relative overflow-hidden border border-gray-100">
+                        <div className="p-6 border-b border-gray-100 flex items-center justify-between">
+                            <h3 className="text-xl font-semibold text-gray-900">New Support Template</h3>
+                            <button className="text-gray-400 hover:text-gray-600" onClick={() => setIsAddModalOpen(false)}>
                                 <X size={20} />
                             </button>
                         </div>
                         <div className="p-6 space-y-4">
                             <div className="space-y-1.5">
-                                <label className="text-xs font-semibold text-slate-500 uppercase">Template Title</label>
+                                <label className="text-xs font-semibold text-gray-500 uppercase">Template Title</label>
                                 <input
                                     type="text"
                                     value={newTemplate.title}
                                     onChange={(e) => setNewTemplate((prev) => ({ ...prev, title: e.target.value }))}
                                     placeholder="e.g. Refund Policy"
-                                    className="w-full px-4 py-2 bg-slate-50 dark:bg-slate-800 border-none rounded-lg focus:ring-2 focus:ring-[#6366f1] outline-none text-slate-900 dark:text-slate-100"
+                                    className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                 />
                             </div>
                             <div className="space-y-1.5">
-                                <label className="text-xs font-semibold text-slate-500 uppercase">Category</label>
+                                <label className="text-xs font-semibold text-gray-500 uppercase">Category</label>
                                 <select
                                     value={newTemplate.category}
                                     onChange={(e) => setNewTemplate((prev) => ({ ...prev, category: e.target.value }))}
-                                    className="w-full px-4 py-2 bg-slate-50 dark:bg-slate-800 border-none rounded-lg focus:ring-2 focus:ring-[#6366f1] outline-none text-slate-900 dark:text-slate-100"
+                                    className="w-full h-9 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none"
                                 >
                                     {DEFAULT_CATEGORIES.map((cat) => (
                                         <option key={cat} value={cat}>{cat}</option>
@@ -445,16 +443,16 @@ export default function AdminSupportTemplatesPage() {
                                 </select>
                             </div>
                             <div className="space-y-1.5">
-                                <label className="text-xs font-semibold text-slate-500 uppercase">Content</label>
+                                <label className="text-xs font-semibold text-gray-500 uppercase">Content</label>
                                 <textarea
                                     value={newTemplate.body}
                                     onChange={(e) => setNewTemplate((prev) => ({ ...prev, body: e.target.value }))}
                                     placeholder="Write your canned response here..."
                                     rows={6}
-                                    className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-none rounded-xl focus:ring-2 focus:ring-[#6366f1] outline-none text-sm text-slate-900 dark:text-slate-100"
+                                    className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                 />
                             </div>
-                            <div className="flex items-center gap-3 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl">
+                            <div className="flex items-center gap-3 p-4 bg-gray-50 rounded-xl">
                                 <label className="relative inline-flex items-center cursor-pointer">
                                     <input
                                         type="checkbox"
@@ -462,22 +460,22 @@ export default function AdminSupportTemplatesPage() {
                                         onChange={(e) => setNewTemplate((prev) => ({ ...prev, is_active: e.target.checked }))}
                                         className="sr-only peer"
                                     />
-                                    <div className="w-11 h-6 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#6366f1]"></div>
+                                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
                                 </label>
-                                <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Template Active</span>
+                                <span className="text-sm font-medium text-gray-700">Template Active</span>
                             </div>
                         </div>
-                        <div className="p-6 bg-slate-50 dark:bg-slate-900/50 flex justify-end gap-3">
+                        <div className="p-6 bg-gray-50 flex justify-end gap-3">
                             <button
                                 onClick={() => setIsAddModalOpen(false)}
-                                className="px-4 py-2 text-slate-600 dark:text-slate-300 font-medium text-sm hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                                className="border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 rounded-lg px-4 py-2 text-sm font-medium"
                             >
                                 Cancel
                             </button>
                             <button
                                 onClick={() => void handleAddTemplate()}
                                 disabled={createMutation.isPending}
-                                className="bg-[#6366f1] hover:bg-indigo-600 disabled:bg-[#4f46e5]/50 text-white px-6 py-2 rounded-lg font-medium text-sm shadow-lg shadow-indigo-500/20 transition-all"
+                                className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-medium text-sm transition-all disabled:opacity-50"
                             >
                                 {createMutation.isPending ? <Loader2 size={16} className="animate-spin" /> : "Create Template"}
                             </button>
@@ -487,44 +485,44 @@ export default function AdminSupportTemplatesPage() {
             )}
 
             {/* Edit Drawer */}
-            <div className={`fixed inset-0 bg-slate-950/40 backdrop-blur-sm z-40 transition-all duration-300 ${isEditDrawerOpen ? "visible" : "hidden"}`} onClick={() => setIsEditDrawerOpen(false)}></div>
-            <aside className={`fixed right-0 top-0 h-full w-full max-w-xl bg-white dark:bg-[#0f172a] shadow-2xl z-50 transform transition-transform duration-300 ease-in-out border-l border-slate-200 dark:border-[#1e293b] flex flex-col ${isEditDrawerOpen ? "translate-x-0" : "translate-x-full"}`}>
-                <div className="p-6 border-b border-slate-200 dark:border-[#1e293b] flex items-center justify-between">
+            <div className={`fixed inset-0 bg-gray-900/30 backdrop-blur-sm z-40 transition-all duration-300 ${isEditDrawerOpen ? "visible" : "hidden"}`} onClick={() => setIsEditDrawerOpen(false)}></div>
+            <aside className={`fixed right-0 top-0 h-full w-full max-w-xl bg-white shadow-2xl z-50 transform transition-transform duration-300 ease-in-out border-l border-gray-100 flex flex-col ${isEditDrawerOpen ? "translate-x-0" : "translate-x-full"}`}>
+                <div className="p-6 border-b border-gray-100 flex items-center justify-between">
                     <div>
-                        <h2 className="text-xl font-bold text-slate-900 dark:text-white">Edit Template</h2>
-                        <p className="text-sm text-slate-500">Modify template metadata and content</p>
+                        <h2 className="text-xl font-semibold text-gray-900">Edit Template</h2>
+                        <p className="text-sm text-gray-500">Modify template metadata and content</p>
                     </div>
-                    <button className="p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg" onClick={() => setIsEditDrawerOpen(false)}>
+                    <button className="p-2 text-gray-400 hover:bg-gray-100 rounded-lg" onClick={() => setIsEditDrawerOpen(false)}>
                         <X size={20} />
                     </button>
                 </div>
                 <div className="flex-1 overflow-y-auto p-6 space-y-6">
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1.5">
-                            <label className="text-xs font-semibold text-slate-500 uppercase">Title</label>
+                            <label className="text-xs font-semibold text-gray-500 uppercase">Title</label>
                             <input
                                 type="text"
                                 value={editDraft.title}
                                 onChange={(e) => setEditDraft((prev) => ({ ...prev, title: e.target.value }))}
-                                className="w-full px-4 py-2 bg-slate-50 dark:bg-slate-800 border-none rounded-lg focus:ring-2 focus:ring-[#6366f1] outline-none text-slate-900 dark:text-slate-100"
+                                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                             />
                         </div>
                         <div className="space-y-1.5">
-                            <label className="text-xs font-semibold text-slate-500 uppercase">Slug</label>
+                            <label className="text-xs font-semibold text-gray-500 uppercase">Slug</label>
                             <input
                                 type="text"
                                 value={editDraft.slug}
                                 onChange={(e) => setEditDraft((prev) => ({ ...prev, slug: e.target.value }))}
-                                className="w-full px-4 py-2 bg-slate-50 dark:bg-slate-800 border-none rounded-lg focus:ring-2 focus:ring-[#6366f1] outline-none text-slate-400"
+                                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-400 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                             />
                         </div>
                     </div>
                     <div className="space-y-1.5">
-                        <label className="text-xs font-semibold text-slate-500 uppercase">Category</label>
+                        <label className="text-xs font-semibold text-gray-500 uppercase">Category</label>
                         <select
                             value={editDraft.category || "General"}
                             onChange={(e) => setEditDraft((prev) => ({ ...prev, category: e.target.value }))}
-                            className="w-full px-4 py-2 bg-slate-50 dark:bg-slate-800 border-none rounded-lg focus:ring-2 focus:ring-[#6366f1] outline-none text-slate-900 dark:text-slate-100"
+                            className="w-full h-9 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none"
                         >
                             {DEFAULT_CATEGORIES.map((cat) => (
                                 <option key={cat} value={cat}>{cat}</option>
@@ -532,15 +530,15 @@ export default function AdminSupportTemplatesPage() {
                         </select>
                     </div>
                     <div className="space-y-1.5">
-                        <label className="text-xs font-semibold text-slate-500 uppercase">Template Body</label>
+                        <label className="text-xs font-semibold text-gray-500 uppercase">Template Body</label>
                         <textarea
                             value={editDraft.body}
                             onChange={(e) => setEditDraft((prev) => ({ ...prev, body: e.target.value }))}
                             rows={12}
-                            className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border-none rounded-xl focus:ring-2 focus:ring-[#6366f1] outline-none font-sans leading-relaxed text-sm text-slate-900 dark:text-slate-100"
+                            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition leading-relaxed"
                         />
                     </div>
-                    <div className="flex items-center gap-3 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl">
+                    <div className="flex items-center gap-3 p-4 bg-gray-50 rounded-xl">
                         <label className="relative inline-flex items-center cursor-pointer">
                             <input
                                 type="checkbox"
@@ -548,15 +546,15 @@ export default function AdminSupportTemplatesPage() {
                                 onChange={(e) => setEditDraft((prev) => ({ ...prev, is_active: e.target.checked }))}
                                 className="sr-only peer"
                             />
-                            <div className="w-11 h-6 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#6366f1]"></div>
+                            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
                         </label>
-                        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Template Active</span>
+                        <span className="text-sm font-medium text-gray-700">Template Active</span>
                     </div>
                 </div>
-                <div className="p-6 border-t border-slate-200 dark:border-[#1e293b] flex items-center justify-between bg-slate-50 dark:bg-slate-900/50">
+                <div className="p-6 border-t border-gray-100 flex items-center justify-between bg-gray-50">
                     <button
                         onClick={() => void handleDeleteTemplate()}
-                        className="flex items-center gap-2 text-rose-500 hover:text-rose-600 font-medium text-sm transition-colors"
+                        className="border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg px-3 py-1.5 text-sm font-medium flex items-center gap-2"
                     >
                         <X size={16} />
                         Delete Template
@@ -564,14 +562,14 @@ export default function AdminSupportTemplatesPage() {
                     <div className="flex gap-3">
                         <button
                             onClick={() => setIsEditDrawerOpen(false)}
-                            className="px-4 py-2 text-slate-600 dark:text-slate-300 font-medium text-sm hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                            className="border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 rounded-lg px-4 py-2 text-sm font-medium"
                         >
                             Cancel
                         </button>
                         <button
                             onClick={() => void handleUpdateTemplate()}
                             disabled={updateMutation.isPending}
-                            className="bg-[#6366f1] hover:bg-indigo-600 disabled:bg-[#4f46e5]/50 text-white px-6 py-2 rounded-lg font-medium text-sm shadow-lg shadow-indigo-500/20 transition-all"
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2 rounded-lg font-medium text-sm transition-all disabled:opacity-50"
                         >
                             {updateMutation.isPending ? <Loader2 size={16} className="animate-spin" /> : "Save Changes"}
                         </button>

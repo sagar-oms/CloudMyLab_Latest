@@ -44,12 +44,12 @@ INUVIKA_SERVER_MODE: "production"
 INUVIKA_LOGOUT_MODE: "kill"
 
 # ---- OpenStack ----
-OPENSTACK_AUTH_URL: "{{ lookup('env', 'OPENSTACK_AUTH_URL') | default('') }}"
-OPENSTACK_APP_CRED_ID: "{{ lookup('env', 'OPENSTACK_APP_CRED_ID') | default('') }}"
-OPENSTACK_APP_CRED_SECRET: "{{ lookup('env', 'OPENSTACK_APP_CRED_SECRET') | default('') }}"
-OPENSTACK_PROJECT_NAME: "{{ lookup('env', 'OPENSTACK_PROJECT_NAME') | default('') }}"
-OPENSTACK_PROJECT_DOMAIN_NAME: "{{ lookup('env', 'OPENSTACK_PROJECT_DOMAIN_NAME') | default('Default') }}"
-OPENSTACK_REGION_NAME: "{{ lookup('env', 'OPENSTACK_REGION_NAME') | default('RegionOne') }}"
+OPENSTACK_AUTH_URL: "{{ OPENSTACK_AUTH_URL | default(lookup('env', 'OPENSTACK_AUTH_URL')) | default('') }}"
+OPENSTACK_APP_CRED_ID: "{{ OPENSTACK_APP_CRED_ID | default(lookup('env', 'OPENSTACK_APP_CRED_ID')) | default('') }}"
+OPENSTACK_APP_CRED_SECRET: "{{ OPENSTACK_APP_CRED_SECRET | default(lookup('env', 'OPENSTACK_APP_CRED_SECRET')) | default('') }}"
+OPENSTACK_PROJECT_NAME: "{{ OPENSTACK_PROJECT_NAME | default(lookup('env', 'OPENSTACK_PROJECT_NAME')) | default('') }}"
+OPENSTACK_PROJECT_DOMAIN_NAME: "{{ OPENSTACK_PROJECT_DOMAIN_NAME | default(lookup('env', 'OPENSTACK_PROJECT_DOMAIN_NAME')) | default('Default') }}"
+OPENSTACK_REGION_NAME: "{{ OPENSTACK_REGION_NAME | default(lookup('env', 'OPENSTACK_REGION_NAME')) | default('RegionOne') }}"
 
 # Network names are derived from username so they're unique per customer (allow periods)
 OPENSTACK_NETWORK_NAME: "{{ username | regex_replace('[^A-Za-z0-9_.\-]', '') | lower }}-network"

@@ -140,11 +140,21 @@ def resolve_access_details(
 
     # Prefer callback credentials (latest ground truth), then stored, then launch defaults.
     resolved_credentials: dict[str, str] = {}
+    
+    # 1. Start with launch payload (lowest priority)
     resolved_credentials.update(_normalize_credentials(launch.get("lab_credentials")))
-    resolved_credentials.update(_normalize_credentials(stored_credentials))
+    
+    # 2. Add stored credentials. IMPORTANT: Preserve dynamic OpenStack selections from provisioning phase
+    stored = _normalize_credentials(stored_credentials)
+    resolved_credentials.update(stored)
+    for k in ["OPENSTACK_APP_CRED_ID", "OPENSTACK_APP_CRED_SECRET", "OPENSTACK_PROJECT_NAME"]:
+        if stored.get(k):
+            resolved_credentials[k] = stored[k]
+            
+    # 3. Add callback payload (highest priority)
     resolved_credentials.update(_normalize_credentials(callback.get("lab_credentials")))
 
-    if not resolved_credentials:
+    if not resolved_credentials.get("username") or not resolved_credentials.get("password"):
         username_candidates: list[Any] = [
             callback.get("username"),
             launch.get("username"),
@@ -165,9 +175,9 @@ def resolve_access_details(
 
         username = _first_non_empty(*username_candidates)
         password = _first_non_empty(*password_candidates)
-        if username:
+        if username and not resolved_credentials.get("username"):
             resolved_credentials["username"] = username
-        if password:
+        if password and not resolved_credentials.get("password"):
             resolved_credentials["password"] = password
 
     return resolved_url, resolved_credentials

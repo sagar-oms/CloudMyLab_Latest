@@ -262,7 +262,7 @@ export default function AdminQATemplatesPage() {
     if (!authReady) {
         return (
             <DashboardLayout role="ADMIN">
-                <div className="mx-auto max-w-7xl rounded-2xl border border-[#263a67] bg-[#0e1a37] p-6 text-slate-300">
+                <div className="mx-auto max-w-7xl rounded-2xl border border-gray-100 bg-white shadow-sm p-6 text-gray-500">
                     Initializing admin session...
                 </div>
             </DashboardLayout>
@@ -272,9 +272,9 @@ export default function AdminQATemplatesPage() {
     if (!hasToken) {
         return (
             <DashboardLayout role="ADMIN">
-                <div className="mx-auto max-w-7xl rounded-2xl border border-[#263a67] bg-[#0e1a37] p-6 text-slate-300">
+                <div className="mx-auto max-w-7xl rounded-2xl border border-gray-100 bg-white shadow-sm p-6 text-gray-700">
                     <p className="text-sm">You are not signed in. Use staff login to access QA template configuration.</p>
-                    <Link href="/auth/staff-login" className="mt-3 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white">
+                    <Link href="/auth/staff-login" className="mt-3 inline-flex rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-sm font-medium text-white">
                         Go To Staff Login
                     </Link>
                 </div>
@@ -285,7 +285,7 @@ export default function AdminQATemplatesPage() {
     if (!isAdmin) {
         return (
             <DashboardLayout role="ADMIN">
-                <div className="mx-auto max-w-7xl rounded-2xl border border-rose-500/40 bg-rose-950/30 p-6 text-rose-200">
+                <div className="mx-auto max-w-7xl border border-red-200 bg-red-50 text-red-700 rounded-lg px-4 py-3">
                     This page is restricted to ADMIN users.
                 </div>
             </DashboardLayout>
@@ -295,19 +295,19 @@ export default function AdminQATemplatesPage() {
     return (
         <DashboardLayout role="ADMIN">
             <div className="mx-auto grid w-full max-w-7xl gap-6 xl:grid-cols-[300px_1fr]">
-                <aside className="rounded-2xl border border-[#1f3158] bg-[#0c1836] p-4">
+                <aside className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
                     <div className="mb-3 flex items-center justify-between">
-                        <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-slate-300">Products</h2>
-                        {productsQuery.isFetching && <Loader2 className="animate-spin text-slate-500" size={14} />}
+                        <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-gray-400">Products</h2>
+                        {productsQuery.isFetching && <Loader2 className="animate-spin text-gray-400" size={14} />}
                     </div>
                     <div className="space-y-2">
                         {productsQuery.isLoading && (
-                            <p className="rounded-lg border border-[#29406a] bg-[#102349] px-3 py-2 text-sm text-slate-400">
+                            <p className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-500">
                                 Loading products...
                             </p>
                         )}
                         {!productsQuery.isLoading && products.length === 0 && (
-                            <p className="rounded-lg border border-[#29406a] bg-[#102349] px-3 py-2 text-sm text-slate-400">
+                            <p className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-500">
                                 No products found.
                             </p>
                         )}
@@ -319,23 +319,23 @@ export default function AdminQATemplatesPage() {
                                 className={cn(
                                     "w-full rounded-lg border px-3 py-2 text-left transition",
                                     selectedProductId === product.id
-                                        ? "border-[#2c65d8] bg-[#123264] text-[#8bb4ff]"
-                                        : "border-[#29406a] bg-[#102349] text-slate-300 hover:text-white"
+                                        ? "border-indigo-200 bg-indigo-50 text-indigo-700"
+                                        : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
                                 )}
                             >
                                 <p className="font-semibold">{product.name}</p>
-                                <p className="mt-0.5 text-xs text-slate-400">{product.lab_name}</p>
+                                <p className="mt-0.5 text-xs text-gray-400">{product.lab_name}</p>
                             </button>
                         ))}
                     </div>
                 </aside>
 
                 <section className="space-y-6">
-                    <header className="rounded-2xl border border-[#1f3158] bg-[#0b1733]/95 px-5 py-4">
+                    <header className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm px-5 py-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <div>
-                                <h1 className="text-2xl font-bold tracking-tight text-white">QA Template Configuration</h1>
-                                <p className="mt-1 text-sm text-slate-400">
+                                <h1 className="text-2xl font-semibold text-gray-900">QA Template Configuration</h1>
+                                <p className="mt-1 text-sm text-gray-500">
                                     Configure checklist items for each product. New orders in SUPPORT_QA use these templates.
                                 </p>
                             </div>
@@ -344,52 +344,52 @@ export default function AdminQATemplatesPage() {
                                 onClick={() => {
                                     void refreshAll();
                                 }}
-                                className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#2b4574] bg-[#102349] px-3 text-sm font-semibold text-slate-200"
+                                className="border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 rounded-lg px-3 py-1.5 text-sm font-medium inline-flex items-center gap-2"
                             >
                                 <RefreshCcw size={15} className={cn((productsQuery.isFetching || templatesQuery.isFetching) && "animate-spin")} />
                                 Refresh
                             </button>
                         </div>
                         {selectedProduct && (
-                            <div className="mt-3 inline-flex rounded-full border border-[#2c65d8] bg-[#123264] px-3 py-1 text-xs font-semibold text-[#8bb4ff]">
+                            <div className="mt-3 inline-flex rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-600">
                                 Selected: {selectedProduct.name}
                             </div>
                         )}
                         {feedback && (
-                            <p className="mt-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">
+                            <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
                                 {feedback}
                             </p>
                         )}
                         {errorMessage && (
-                            <p className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">
+                            <p className="mt-3 border border-red-200 bg-red-50 text-red-700 rounded-lg px-3 py-2 text-sm">
                                 {errorMessage}
                             </p>
                         )}
                     </header>
 
-                    <section className="rounded-2xl border border-[#1f3158] bg-[#0c1836] p-5">
-                        <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-slate-300">Add QA Item</h2>
+                    <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-5">
+                        <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-gray-400">Add QA Item</h2>
                         <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                             <input
                                 type="text"
                                 value={newTemplate.checklist_key}
                                 onChange={(event) => setNewTemplate((prev) => ({ ...prev, checklist_key: event.target.value }))}
                                 placeholder="checklist_key"
-                                className="h-10 rounded-md border border-[#2b4574] bg-[#102349] px-3 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
+                                className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                             />
                             <input
                                 type="text"
                                 value={newTemplate.label}
                                 onChange={(event) => setNewTemplate((prev) => ({ ...prev, label: event.target.value }))}
                                 placeholder="Display label"
-                                className="h-10 rounded-md border border-[#2b4574] bg-[#102349] px-3 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
+                                className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                             />
                             <input
                                 type="text"
                                 value={newTemplate.description}
                                 onChange={(event) => setNewTemplate((prev) => ({ ...prev, description: event.target.value }))}
                                 placeholder="Description"
-                                className="h-10 rounded-md border border-[#2b4574] bg-[#102349] px-3 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
+                                className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                             />
                             <div className="flex items-center gap-2">
                                 <input
@@ -397,9 +397,9 @@ export default function AdminQATemplatesPage() {
                                     min={0}
                                     value={newTemplate.order}
                                     onChange={(event) => setNewTemplate((prev) => ({ ...prev, order: asNumber(event.target.value) }))}
-                                    className="h-10 w-24 rounded-md border border-[#2b4574] bg-[#102349] px-3 text-sm text-slate-100 focus:outline-none"
+                                    className="h-9 w-24 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none"
                                 />
-                                <label className="inline-flex items-center gap-2 text-sm text-slate-300">
+                                <label className="inline-flex items-center gap-2 text-sm text-gray-700">
                                     <input
                                         type="checkbox"
                                         checked={newTemplate.is_required}
@@ -413,7 +413,7 @@ export default function AdminQATemplatesPage() {
                                     onClick={() => {
                                         void submitCreate();
                                     }}
-                                    className="ml-auto inline-flex h-10 items-center gap-2 rounded-md bg-[#2563eb] px-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-[#22375d] disabled:text-slate-400"
+                                    className="ml-auto inline-flex h-9 items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-3 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                     {createMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
                                     Add
@@ -422,23 +422,23 @@ export default function AdminQATemplatesPage() {
                         </div>
                     </section>
 
-                    <section className="overflow-hidden rounded-2xl border border-[#1f3158] bg-[#0c1836]">
+                    <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
                         <div className="overflow-x-auto">
                             <table className="min-w-full">
-                                <thead className="bg-[#152846]">
-                                    <tr className="text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-                                        <th className="px-4 py-3">Key</th>
-                                        <th className="px-4 py-3">Label</th>
-                                        <th className="px-4 py-3">Description</th>
-                                        <th className="px-4 py-3">Order</th>
-                                        <th className="px-4 py-3">Required</th>
-                                        <th className="px-4 py-3 text-right">Actions</th>
+                                <thead>
+                                    <tr className="border-b border-gray-50">
+                                        <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-400">Key</th>
+                                        <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-400">Label</th>
+                                        <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-400">Description</th>
+                                        <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-400">Order</th>
+                                        <th className="px-5 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-400">Required</th>
+                                        <th className="px-5 py-3 text-right text-xs font-medium uppercase tracking-wide text-gray-400">Actions</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-[#1f3158]">
+                                <tbody className="divide-y divide-gray-50">
                                     {templatesQuery.isLoading && (
                                         <tr>
-                                            <td colSpan={6} className="px-4 py-6 text-sm text-slate-400">
+                                            <td colSpan={6} className="px-5 py-6 text-sm text-gray-500">
                                                 <Loader2 className="mr-2 inline animate-spin" size={14} />
                                                 Loading templates...
                                             </td>
@@ -446,7 +446,7 @@ export default function AdminQATemplatesPage() {
                                     )}
                                     {!templatesQuery.isLoading && templates.length === 0 && (
                                         <tr>
-                                            <td colSpan={6} className="px-4 py-6 text-sm text-slate-400">
+                                            <td colSpan={6} className="px-5 py-6 text-sm text-gray-500">
                                                 No QA templates configured for this product.
                                             </td>
                                         </tr>
@@ -457,9 +457,9 @@ export default function AdminQATemplatesPage() {
                                             return null;
                                         }
                                         return (
-                                            <tr key={template.id}>
-                                                <td className="px-4 py-3 text-sm font-mono text-[#8bb4ff]">{template.checklist_key}</td>
-                                                <td className="px-4 py-3">
+                                            <tr key={template.id} className="hover:bg-gray-50 transition-colors">
+                                                <td className="px-5 py-3.5 text-sm font-mono text-indigo-600">{template.checklist_key}</td>
+                                                <td className="px-5 py-3.5">
                                                     <input
                                                         type="text"
                                                         value={draft.label}
@@ -467,10 +467,10 @@ export default function AdminQATemplatesPage() {
                                                             ...prev,
                                                             [template.id]: { ...prev[template.id], label: event.target.value },
                                                         }))}
-                                                        className="h-9 w-full rounded-md border border-[#2b4574] bg-[#102349] px-3 text-sm text-slate-100 focus:outline-none"
+                                                        className="h-9 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none"
                                                     />
                                                 </td>
-                                                <td className="px-4 py-3">
+                                                <td className="px-5 py-3.5">
                                                     <input
                                                         type="text"
                                                         value={draft.description}
@@ -478,10 +478,10 @@ export default function AdminQATemplatesPage() {
                                                             ...prev,
                                                             [template.id]: { ...prev[template.id], description: event.target.value },
                                                         }))}
-                                                        className="h-9 w-full rounded-md border border-[#2b4574] bg-[#102349] px-3 text-sm text-slate-100 focus:outline-none"
+                                                        className="h-9 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none"
                                                     />
                                                 </td>
-                                                <td className="px-4 py-3">
+                                                <td className="px-5 py-3.5">
                                                     <input
                                                         type="number"
                                                         min={0}
@@ -490,10 +490,10 @@ export default function AdminQATemplatesPage() {
                                                             ...prev,
                                                             [template.id]: { ...prev[template.id], order: asNumber(event.target.value) },
                                                         }))}
-                                                        className="h-9 w-20 rounded-md border border-[#2b4574] bg-[#102349] px-3 text-sm text-slate-100 focus:outline-none"
+                                                        className="h-9 w-20 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none"
                                                     />
                                                 </td>
-                                                <td className="px-4 py-3">
+                                                <td className="px-5 py-3.5">
                                                     <input
                                                         type="checkbox"
                                                         checked={draft.is_required}
@@ -503,7 +503,7 @@ export default function AdminQATemplatesPage() {
                                                         }))}
                                                     />
                                                 </td>
-                                                <td className="px-4 py-3">
+                                                <td className="px-5 py-3.5">
                                                     <div className="flex items-center justify-end gap-2">
                                                         <button
                                                             type="button"
@@ -511,7 +511,7 @@ export default function AdminQATemplatesPage() {
                                                             onClick={() => {
                                                                 void submitUpdate(template.id);
                                                             }}
-                                                            className="inline-flex h-9 items-center gap-1 rounded-md border border-[#2b4574] bg-[#102349] px-3 text-xs font-semibold text-slate-200 disabled:opacity-50"
+                                                            className="border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 rounded-lg px-3 py-1.5 text-sm font-medium inline-flex items-center gap-1 disabled:opacity-50"
                                                         >
                                                             <Save size={13} />
                                                             Save
@@ -522,7 +522,7 @@ export default function AdminQATemplatesPage() {
                                                             onClick={() => {
                                                                 void submitDelete(template.id, template.checklist_key);
                                                             }}
-                                                            className="inline-flex h-9 items-center gap-1 rounded-md border border-rose-500/40 bg-rose-950/40 px-3 text-xs font-semibold text-rose-300 disabled:opacity-50"
+                                                            className="border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg px-3 py-1.5 text-sm font-medium inline-flex items-center gap-1 disabled:opacity-50"
                                                         >
                                                             <Trash2 size={13} />
                                                             Delete

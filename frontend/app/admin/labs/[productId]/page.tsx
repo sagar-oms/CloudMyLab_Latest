@@ -527,26 +527,26 @@ export default function AdminLabEditorPage() {
     return (
         <DashboardLayout role="ADMIN">
             <div className="mx-auto grid w-full max-w-7xl gap-6 xl:grid-cols-[1.25fr_0.85fr]">
-                <section className="space-y-5 rounded-2xl border border-[#1f3158] bg-[#0c1836] p-5">
+                <section className="space-y-5 rounded-2xl border border-gray-100 bg-white shadow-sm p-5">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <p className="text-xs uppercase tracking-[0.12em] text-slate-400">Marketplace › Labs</p>
-                            <h1 className="mt-1 text-3xl font-semibold text-slate-100">Lab Product Editor</h1>
+                            <p className="text-xs uppercase tracking-[0.12em] text-gray-400">Marketplace › Labs</p>
+                            <h1 className="mt-1 text-2xl font-semibold text-gray-900">Lab Product Editor</h1>
                             {previewProduct?.has_unpublished_changes && (
-                                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.1em] text-amber-300">
+                                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.1em] text-amber-600">
                                     Unpublished Draft
                                 </p>
                             )}
                         </div>
                         <div className="flex items-center gap-2">
-                            <Link href="/admin/labs" className="rounded-xl border border-[#2f5ca8] bg-[#122c5d] px-3 py-2 text-sm font-semibold text-slate-100">
+                            <Link href="/admin/labs" className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition">
                                 Back to Inventory
                             </Link>
                             <button
                                 type="button"
                                 onClick={saveChanges}
                                 disabled={busy || productQuery.isLoading || !previewProduct}
-                                className="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-[#042014] disabled:cursor-not-allowed disabled:opacity-60"
+                                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition disabled:cursor-not-allowed disabled:opacity-60"
                             >
                                 {saveMutation.isPending ? "Saving Draft..." : "Save Draft"}
                             </button>
@@ -554,7 +554,7 @@ export default function AdminLabEditorPage() {
                                 type="button"
                                 onClick={publishChanges}
                                 disabled={busy || productQuery.isLoading || !previewProduct || !previewProduct.has_unpublished_changes}
-                                className="rounded-xl border border-[#2f5ca8] bg-[#123d79] px-4 py-2 text-sm font-semibold text-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+                                className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition disabled:cursor-not-allowed disabled:opacity-60"
                             >
                                 {publishMutation.isPending ? "Publishing..." : "Publish"}
                             </button>
@@ -562,49 +562,49 @@ export default function AdminLabEditorPage() {
                     </div>
 
                     {feedback && (
-                        <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/30 px-3 py-2 text-sm text-emerald-200">
+                        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
                             {feedback}
                         </div>
                     )}
 
                     {errorMessage && (
-                        <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 px-3 py-2 text-sm text-rose-200">
+                        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                             {errorMessage}
                         </div>
                     )}
 
                     {productQuery.isLoading && (
-                        <div className="rounded-xl border border-[#2b416d] bg-[#102041] px-3 py-3 text-sm text-slate-300">
+                        <div className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-3 text-sm text-gray-500">
                             <Loader2 size={14} className="mr-2 inline animate-spin" /> Loading lab editor...
                         </div>
                     )}
 
                     {previewProduct && (
                         <>
-                            <div className="rounded-2xl border border-[#203864] bg-[#0b1834] p-4">
-                                <h2 className="text-xl font-semibold text-slate-100">General Information</h2>
+                            <div className="rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
+                                <h2 className="text-base font-semibold text-gray-900">General Information</h2>
                                 <div className="mt-3 grid gap-3 md:grid-cols-2">
-                                    <label className="space-y-1 text-sm text-slate-300">
+                                    <label className="space-y-1 text-sm text-gray-700">
                                         Product Label
                                         <input
                                             value={displayLabel}
                                             onChange={(event) => setDisplayLabel(event.target.value)}
-                                            className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100"
+                                            className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                         />
                                     </label>
-                                    <label className="space-y-1 text-sm text-slate-300">
+                                    <label className="space-y-1 text-sm text-gray-700">
                                         Skill Level
                                         <select
                                             value={skillLevel}
                                             onChange={(event) => setSkillLevel(event.target.value.toUpperCase())}
-                                            className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm font-semibold tracking-[0.04em] text-slate-100"
+                                            className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                         >
                                             {SKILL_LEVEL_OPTIONS.map((option) => (
                                                 <option key={option} value={option}>{option}</option>
                                             ))}
                                         </select>
                                     </label>
-                                    <label className="space-y-1 text-sm text-slate-300">
+                                    <label className="space-y-1 text-sm text-gray-700">
                                         Category
                                         <select
                                             value={isNewCategory ? "__NEW__" : displayCategory}
@@ -618,7 +618,7 @@ export default function AdminLabEditorPage() {
                                                 setIsNewCategory(false);
                                                 setDisplayCategory(value);
                                             }}
-                                            className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100"
+                                            className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                         >
                                             {categoryOptions.map((option) => (
                                                 <option key={option} value={option}>{option}</option>
@@ -630,24 +630,24 @@ export default function AdminLabEditorPage() {
                                                 value={displayCategory}
                                                 onChange={(event) => setDisplayCategory(event.target.value)}
                                                 placeholder="Enter new category"
-                                                className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100"
+                                                className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                             />
                                         )}
                                     </label>
-                                    <label className="space-y-1 text-sm text-slate-300">
+                                    <label className="space-y-1 text-sm text-gray-700">
                                         Visibility Status
                                         <select
                                             value={marketplaceStatus}
                                             onChange={(event) => setMarketplaceStatus(event.target.value as "LIVE" | "OFFLINE")}
-                                            className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100"
+                                            className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                         >
                                             <option value="LIVE">LIVE</option>
                                             <option value="OFFLINE">OFFLINE</option>
                                         </select>
                                     </label>
-                                    <label className="md:col-span-2 space-y-2 rounded-xl border border-[#2c426e] bg-[#101e3b] px-3 py-3 text-sm text-slate-200">
-                                        <span className="text-sm font-semibold text-slate-100">Featured Lab</span>
-                                        <span className="block text-xs text-slate-400">
+                                    <label className="md:col-span-2 space-y-2 rounded-lg border border-gray-100 bg-gray-50 px-3 py-3 text-sm text-gray-700">
+                                        <span className="text-sm font-semibold text-gray-900">Featured Lab</span>
+                                        <span className="block text-xs text-gray-500">
                                             Enable to surface this lab in the Featured Labs section on marketplace.
                                         </span>
                                         <span className="mt-1 inline-flex items-center gap-2">
@@ -655,9 +655,9 @@ export default function AdminLabEditorPage() {
                                                 type="checkbox"
                                                 checked={isFeatured}
                                                 onChange={(event) => setIsFeatured(event.target.checked)}
-                                                className="h-4 w-4 rounded border-[#35598f] bg-[#111f3d] text-[#2f84ff] focus:ring-[#2f84ff]"
+                                                className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
                                             />
-                                            <span className="text-sm font-medium text-slate-100">
+                                            <span className="text-sm font-medium text-gray-700">
                                                 {isFeatured ? "Featured" : "Not featured"}
                                             </span>
                                         </span>
@@ -665,85 +665,85 @@ export default function AdminLabEditorPage() {
                                 </div>
                             </div>
 
-                            <div className="rounded-2xl border border-[#203864] bg-[#0b1834] p-4">
-                                <h2 className="text-xl font-semibold text-slate-100">Pricing & Logic</h2>
+                            <div className="rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
+                                <h2 className="text-base font-semibold text-gray-900">Pricing &amp; Logic</h2>
                                 <div className="mt-3 grid gap-3 md:grid-cols-2">
-                                    <label className="space-y-1 text-sm text-slate-300">
+                                    <label className="space-y-1 text-sm text-gray-700">
                                         Total Lab Price (USD)
                                         <input
                                             value={totalPriceUsd}
                                             onChange={(event) => setTotalPriceUsd(event.target.value)}
-                                            className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100"
+                                            className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                         />
                                     </label>
-                                    <label className="space-y-1 text-sm text-slate-300">
+                                    <label className="space-y-1 text-sm text-gray-700">
                                         Default Duration (Days)
                                         <input
                                             type="number"
                                             min={1}
                                             value={defaultDurationDays}
                                             onChange={(event) => setDefaultDurationDays(Number.parseInt(event.target.value || "1", 10))}
-                                            className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100"
+                                            className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                         />
                                     </label>
                                 </div>
-                                <div className="mt-3 rounded-xl border border-[#2c426e] bg-[#101e3b] px-3 py-2">
-                                    <p className="text-xs uppercase tracking-[0.1em] text-slate-400">Auto-calculated for Extensions</p>
-                                    <p className="mt-1 text-sm font-semibold text-slate-100">{formatUsd(computedPerDayCostUsd)} per day</p>
-                                    <p className="mt-1 text-xs text-slate-500">
+                                <div className="mt-3 rounded-lg border border-gray-100 bg-gray-50 px-3 py-2">
+                                    <p className="text-xs uppercase tracking-[0.1em] text-gray-400">Auto-calculated for Extensions</p>
+                                    <p className="mt-1 text-sm font-semibold text-gray-900">{formatUsd(computedPerDayCostUsd)} per day</p>
+                                    <p className="mt-1 text-xs text-gray-500">
                                         Computed from total package price ÷ default duration and used by extension checkout.
                                     </p>
                                 </div>
                             </div>
 
-                            <div className="rounded-2xl border border-[#203864] bg-[#0b1834] p-4">
-                                <h2 className="text-xl font-semibold text-slate-100">Content Blocks</h2>
+                            <div className="rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
+                                <h2 className="text-base font-semibold text-gray-900">Content Blocks</h2>
                                 <div className="mt-3 space-y-3">
-                                    <label className="space-y-1 text-sm text-slate-300">
+                                    <label className="space-y-1 text-sm text-gray-700">
                                         About this Lab
                                         <textarea
                                             value={about}
                                             onChange={(event) => setAbout(event.target.value)}
                                             rows={4}
-                                            className="w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 py-2 text-sm text-slate-100"
+                                            className="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                         />
                                     </label>
-                                    <label className="space-y-1 text-sm text-slate-300">
+                                    <label className="space-y-1 text-sm text-gray-700">
                                         Technical Specs (one per line)
                                         <textarea
                                             value={technicalSpecsText}
                                             onChange={(event) => setTechnicalSpecsText(event.target.value)}
                                             rows={5}
-                                            className="w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 py-2 text-sm text-slate-100"
+                                            className="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                         />
                                     </label>
-                                    <label className="space-y-1 text-sm text-slate-300">
+                                    <label className="space-y-1 text-sm text-gray-700">
                                         What you will learn (one per line)
                                         <textarea
                                             value={learningOutcomesText}
                                             onChange={(event) => setLearningOutcomesText(event.target.value)}
                                             rows={5}
-                                            className="w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 py-2 text-sm text-slate-100"
+                                            className="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                         />
                                     </label>
                                 </div>
                             </div>
 
-                            <div className="rounded-2xl border border-[#203864] bg-[#0b1834] p-4">
-                                <h2 className="text-xl font-semibold text-slate-100">Media Assets</h2>
+                            <div className="rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
+                                <h2 className="text-base font-semibold text-gray-900">Media Assets</h2>
                                 <div className="mt-3 space-y-3">
-                                    <label className="space-y-1 text-sm text-slate-300">
+                                    <label className="space-y-1 text-sm text-gray-700">
                                         External Image URL
                                         <input
                                             value={thumbnailUrl}
                                             onChange={(event) => setThumbnailUrl(event.target.value)}
                                             placeholder="https://..."
-                                            className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100"
+                                            className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                         />
                                     </label>
 
                                     <div className="grid gap-2 md:grid-cols-2">
-                                        <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 py-2 text-sm font-semibold text-slate-100 hover:border-[#4c6fb3]">
+                                        <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition">
                                             <UploadCloud size={14} />
                                             Upload Image
                                             <input type="file" accept="image/*" className="hidden" onChange={onImageFileSelected} />
@@ -753,43 +753,43 @@ export default function AdminLabEditorPage() {
                                             type="button"
                                             onClick={autoGenerateImage}
                                             disabled={autoGenerateMutation.isPending}
-                                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 py-2 text-sm font-semibold text-slate-100 hover:border-[#4c6fb3] disabled:cursor-not-allowed disabled:opacity-60"
+                                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition disabled:cursor-not-allowed disabled:opacity-60"
                                         >
                                             {autoGenerateMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
                                             Autogenerate
                                         </button>
                                     </div>
 
-                                    <label className="space-y-1 text-sm text-slate-300">
+                                    <label className="space-y-1 text-sm text-gray-700">
                                         Autogenerate Style Hint
                                         <input
                                             value={styleHint}
                                             onChange={(event) => setStyleHint(event.target.value)}
                                             placeholder="enterprise data center, neon ambient, realistic"
-                                            className="h-11 w-full rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 text-sm text-slate-100"
+                                            className="mt-1 h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                         />
                                     </label>
                                 </div>
                             </div>
 
-                            <div className="rounded-2xl border border-[#203864] bg-[#0b1834] p-4">
-                                <h2 className="text-xl font-semibold text-slate-100">UNL Topology File</h2>
-                                <p className="mt-1 text-sm text-slate-400">
+                            <div className="rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
+                                <h2 className="text-base font-semibold text-gray-900">UNL Topology File</h2>
+                                <p className="mt-1 text-sm text-gray-500">
                                     Upload the EVE-NG UNL topology file. The lab_name will be auto-updated from the filename.
                                 </p>
                                 <div className="mt-3 space-y-3">
                                     {productQuery.data?.unl_file && (
-                                        <div className="rounded-xl border border-[#2c426e] bg-[#101e3b] px-3 py-2">
+                                        <div className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2">
                                             <div className="flex items-center justify-between">
                                                 <div className="flex flex-col">
-                                                    <span className="text-sm font-semibold text-slate-100">Current File</span>
-                                                    <span className="text-xs text-slate-400">{productQuery.data.lab_name}</span>
+                                                    <span className="text-sm font-semibold text-gray-900">Current File</span>
+                                                    <span className="text-xs text-gray-500">{productQuery.data.lab_name}</span>
                                                 </div>
                                                 <a
                                                     href={productQuery.data.unl_file}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="rounded-lg bg-[#1a3a6e] px-3 py-1.5 text-xs font-semibold text-slate-100 hover:bg-[#234a8a]"
+                                                    className="rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition"
                                                 >
                                                     Download
                                                 </a>
@@ -797,7 +797,7 @@ export default function AdminLabEditorPage() {
                                         </div>
                                     )}
 
-                                    <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#2c426e] bg-[#111f3d] px-3 py-2 text-sm font-semibold text-slate-100 hover:border-[#4c6fb3]">
+                                    <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition">
                                         <UploadCloud size={14} />
                                         Upload UNL File
                                         <input
@@ -810,43 +810,43 @@ export default function AdminLabEditorPage() {
                                     </label>
 
                                     {unlUploadMutation.isPending && (
-                                        <p className="text-sm text-slate-400">Uploading...</p>
+                                        <p className="text-sm text-gray-500">Uploading...</p>
                                     )}
                                 </div>
                             </div>
 
-                            <div className="rounded-2xl border border-[#203864] bg-[#0b1834] p-4">
-                                <h2 className="text-xl font-semibold text-slate-100">Lab Lifecycle Timeline</h2>
-                                <p className="mt-1 text-sm text-slate-400">
+                            <div className="rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
+                                <h2 className="text-base font-semibold text-gray-900">Lab Lifecycle Timeline</h2>
+                                <p className="mt-1 text-sm text-gray-500">
                                     Tracks status changes and configuration updates such as price and duration updates.
                                 </p>
                                 <div className="mt-3 space-y-3">
                                     {lifecycleTimeline.length === 0 && (
-                                        <p className="text-sm text-slate-400">No lifecycle events found for this lab yet.</p>
+                                        <p className="text-sm text-gray-400">No lifecycle events found for this lab yet.</p>
                                     )}
                                     {lifecycleTimeline.map((entry) => (
-                                        <div key={entry.id} className="rounded-xl border border-[#2c426e] bg-[#101e3b] px-3 py-2">
+                                        <div key={entry.id} className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2">
                                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                                <p className="text-sm font-semibold text-slate-100">{timelineTitle(entry)}</p>
+                                                <p className="text-sm font-semibold text-gray-900">{timelineTitle(entry)}</p>
                                                 <span
                                                     className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.1em] ${
                                                         entry.to_status === "LIVE"
-                                                            ? "border-emerald-400/60 bg-emerald-950/40 text-emerald-200"
-                                                            : "border-amber-400/60 bg-amber-950/40 text-amber-200"
+                                                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                                            : "border-amber-200 bg-amber-50 text-amber-700"
                                                     }`}
                                                 >
                                                     {entry.to_status}
                                                 </span>
                                             </div>
-                                            <p className="mt-1 text-xs text-slate-400">{new Date(entry.occurred_at).toLocaleString()}</p>
+                                            <p className="mt-1 text-xs text-gray-400">{new Date(entry.occurred_at).toLocaleString()}</p>
                                             {(entry.actor_email || entry.note) && (
-                                                <p className="mt-1 text-xs text-slate-500">
+                                                <p className="mt-1 text-xs text-gray-500">
                                                     {entry.actor_email ? `By ${entry.actor_email}` : "System"}
                                                     {entry.note ? ` · ${entry.note}` : ""}
                                                 </p>
                                             )}
                                             {entry.changes.length > 0 && (
-                                                <div className="mt-2 space-y-1 rounded-lg border border-[#2b416d] bg-[#0f1d39] px-2.5 py-2 text-xs text-slate-300">
+                                                <div className="mt-2 space-y-1 rounded-lg border border-gray-100 bg-white px-2.5 py-2 text-xs text-gray-700">
                                                     {entry.changes.map((change) => (
                                                         <p key={`${entry.id}-${change.field}`}>
                                                             {change.label}: {change.from_value} {"->"} {change.to_value}
@@ -862,13 +862,13 @@ export default function AdminLabEditorPage() {
                     )}
                 </section>
 
-                <aside className="space-y-4 rounded-2xl border border-[#1f3158] bg-[#0c1836] p-5 xl:sticky xl:top-24 xl:self-start">
-                    <h2 className="text-xl font-semibold text-slate-100">Marketplace Preview</h2>
+                <aside className="space-y-4 rounded-2xl border border-gray-100 bg-white shadow-sm p-5 xl:sticky xl:top-24 xl:self-start">
+                    <h2 className="text-base font-semibold text-gray-900">Marketplace Preview</h2>
                     {!previewProduct && (
-                        <p className="text-sm text-slate-400">Load a product to preview.</p>
+                        <p className="text-sm text-gray-400">Load a product to preview.</p>
                     )}
                     {previewProduct && (
-                        <article className="overflow-hidden rounded-2xl border border-[#203864] bg-[#0b1834]">
+                        <article className="overflow-hidden rounded-xl border border-gray-100 bg-gray-50">
                             <div
                                 className="h-44 bg-cover bg-center"
                                 style={{
@@ -877,32 +877,32 @@ export default function AdminLabEditorPage() {
                             />
                             <div className="space-y-3 p-4">
                                 <div className="flex items-center justify-between gap-2">
-                                    <span className="rounded-full bg-[#0e223f] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-200">
+                                    <span className="rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-700">
                                         {(previewProduct.display_label || labelForProductType(previewProduct.product_type)).toUpperCase()}
                                     </span>
                                     <span
                                         className={`rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] ${
                                             previewProduct.marketplace_status === "OFFLINE"
-                                                ? "border border-amber-400/50 bg-amber-950/70 text-amber-200"
-                                                : "border border-emerald-500/40 bg-emerald-950/30 text-emerald-200"
+                                                ? "border border-amber-200 bg-amber-50 text-amber-700"
+                                                : "border border-emerald-200 bg-emerald-50 text-emerald-700"
                                         }`}
                                     >
                                         {previewProduct.marketplace_status}
                                     </span>
                                 </div>
-                                <p className="text-sm text-emerald-300">
+                                <p className="text-sm text-indigo-600">
                                     {previewProduct.display_category || labelForProductType(previewProduct.product_type)}
                                 </p>
-                                <h3 className="text-3xl font-semibold leading-tight text-slate-100">{previewProduct.name}</h3>
-                                <p className="text-sm text-slate-300">
+                                <h3 className="text-2xl font-semibold leading-tight text-gray-900">{previewProduct.name}</h3>
+                                <p className="text-sm text-gray-500">
                                     {previewProduct.about || previewProduct.description || "No description added yet."}
                                 </p>
-                                <div className="rounded-xl border border-[#2b416d] bg-[#102041] p-3">
-                                    <p className="text-xs uppercase tracking-[0.12em] text-slate-500">Package Price</p>
-                                    <p className="mt-1 text-2xl font-bold text-slate-100">
+                                <div className="rounded-lg border border-gray-100 bg-white p-3">
+                                    <p className="text-xs uppercase tracking-[0.12em] text-gray-400">Package Price</p>
+                                    <p className="mt-1 text-2xl font-bold text-gray-900">
                                         {formatUsd(totalPriceUsd)}
                                     </p>
-                                    <p className="text-xs text-slate-400">
+                                    <p className="text-xs text-gray-500">
                                         {formatUsd(computedPerDayCostUsd)} per day (auto) · default {previewProduct.default_duration_days} day(s)
                                     </p>
                                 </div>

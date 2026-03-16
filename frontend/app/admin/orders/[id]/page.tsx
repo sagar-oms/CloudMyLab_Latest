@@ -352,7 +352,7 @@ function readAccessFields(primaryItem: OrderItem | null | undefined): Array<{
         {
             key: "lab",
             title: "Lab",
-            accent: "border-[#355a91] bg-[#102349]",
+            accent: "border-gray-200 bg-gray-50",
             fields: [
                 {
                     key: "lab_access_url",
@@ -368,7 +368,7 @@ function readAccessFields(primaryItem: OrderItem | null | undefined): Array<{
         {
             key: "eveng",
             title: "EVE-NG",
-            accent: "border-cyan-500/35 bg-cyan-950/20",
+            accent: "border-cyan-200 bg-cyan-50",
             fields: [
                 { key: "eveng_base_url", label: "Base URL", value: asString(details?.eveng?.base_url) || "-" },
                 {
@@ -387,7 +387,7 @@ function readAccessFields(primaryItem: OrderItem | null | undefined): Array<{
         {
             key: "openstack",
             title: "OpenStack",
-            accent: "border-violet-500/35 bg-violet-950/20",
+            accent: "border-violet-200 bg-violet-50",
             fields: [
                 { key: "openstack_vm_id", label: "VM ID", value: asString(details?.openstack?.vm_id) || "-" },
                 { key: "openstack_vm_ip", label: "VM IP", value: asString(details?.openstack?.vm_ip) || "-" },
@@ -402,7 +402,7 @@ function readAccessFields(primaryItem: OrderItem | null | undefined): Array<{
         {
             key: "inuvika",
             title: "Inuvika",
-            accent: "border-emerald-500/35 bg-emerald-950/20",
+            accent: "border-emerald-200 bg-emerald-50",
             fields: [
                 { key: "inuvika_host", label: "Host", value: asString(details?.inuvika?.host) || "-" },
                 { key: "inuvika_base_api", label: "Base API", value: asString(details?.inuvika?.base_api) || "-" },
@@ -426,7 +426,7 @@ function readAccessFields(primaryItem: OrderItem | null | undefined): Array<{
         {
             key: "runner",
             title: "Runner",
-            accent: "border-amber-500/35 bg-amber-950/20",
+            accent: "border-amber-200 bg-amber-50",
             fields: [
                 { key: "runner_awx_job_id", label: "Runner Job ID", value: asString(details?.runner?.awx_job_id) || "-" },
                 { key: "runner_log_path", label: "Log Path", value: asString(details?.runner?.log_path) || "-" },
@@ -443,7 +443,7 @@ function readAccessFields(primaryItem: OrderItem | null | undefined): Array<{
             {
                 key: "pending",
                 title: "Access Details",
-                accent: "border-[#355a91] bg-[#102349]",
+                accent: "border-gray-200 bg-gray-50",
                 fields: [{ key: "pending", label: "Status", value: "Access credentials will appear once provisioning completes." }],
             },
         ];
@@ -454,28 +454,28 @@ function readAccessFields(primaryItem: OrderItem | null | undefined): Array<{
 
 function timelineDot(state: string) {
     if (state === "SUPPORT_QA" || state === "READY_FOR_DELIVERY" || state === "ACTIVE") {
-        return <CheckCircle2 size={16} className="text-[#4b9bff]" />;
+        return <CheckCircle2 size={16} className="text-indigo-600" />;
     }
     if (state === "QA_FAILED" || state === "FAILED" || state === "DESTROY_FAILED" || state === "CANCELLED") {
-        return <AlertTriangle size={16} className="text-rose-300" />;
+        return <AlertTriangle size={16} className="text-red-500" />;
     }
-    return <Circle size={14} className="text-[#6fa2ff]" />;
+    return <Circle size={14} className="text-gray-400" />;
 }
 
 function logLevelClass(level: InspectionLogLevel): string {
     if (level === "error") {
-        return "text-rose-300";
+        return "text-red-600";
     }
     if (level === "warning") {
-        return "text-amber-300";
+        return "text-amber-600";
     }
     if (level === "success") {
-        return "text-emerald-300";
+        return "text-emerald-600";
     }
     if (level === "debug") {
-        return "text-violet-300";
+        return "text-violet-600";
     }
-    return "text-sky-300";
+    return "text-indigo-600";
 }
 
 function logBadgeVariant(level: InspectionLogLevel): "primary" | "success" | "warning" | "error" | "default" {
@@ -717,6 +717,7 @@ export default function QAWorkbenchPage() {
             return response.data;
         },
     });
+
     const regenerateGuideMutation = useMutation({
         mutationFn: async (outputFormat: GuideOutputFormat) => {
             const response = await api.post<AccessGuideRegenerateResponse>(
@@ -870,10 +871,10 @@ export default function QAWorkbenchPage() {
     const qaTemplatePreview = order?.qa_template_preview ?? [];
     const orderLogs = logsQuery.data;
     const logTabMeta: Record<InspectionLogChannel, { label: string; accent: string; dot: string; count: number }> = {
-        awx: { label: "AWX Job Logs", accent: "text-cyan-300", dot: "bg-cyan-300", count: orderLogs?.awx.length ?? 0 },
-        stripe: { label: "Stripe Webhooks", accent: "text-emerald-300", dot: "bg-emerald-300", count: orderLogs?.stripe.length ?? 0 },
-        api: { label: "API Events", accent: "text-violet-300", dot: "bg-violet-300", count: orderLogs?.api.length ?? 0 },
-        system: { label: "System Signals", accent: "text-amber-300", dot: "bg-amber-300", count: orderLogs?.system.length ?? 0 },
+        awx: { label: "AWX Job Logs", accent: "text-cyan-600", dot: "bg-cyan-500", count: orderLogs?.awx.length ?? 0 },
+        stripe: { label: "Stripe Webhooks", accent: "text-emerald-600", dot: "bg-emerald-500", count: orderLogs?.stripe.length ?? 0 },
+        api: { label: "API Events", accent: "text-violet-600", dot: "bg-violet-500", count: orderLogs?.api.length ?? 0 },
+        system: { label: "System Signals", accent: "text-amber-600", dot: "bg-amber-500", count: orderLogs?.system.length ?? 0 },
     };
     const activeLogEntries = useMemo<InspectionLogEntry[]>(() => {
         if (!orderLogs) {
@@ -906,10 +907,11 @@ export default function QAWorkbenchPage() {
             new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
         ));
     }, [order]);
+
     if (!authReady) {
         return (
             <DashboardLayout role="L1_SUPPORT">
-                <div className="mx-auto max-w-7xl rounded-2xl border border-[#263a67] bg-[#0e1a37] p-6 text-slate-300">
+                <div className="mx-auto max-w-7xl rounded-2xl border border-gray-100 bg-white shadow-sm p-6 text-gray-500">
                     Initializing staff session...
                 </div>
             </DashboardLayout>
@@ -919,9 +921,9 @@ export default function QAWorkbenchPage() {
     if (!hasToken) {
         return (
             <DashboardLayout role="L1_SUPPORT">
-                <div className="mx-auto max-w-7xl rounded-2xl border border-[#263a67] bg-[#0e1a37] p-6 text-slate-300">
+                <div className="mx-auto max-w-7xl rounded-2xl border border-gray-100 bg-white shadow-sm p-6 text-gray-700">
                     <p className="text-sm">You are not signed in. Use staff login to access QA workbench.</p>
-                    <Link href="/auth/staff-login" className="mt-3 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white">
+                    <Link href="/auth/staff-login" className="mt-3 inline-flex rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-sm font-medium text-white">
                         Go To Staff Login
                     </Link>
                 </div>
@@ -932,7 +934,7 @@ export default function QAWorkbenchPage() {
     if (!isStaff) {
         return (
             <DashboardLayout role="L1_SUPPORT">
-                <div className="mx-auto max-w-7xl rounded-2xl border border-rose-500/40 bg-rose-950/30 p-6 text-rose-200">
+                <div className="mx-auto max-w-7xl border border-red-200 bg-red-50 text-red-700 rounded-lg px-4 py-3">
                     This account cannot access support workbench.
                 </div>
             </DashboardLayout>
@@ -942,14 +944,14 @@ export default function QAWorkbenchPage() {
     return (
         <DashboardLayout role="L1_SUPPORT">
             <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
-                <header className="rounded-2xl border border-[#1f3158] bg-[#0b1733]/95 px-5 py-4">
+                <header className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm px-5 py-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-2 text-sm text-slate-400">
-                            <Link href="/admin/queue" className="hover:text-white">
+                        <div className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
+                            <Link href="/admin/queue" className="hover:text-gray-900">
                                 Queue
                             </Link>
                             <ChevronRight size={14} />
-                            <span className="text-slate-100">{order ? `Order ${formatOrderRef(order.id)}` : "Order"}</span>
+                            <span className="text-gray-900">{order ? `Order ${formatOrderRef(order.id)}` : "Order"}</span>
                             {order && <StatusBadge status={order.state} variant={statusVariant(order.state)} />}
                         </div>
 
@@ -962,7 +964,7 @@ export default function QAWorkbenchPage() {
                                     void auditQuery.refetch();
                                     void logsQuery.refetch();
                                 }}
-                                className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#2b4574] bg-[#102349] px-3 text-sm font-semibold text-slate-200"
+                                className="border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 rounded-lg px-3 py-1.5 text-sm font-medium inline-flex items-center gap-2"
                             >
                                 <RefreshCcw size={15} className={cn((detailQuery.isFetching || awxJobsQuery.isFetching) && "animate-spin")} />
                                 Refresh
@@ -976,7 +978,7 @@ export default function QAWorkbenchPage() {
                                             onClick={() => {
                                                 void submitRetry("FAILED_STEP");
                                             }}
-                                            className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#3868ab] bg-[#123d79] px-3 text-sm font-semibold text-[#a6c6ff] disabled:opacity-50"
+                                            className="border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 rounded-lg px-3 py-1.5 text-sm font-medium inline-flex items-center gap-2 disabled:opacity-50"
                                         >
                                             <Wrench size={15} />
                                             Retry Failed Step
@@ -988,7 +990,7 @@ export default function QAWorkbenchPage() {
                                         onClick={() => {
                                             void submitRetry("FULL_RETRY");
                                         }}
-                                        className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#2b4574] bg-[#132a53] px-3 text-sm font-semibold text-[#8fb9ff] disabled:opacity-50"
+                                        className="border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 rounded-lg px-3 py-1.5 text-sm font-medium inline-flex items-center gap-2 disabled:opacity-50"
                                     >
                                         <TerminalSquare size={15} />
                                         Retry Full
@@ -1002,7 +1004,7 @@ export default function QAWorkbenchPage() {
                                     onClick={() => {
                                         void submitCancel();
                                     }}
-                                    className="inline-flex h-10 items-center gap-2 rounded-lg border border-rose-500/50 bg-rose-950/40 px-3 text-sm font-semibold text-rose-300 disabled:opacity-50"
+                                    className="border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg px-3 py-1.5 text-sm font-medium inline-flex items-center gap-2 disabled:opacity-50"
                                 >
                                     <XCircle size={15} />
                                     Cancel
@@ -1016,10 +1018,10 @@ export default function QAWorkbenchPage() {
                                     void submitDeliver();
                                 }}
                                 className={cn(
-                                    "inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold",
+                                    "inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm font-medium",
                                     order?.state === "ACTIVE" || order?.state === "EXTENDED"
-                                        ? "border border-emerald-500/50 bg-emerald-950/40 text-emerald-300 cursor-not-allowed"
-                                        : "bg-[#2563eb] text-white disabled:cursor-not-allowed disabled:bg-[#22375d] disabled:text-slate-400"
+                                        ? "border border-emerald-200 bg-emerald-50 text-emerald-700 cursor-not-allowed"
+                                        : "bg-indigo-600 hover:bg-indigo-700 text-white disabled:cursor-not-allowed disabled:opacity-50"
                                 )}
                             >
                                 <ShieldCheck size={15} />
@@ -1028,26 +1030,26 @@ export default function QAWorkbenchPage() {
                         </div>
                     </div>
                     {actionFeedback && (
-                        <p className="mt-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">
+                        <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
                             {actionFeedback}
                         </p>
                     )}
                     {actionErrorMessage && (
-                        <p className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">
+                        <p className="mt-3 border border-red-200 bg-red-50 text-red-700 rounded-lg px-3 py-2 text-sm">
                             {actionErrorMessage}
                         </p>
                     )}
                 </header>
 
                 {detailQuery.isLoading && (
-                    <section className="rounded-2xl border border-[#1f3158] bg-[#0c1836] p-6 text-sm text-slate-300">
+                    <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-6 text-sm text-gray-500">
                         <Loader2 className="mr-2 inline animate-spin" size={16} />
                         Loading order workbench...
                     </section>
                 )}
 
                 {detailQuery.isError && (
-                    <section className="rounded-2xl border border-rose-500/40 bg-rose-950/30 p-6 text-sm text-rose-200">
+                    <section className="border border-red-200 bg-red-50 text-red-700 rounded-lg px-4 py-3 text-sm">
                         Failed to load order details. Please verify order ID and staff permissions.
                     </section>
                 )}
@@ -1056,56 +1058,56 @@ export default function QAWorkbenchPage() {
                     <>
                         <div className="grid gap-6 xl:grid-cols-[0.98fr_1.42fr_0.78fr_0.78fr] xl:items-stretch">
                             <aside className="space-y-4 xl:h-[calc(100vh-220px)] xl:overflow-y-auto xl:pr-1">
-                                <section className="rounded-2xl border border-[#1f3158] bg-[#0c1836] p-3.5">
-                                    <h2 className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.11em] text-slate-400">
+                                <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-3.5">
+                                    <h2 className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.11em] text-gray-400">
                                         <UserRound size={14} />
                                         Customer Details
                                     </h2>
-                                    <div className="mt-2.5 divide-y divide-[#203256]">
+                                    <div className="mt-2.5 divide-y divide-gray-50">
                                         <div className="flex items-center justify-between gap-2 py-1.5">
-                                            <span className="text-[11px] text-slate-400">Name</span>
-                                            <span className="text-right text-[13px] font-semibold leading-tight text-slate-100">
+                                            <span className="text-[11px] text-gray-400">Name</span>
+                                            <span className="text-right text-[13px] font-semibold leading-tight text-gray-900">
                                                 {formatName(order.customer)}
                                             </span>
                                         </div>
                                         <div className="flex items-center justify-between gap-2 py-1.5">
-                                            <span className="text-[11px] text-slate-400">Email</span>
-                                            <span className="text-right text-[13px] leading-tight text-slate-200">{order.customer.email}</span>
+                                            <span className="text-[11px] text-gray-400">Email</span>
+                                            <span className="text-right text-[13px] leading-tight text-gray-700">{order.customer.email}</span>
                                         </div>
                                         <div className="flex items-center justify-between gap-2 py-1.5">
-                                            <span className="text-[11px] text-slate-400">Role</span>
-                                            <span className="rounded-md border border-[#325a95] bg-[#123264] px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-[#88b2ff]">
+                                            <span className="text-[11px] text-gray-400">Role</span>
+                                            <span className="rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-indigo-600">
                                                 CUSTOMER
                                             </span>
                                         </div>
                                     </div>
                                 </section>
 
-                                <section className="rounded-2xl border border-[#1f3158] bg-[#0c1836] p-3.5">
-                                    <h2 className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.11em] text-slate-400">
+                                <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-3.5">
+                                    <h2 className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.11em] text-gray-400">
                                         <Clock3 size={14} />
                                         Lab Information
                                     </h2>
-                                    <div className="mt-2.5 divide-y divide-[#203256]">
+                                    <div className="mt-2.5 divide-y divide-gray-50">
                                         <div className="flex items-center justify-between gap-2 py-1.5">
-                                            <span className="text-[11px] text-slate-400">Product Name</span>
-                                            <span className="text-right text-[13px] font-semibold leading-tight text-slate-100">
+                                            <span className="text-[11px] text-gray-400">Product Name</span>
+                                            <span className="text-right text-[13px] font-semibold leading-tight text-gray-900">
                                                 {primaryItem?.product_name ?? "-"}
                                             </span>
                                         </div>
                                         <div className="flex items-center justify-between gap-2 py-1.5">
-                                            <span className="text-[11px] text-slate-400">Start Time</span>
-                                            <span className="text-right text-[13px] leading-tight text-slate-200">
+                                            <span className="text-[11px] text-gray-400">Start Time</span>
+                                            <span className="text-right text-[13px] leading-tight text-gray-700">
                                                 {formatDateTime(primaryItem?.start_time)}
                                             </span>
                                         </div>
                                         <div className="flex items-center justify-between gap-2 py-1.5">
-                                            <span className="text-[11px] text-slate-400">End Time</span>
-                                            <span className="text-right text-[13px] leading-tight text-slate-200">{formatDateTime(primaryItem?.end_time)}</span>
+                                            <span className="text-[11px] text-gray-400">End Time</span>
+                                            <span className="text-right text-[13px] leading-tight text-gray-700">{formatDateTime(primaryItem?.end_time)}</span>
                                         </div>
                                         <div className="flex items-center justify-between gap-2 py-1.5">
-                                            <span className="text-[11px] text-slate-400">Provisioning ID</span>
-                                            <span className="rounded-md border border-[#325a95] bg-[#123264] px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-[#88b2ff]">
+                                            <span className="text-[11px] text-gray-400">Provisioning ID</span>
+                                            <span className="rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-indigo-600">
                                                 {latestAwxJob ? `PRV-${latestAwxJob.awx_job_id}` : "N/A"}
                                             </span>
                                         </div>
@@ -1113,7 +1115,7 @@ export default function QAWorkbenchPage() {
                                     <div className="mt-2.5">
                                         <a
                                             href="#order-logs"
-                                            className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-[#2b4574] bg-[#122448] px-2.5 py-1.5 text-[11px] font-semibold text-slate-200"
+                                            className="border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 rounded-lg px-3 py-1.5 text-sm font-medium inline-flex h-8 w-full items-center justify-center gap-1.5"
                                         >
                                             <ExternalLink size={13} />
                                             Open AWX Job Log
@@ -1121,21 +1123,21 @@ export default function QAWorkbenchPage() {
                                     </div>
                                 </section>
 
-                                <section className="rounded-2xl border border-[#1f3158] bg-[#0c1836] p-3.5">
-                                    <h2 className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.11em] text-slate-400">
+                                <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-3.5">
+                                    <h2 className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.11em] text-gray-400">
                                         <ShieldCheck size={14} />
                                         Access Details
                                     </h2>
                                     <div className="mt-2.5 space-y-2">
                                         {accessSections.map((section) => (
                                             <article key={section.key} className={cn("rounded-lg border px-2.5 py-2", section.accent)}>
-                                                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-300">
+                                                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-gray-500">
                                                     {section.title}
                                                 </p>
                                                 <div className="mt-1.5 space-y-1.5">
                                                     {section.fields.map((field) => (
-                                                        <div key={field.key} className="rounded-md border border-[#2a406d] bg-[#0f1d3a] px-2 py-1.5">
-                                                            <p className="text-[9px] font-semibold uppercase tracking-[0.11em] text-slate-400">
+                                                        <div key={field.key} className="rounded-md border border-gray-200 bg-white px-2 py-1.5">
+                                                            <p className="text-[9px] font-semibold uppercase tracking-[0.11em] text-gray-400">
                                                                 {field.label}
                                                             </p>
                                                             {field.href ? (
@@ -1143,13 +1145,13 @@ export default function QAWorkbenchPage() {
                                                                     href={field.href}
                                                                     target="_blank"
                                                                     rel="noreferrer"
-                                                                    className="mt-0.5 inline-flex items-center gap-1.5 text-[11px] font-semibold leading-tight text-[#8fb9ff] hover:underline"
+                                                                    className="mt-0.5 inline-flex items-center gap-1.5 text-[11px] font-semibold leading-tight text-indigo-600 hover:underline"
                                                                 >
                                                                     <span className="line-clamp-1">{field.value}</span>
                                                                     <ExternalLink size={11} />
                                                                 </a>
                                                             ) : (
-                                                                <p className="mt-0.5 line-clamp-2 text-[11px] font-semibold leading-tight text-slate-100">
+                                                                <p className="mt-0.5 line-clamp-2 text-[11px] font-semibold leading-tight text-gray-700">
                                                                     {field.value}
                                                                 </p>
                                                             )}
@@ -1161,19 +1163,19 @@ export default function QAWorkbenchPage() {
                                     </div>
                                 </section>
 
-                                <section className="rounded-2xl border border-[#1f3158] bg-[#0c1836] p-3.5">
-                                    <h2 className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.11em] text-slate-400">
+                                <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-3.5">
+                                    <h2 className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.11em] text-gray-400">
                                         <TerminalSquare size={14} />
                                         Access Guide
                                     </h2>
                                     <div className="mt-2.5 space-y-2">
                                         {productDetailQuery.isLoading && (
-                                            <p className="rounded-lg border border-[#274a82] bg-[#102349] px-2.5 py-2 text-[12px] text-slate-300">
+                                            <p className="rounded-xl border border-gray-200 bg-gray-50 px-2.5 py-2 text-[12px] text-gray-500">
                                                 Loading guide links...
                                             </p>
                                         )}
                                         {!productDetailQuery.isLoading && guideLinks.length === 0 && (
-                                            <p className="rounded-lg border border-dashed border-[#2f548b] bg-[#102349] px-2.5 py-2 text-[12px] text-slate-300">
+                                            <p className="rounded-lg border border-dashed border-gray-200 bg-gray-50 px-2.5 py-2 text-[12px] text-gray-500">
                                                 No guide links found in product metadata.
                                             </p>
                                         )}
@@ -1183,13 +1185,13 @@ export default function QAWorkbenchPage() {
                                                 href={guide.url}
                                                 target="_blank"
                                                 rel="noreferrer"
-                                                className="flex items-start justify-between gap-2 rounded-lg border border-[#274a82] bg-[#102349] px-2.5 py-2 transition hover:border-[#3a67aa]"
+                                                className="flex items-start justify-between gap-2 rounded-xl border border-gray-200 bg-gray-50 px-2.5 py-2 transition hover:border-gray-300"
                                             >
                                                 <div>
-                                                    <p className="text-[12px] font-semibold text-slate-100">{guide.label}</p>
-                                                    <p className="mt-0.5 text-[11px] text-slate-400">{guide.helper}</p>
+                                                    <p className="text-[12px] font-semibold text-gray-900">{guide.label}</p>
+                                                    <p className="mt-0.5 text-[11px] text-gray-500">{guide.helper}</p>
                                                 </div>
-                                                <ExternalLink size={12} className="mt-0.5 text-slate-400" />
+                                                <ExternalLink size={12} className="mt-0.5 text-gray-400" />
                                             </a>
                                         ))}
                                     </div>
@@ -1198,7 +1200,7 @@ export default function QAWorkbenchPage() {
                                             type="button"
                                             onClick={() => regenerateGuideMutation.mutate("markdown")}
                                             disabled={regenerateGuideMutation.isPending}
-                                            className="inline-flex items-center justify-center rounded-lg border border-[#2f548b] bg-[#102349] px-2 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-[#3f68ab] disabled:opacity-50"
+                                            className="border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 rounded-lg px-2 py-1.5 text-[11px] font-medium inline-flex items-center justify-center disabled:opacity-50"
                                         >
                                             MD
                                         </button>
@@ -1206,7 +1208,7 @@ export default function QAWorkbenchPage() {
                                             type="button"
                                             onClick={() => regenerateGuideMutation.mutate("docx")}
                                             disabled={regenerateGuideMutation.isPending}
-                                            className="inline-flex items-center justify-center rounded-lg border border-[#2f548b] bg-[#102349] px-2 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-[#3f68ab] disabled:opacity-50"
+                                            className="border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 rounded-lg px-2 py-1.5 text-[11px] font-medium inline-flex items-center justify-center disabled:opacity-50"
                                         >
                                             DOCX
                                         </button>
@@ -1214,36 +1216,36 @@ export default function QAWorkbenchPage() {
                                             type="button"
                                             onClick={() => regenerateGuideMutation.mutate("pdf")}
                                             disabled={regenerateGuideMutation.isPending}
-                                            className="inline-flex items-center justify-center rounded-lg border border-[#2f548b] bg-[#102349] px-2 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-[#3f68ab] disabled:opacity-50"
+                                            className="border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 rounded-lg px-2 py-1.5 text-[11px] font-medium inline-flex items-center justify-center disabled:opacity-50"
                                         >
                                             PDF
                                         </button>
                                     </div>
                                     {guideGeneratedAt && (
-                                        <p className="mt-2 text-[11px] text-emerald-300">
+                                        <p className="mt-2 text-[11px] text-emerald-600">
                                             Guide generated at {formatDateTime(guideGeneratedAt)}.
                                         </p>
                                     )}
                                     {guideDownloadError && (
-                                        <p className="mt-2 text-[11px] text-rose-300">{guideDownloadError}</p>
+                                        <p className="mt-2 text-[11px] text-red-600">{guideDownloadError}</p>
                                     )}
                                 </section>
 
-                                <section className="rounded-2xl border border-[#284673] bg-[#0d1c3e] p-5">
-                                    <h2 className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-300">
+                                <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-5">
+                                    <h2 className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-gray-400">
                                         <TerminalSquare size={14} />
                                         Failure Recovery
                                     </h2>
                                     {!order.failure_recovery?.can_retry ? (
                                         <div className="mt-3 space-y-2">
-                                            <p className="text-sm text-slate-400">
+                                            <p className="text-sm text-gray-500">
                                                 {order.state === "DESTROY_FAILED"
                                                     ? "Automatic destroy retries are exhausted for this order."
                                                     : "No failed provisioning context available for retry actions."}
                                             </p>
                                             {order.state === "DESTROY_FAILED" && (
                                                 <>
-                                                    <p className="text-xs text-amber-300">
+                                                    <p className="text-xs text-amber-600">
                                                         Attempts: {order.failure_recovery.destroy_attempts}/{order.failure_recovery.destroy_max_attempts}
                                                         {" "}• Interval: {order.failure_recovery.destroy_retry_interval_minutes}m
                                                         {order.failure_recovery.next_destroy_retry_at
@@ -1251,44 +1253,44 @@ export default function QAWorkbenchPage() {
                                                             : ""}
                                                     </p>
                                                     {order.failure_recovery.last_error_message && (
-                                                        <p className="text-xs text-rose-200">
+                                                        <p className="text-xs text-red-600">
                                                             Last error: {order.failure_recovery.last_error_message}
                                                         </p>
                                                     )}
-                                                    <p className="text-xs text-cyan-200">{order.failure_recovery.recommended_action}</p>
+                                                    <p className="text-xs text-indigo-600">{order.failure_recovery.recommended_action}</p>
                                                 </>
                                             )}
                                         </div>
                                     ) : (
                                         <>
                                             <div className="mt-4 space-y-3">
-                                                <div className="rounded-lg border border-[#355a91] bg-[#102349] px-3 py-2">
-                                                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                                                <div className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2">
+                                                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-400">
                                                         Failed Step
                                                     </p>
-                                                    <p className="mt-1 text-sm font-semibold text-[#9dc5ff]">
+                                                    <p className="mt-1 text-sm font-semibold text-indigo-600">
                                                         {order.failure_recovery.last_failure_step?.replace(/_/g, " ") || "Unknown"}
                                                     </p>
                                                 </div>
                                                 {order.failure_recovery.last_error_message && (
-                                                    <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2">
-                                                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-rose-200">
+                                                    <div className="border border-red-200 bg-red-50 text-red-700 rounded-lg px-3 py-2">
+                                                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-red-600">
                                                             Last Error
                                                         </p>
-                                                        <p className="mt-1 text-sm text-rose-100">
+                                                        <p className="mt-1 text-sm text-red-700">
                                                             {order.failure_recovery.last_error_message}
                                                         </p>
                                                     </div>
                                                 )}
-                                                <div className="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-3 py-2">
-                                                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-cyan-200">
+                                                <div className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2">
+                                                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-indigo-600">
                                                         Recommended Action
                                                     </p>
-                                                    <p className="mt-1 text-sm text-cyan-100">
+                                                    <p className="mt-1 text-sm text-indigo-700">
                                                         {order.failure_recovery.recommended_action}
                                                     </p>
                                                 </div>
-                                                <p className="text-xs text-slate-400">{order.failure_recovery.scope_notice}</p>
+                                                <p className="text-xs text-gray-500">{order.failure_recovery.scope_notice}</p>
                                             </div>
                                             {isAdmin && order.state === "FAILED" && (
                                                 <div className="mt-4 grid gap-2">
@@ -1299,7 +1301,7 @@ export default function QAWorkbenchPage() {
                                                             onClick={() => {
                                                                 void submitRetry("FAILED_STEP");
                                                             }}
-                                                            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#3868ab] bg-[#123d79] px-3 text-sm font-semibold text-[#a6c6ff] disabled:opacity-50"
+                                                            className="border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 rounded-lg px-3 py-1.5 text-sm font-medium inline-flex h-10 items-center justify-center gap-2 disabled:opacity-50"
                                                         >
                                                             <Wrench size={15} />
                                                             Retry Failed Step
@@ -1311,7 +1313,7 @@ export default function QAWorkbenchPage() {
                                                         onClick={() => {
                                                             void submitRetry("FULL_RETRY");
                                                         }}
-                                                        className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-[#2b4574] bg-[#132a53] px-3 text-sm font-semibold text-[#8fb9ff] disabled:opacity-50"
+                                                        className="border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 rounded-lg px-3 py-1.5 text-sm font-medium inline-flex h-10 items-center justify-center gap-2 disabled:opacity-50"
                                                     >
                                                         <TerminalSquare size={15} />
                                                         Retry Full Workflow
@@ -1323,30 +1325,30 @@ export default function QAWorkbenchPage() {
                                 </section>
                             </aside>
 
-                            <section className="flex flex-col rounded-2xl border border-[#1f3158] bg-[#0c1836] p-0 xl:h-[calc(100vh-220px)]">
-                                <div className="flex items-center justify-between border-b border-[#1f3158] px-5 py-4">
+                            <section className="flex flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-0 xl:h-[calc(100vh-220px)]">
+                                <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
                                     <div>
-                                        <h2 className="text-base font-semibold tracking-tight text-white">QA Checklist Items</h2>
-                                        <p className="mt-1 text-xs text-slate-400">
+                                        <h2 className="text-base font-semibold text-gray-900">QA Checklist Items</h2>
+                                        <p className="mt-1 text-xs text-gray-500">
                                             Passed required: {order.qa_progress.passed_required}/{order.qa_progress.total_required}
                                         </p>
-                                        <div className="mt-2 h-1.5 w-44 overflow-hidden rounded-full bg-[#13284f]">
+                                        <div className="mt-2 h-1.5 w-44 overflow-hidden rounded-full bg-gray-100">
                                             <div
-                                                className="h-full rounded-full bg-[#2f8bff]"
+                                                className="h-full rounded-full bg-indigo-500"
                                                 style={{ width: `${qaCompletionPercent}%` }}
                                             />
                                         </div>
                                     </div>
                                     <div className="flex items-center gap-3">
-                                        <div className="inline-flex rounded-lg border border-[#2b4574] bg-[#102349] p-1">
+                                        <div className="inline-flex rounded-xl border border-gray-200 bg-gray-50 p-1">
                                             <button
                                                 type="button"
                                                 onClick={() => setQaDensity("comfortable")}
                                                 className={cn(
                                                     "rounded-md px-2.5 py-1 text-[11px] font-semibold",
                                                     qaDensity === "comfortable"
-                                                        ? "bg-[#1c4b90] text-white"
-                                                        : "text-slate-300 hover:text-white"
+                                                        ? "bg-white text-gray-900 shadow-sm"
+                                                        : "text-gray-500 hover:text-gray-700"
                                                 )}
                                             >
                                                 Comfortable
@@ -1357,14 +1359,14 @@ export default function QAWorkbenchPage() {
                                                 className={cn(
                                                     "rounded-md px-2.5 py-1 text-[11px] font-semibold",
                                                     qaDensity === "dense"
-                                                        ? "bg-[#1c4b90] text-white"
-                                                        : "text-slate-300 hover:text-white"
+                                                        ? "bg-white text-gray-900 shadow-sm"
+                                                        : "text-gray-500 hover:text-gray-700"
                                                 )}
                                             >
                                                 Dense
                                             </button>
                                         </div>
-                                        <p className="text-xs italic text-slate-400">Auto-saving notes locally...</p>
+                                        <p className="text-xs italic text-gray-400">Auto-saving notes locally...</p>
                                     </div>
                                 </div>
 
@@ -1373,7 +1375,7 @@ export default function QAWorkbenchPage() {
                                         <div className="px-5 py-6">
                                             {qaTemplatePreview.length > 0 ? (
                                                 <>
-                                                    <p className="text-sm text-slate-300">
+                                                    <p className="text-sm text-gray-700">
                                                         {checklistWaitingForSupportQA
                                                             ? "Checklist is configured for this product. Items become actionable once the order reaches SUPPORT_QA."
                                                             : "Checklist templates exist, but this order has not materialized checklist items yet. Refresh after state transition or review provisioning flow."}
@@ -1382,17 +1384,17 @@ export default function QAWorkbenchPage() {
                                                         {qaTemplatePreview.map((template) => (
                                                             <article
                                                                 key={`${template.product_id}-${template.checklist_key}`}
-                                                                className="rounded-lg border border-[#24406f] bg-[#102349] px-3 py-3"
+                                                                className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-3"
                                                             >
                                                                 <div className="flex flex-wrap items-start justify-between gap-2">
                                                                     <div>
-                                                                        <p className="text-sm font-semibold text-slate-100">{template.label}</p>
-                                                                        <p className="mt-1 text-xs text-slate-400">
+                                                                        <p className="text-sm font-semibold text-gray-900">{template.label}</p>
+                                                                        <p className="mt-1 text-xs text-gray-500">
                                                                             {template.description || "No additional checklist guidance."}
                                                                         </p>
                                                                     </div>
                                                                     {template.is_required && (
-                                                                        <span className="rounded-md border border-[#3b5e98] bg-[#173364] px-2 py-0.5 text-[11px] font-semibold text-[#8cb6ff]">
+                                                                        <span className="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-600">
                                                                             REQUIRED
                                                                         </span>
                                                                     )}
@@ -1402,11 +1404,11 @@ export default function QAWorkbenchPage() {
                                                     </div>
                                                 </>
                                             ) : (
-                                                <p className="text-sm text-slate-400">No checklist items found for this order.</p>
+                                                <p className="text-sm text-gray-500">No checklist items found for this order.</p>
                                             )}
                                             <Link
                                                 href={primaryItem?.product_id ? `/admin/qa-templates?product_id=${primaryItem.product_id}` : "/admin/qa-templates"}
-                                                className="mt-3 inline-flex items-center gap-2 rounded-md border border-[#2b4574] bg-[#102349] px-3 py-2 text-sm font-semibold text-[#8bb4ff]"
+                                                className="mt-3 inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-indigo-600 hover:bg-gray-50"
                                             >
                                                 Configure QA Templates
                                             </Link>
@@ -1421,22 +1423,22 @@ export default function QAWorkbenchPage() {
                                             <article
                                                 key={item.checklist_key}
                                                 className={cn(
-                                                    "border-b border-[#1f3158] px-4 transition-colors last:border-b-0",
+                                                    "border-b border-gray-50 px-4 transition-colors last:border-b-0",
                                                     qaIsDense ? "py-2.5" : "py-3.5",
-                                                    item.status === "PASSED" && "bg-emerald-500/8",
-                                                    item.status === "FAILED" && "bg-rose-500/12",
-                                                    item.status === "RESOLVED" && "bg-amber-500/5"
+                                                    item.status === "PASSED" && "bg-emerald-50/60",
+                                                    item.status === "FAILED" && "bg-red-50/60",
+                                                    item.status === "RESOLVED" && "bg-amber-50/40"
                                                 )}
                                             >
                                                 <div className="flex flex-wrap items-start justify-between gap-3">
                                                     <div>
                                                         <div className="flex items-center gap-2">
-                                                            <p className={cn("font-semibold tracking-tight text-white", qaIsDense ? "text-base" : "text-lg")}>
+                                                            <p className={cn("font-semibold tracking-tight text-gray-900", qaIsDense ? "text-base" : "text-lg")}>
                                                                 {item.label}
                                                             </p>
                                                             <StatusBadge status={item.status} variant={checklistStatusVariant(item.status)} />
                                                         </div>
-                                                        <p className={cn("mt-0.5 text-slate-300", qaIsDense ? "text-[11px]" : "text-xs")}>
+                                                        <p className={cn("mt-0.5 text-gray-500", qaIsDense ? "text-[11px]" : "text-xs")}>
                                                             {item.description || "No additional checklist guidance."}
                                                         </p>
                                                     </div>
@@ -1449,7 +1451,7 @@ export default function QAWorkbenchPage() {
                                                                 void submitComplete(item.checklist_key);
                                                             }}
                                                             className={cn(
-                                                                "inline-flex items-center justify-center rounded-md border border-emerald-500/70 bg-emerald-600 text-white shadow-[0_0_0_1px_rgba(16,185,129,0.2)] disabled:border-[#2b3f63] disabled:bg-[#25385b] disabled:text-slate-500 disabled:shadow-none",
+                                                                "inline-flex items-center justify-center rounded-md border border-emerald-300 bg-emerald-500 text-white disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-400",
                                                                 qaIsDense ? "h-7 w-7" : "h-8 w-8"
                                                             )}
                                                             aria-label={`Pass ${item.label}`}
@@ -1464,7 +1466,7 @@ export default function QAWorkbenchPage() {
                                                                 void submitFail(item.checklist_key);
                                                             }}
                                                             className={cn(
-                                                                "inline-flex items-center justify-center rounded-md border border-rose-500/70 bg-rose-600 text-white shadow-[0_0_0_1px_rgba(244,63,94,0.22)] disabled:border-[#2b3f63] disabled:bg-[#25385b] disabled:text-slate-500 disabled:shadow-none",
+                                                                "inline-flex items-center justify-center rounded-md border border-red-300 bg-red-500 text-white disabled:border-gray-200 disabled:bg-gray-100 disabled:text-gray-400",
                                                                 qaIsDense ? "h-7 w-7" : "h-8 w-8"
                                                             )}
                                                             aria-label={`Fail ${item.label}`}
@@ -1479,7 +1481,7 @@ export default function QAWorkbenchPage() {
                                                                 void submitResolve(item.checklist_key);
                                                             }}
                                                             className={cn(
-                                                                "inline-flex items-center justify-center rounded-md border border-[#395b94] bg-[#1f3d72] text-slate-100 disabled:border-[#2b3f63] disabled:bg-[#25385b] disabled:text-slate-500",
+                                                                "inline-flex items-center justify-center rounded-md border border-gray-200 bg-white text-gray-600 disabled:border-gray-100 disabled:bg-gray-50 disabled:text-gray-300",
                                                                 qaIsDense ? "h-7 w-7" : "h-8 w-8"
                                                             )}
                                                             aria-label={`Resolve ${item.label}`}
@@ -1492,7 +1494,7 @@ export default function QAWorkbenchPage() {
 
                                                 <div className={cn("grid gap-2 md:grid-cols-[1.5fr_0.9fr]", qaIsDense ? "mt-1.5" : "mt-2.5")}>
                                                     <div>
-                                                        <label className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                                                        <label className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-400">
                                                             Notes
                                                         </label>
                                                         <input
@@ -1501,23 +1503,23 @@ export default function QAWorkbenchPage() {
                                                             onChange={(event) => setDraft(item.checklist_key, event.target.value)}
                                                             placeholder={item.status === "FAILED" ? "Describe the failure..." : "Add optional notes"}
                                                             className={cn(
-                                                                "w-full rounded-md border bg-[#0f2348] px-3 text-slate-100 placeholder:text-slate-500 focus:outline-none",
+                                                                "w-full rounded-lg border bg-gray-50 px-3 text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition",
                                                                 qaIsDense ? "h-8 text-xs" : "h-9 text-sm",
-                                                                item.status === "FAILED" ? "border-rose-500/50" : "border-[#2b4574]"
+                                                                item.status === "FAILED" ? "border-red-300" : "border-gray-200"
                                                             )}
                                                         />
                                                     </div>
-                                                    <div className="rounded-md border border-[#2b4574] bg-[#0f2348] px-3 py-2">
-                                                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Checked By</p>
-                                                        <p className={cn("mt-1 font-semibold text-slate-200", qaIsDense ? "text-xs" : "text-sm")}>
+                                                    <div className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2">
+                                                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-400">Checked By</p>
+                                                        <p className={cn("mt-1 font-semibold text-gray-700", qaIsDense ? "text-xs" : "text-sm")}>
                                                             {item.checked_by_name || shortId(item.checked_by)}
                                                         </p>
-                                                        <p className="mt-0.5 text-[11px] text-slate-400">{formatDateTime(item.checked_at)}</p>
+                                                        <p className="mt-0.5 text-[11px] text-gray-400">{formatDateTime(item.checked_at)}</p>
                                                     </div>
                                                 </div>
 
                                                 {item.failure_reason && (
-                                                    <p className="mt-2 inline-flex items-center gap-2 text-xs font-semibold text-rose-300">
+                                                    <p className="mt-2 inline-flex items-center gap-2 text-xs font-semibold text-red-600">
                                                         <AlertTriangle size={13} />
                                                         {item.failure_reason}
                                                     </p>
@@ -1528,17 +1530,17 @@ export default function QAWorkbenchPage() {
                                 </div>
                             </section>
 
-                            <aside className="rounded-2xl border border-[#2a4f89] bg-[#0e2047] p-0 xl:col-span-2 xl:h-[calc(100vh-220px)]">
-                                <header className="flex items-center justify-between border-b border-[#294e87] px-4 py-3">
-                                    <div className="inline-flex items-center rounded-lg border border-[#3f66a8] bg-[#163464] p-1">
+                            <aside className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-0 xl:col-span-2 xl:h-[calc(100vh-220px)]">
+                                <header className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
+                                    <div className="inline-flex items-center rounded-xl border border-gray-200 bg-gray-50 p-1">
                                         <button
                                             type="button"
                                             onClick={() => setRailTab("timeline")}
                                             className={cn(
                                                 "rounded-md px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.11em]",
                                                 railTab === "timeline"
-                                                    ? "bg-gradient-to-r from-[#2f74ff] to-[#2a9bff] text-white shadow-[0_0_16px_rgba(59,130,246,0.45)]"
-                                                    : "text-slate-200 hover:text-white"
+                                                    ? "bg-white text-gray-900 shadow-sm"
+                                                    : "text-gray-500 hover:text-gray-700"
                                             )}
                                         >
                                             Timeline
@@ -1549,15 +1551,15 @@ export default function QAWorkbenchPage() {
                                             className={cn(
                                                 "rounded-md px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.11em]",
                                                 railTab === "activity"
-                                                    ? "bg-gradient-to-r from-[#2f74ff] to-[#2a9bff] text-white shadow-[0_0_16px_rgba(59,130,246,0.45)]"
-                                                    : "text-slate-200 hover:text-white"
+                                                    ? "bg-white text-gray-900 shadow-sm"
+                                                    : "text-gray-500 hover:text-gray-700"
                                             )}
                                         >
                                             Activity & Audit
                                         </button>
                                     </div>
-                                    <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                                        <span className={cn("h-2.5 w-2.5 rounded-full", railTab === "activity" ? "bg-emerald-400" : "bg-sky-300")} />
+                                    <div className="flex items-center gap-2 text-[11px] text-gray-400">
+                                        <span className={cn("h-2.5 w-2.5 rounded-full", railTab === "activity" ? "bg-emerald-400" : "bg-indigo-400")} />
                                         {railTab === "timeline" && <span>Lifecycle transitions</span>}
                                         {railTab === "activity" && <span>Real-time system events</span>}
                                     </div>
@@ -1567,26 +1569,26 @@ export default function QAWorkbenchPage() {
                                     {railTab === "timeline" && (
                                         <>
                                             {timelineRows.length === 0 && (
-                                                <p className="rounded-lg border border-[#26426d] bg-[#0f2144] px-3 py-3 text-sm text-slate-400">
+                                                <p className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm text-gray-500">
                                                     No lifecycle events found.
                                                 </p>
                                             )}
                                             {timelineRows.map((event, idx) => (
                                                 <div key={`${event.created_at}-${event.to_state}`} className="relative pl-9">
                                                     {idx < timelineRows.length - 1 && (
-                                                        <span className="absolute left-[11px] top-7 h-[calc(100%-0.5rem)] w-px bg-[#2b5fa8]" />
+                                                        <span className="absolute left-[11px] top-7 h-[calc(100%-0.5rem)] w-px bg-gray-200" />
                                                     )}
-                                                    <span className="absolute left-0 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#4a7cd2] bg-[#153462]">
+                                                    <span className="absolute left-0 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full border border-gray-200 bg-white">
                                                         {timelineDot(event.to_state)}
                                                     </span>
-                                                    <div className="mb-3 rounded-xl border border-[#2d5ca1] bg-[#15315e] p-3">
+                                                    <div className="mb-3 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-3">
                                                         <div className="flex items-start justify-between gap-2">
-                                                            <p className="text-sm font-semibold text-white">
+                                                            <p className="text-sm font-semibold text-gray-900">
                                                                 {event.to_state.replace(/_/g, " ")}
                                                             </p>
-                                                            <p className="text-[11px] text-slate-300">{formatDateTime(event.created_at)}</p>
+                                                            <p className="text-[11px] text-gray-500">{formatDateTime(event.created_at)}</p>
                                                         </div>
-                                                        <p className="mt-1 text-xs leading-5 text-slate-200">
+                                                        <p className="mt-1 text-xs leading-5 text-gray-600">
                                                             {event.notes || `Transition via ${event.triggered_by}.`}
                                                         </p>
                                                     </div>
@@ -1598,31 +1600,31 @@ export default function QAWorkbenchPage() {
                                     {railTab === "activity" && (
                                         <>
                                             {activityFeedEntries.length === 0 && (
-                                                <p className="rounded-lg border border-[#26426d] bg-[#0f2144] px-3 py-3 text-sm text-slate-400">
+                                                <p className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 text-sm text-gray-500">
                                                     No activity yet for this order.
                                                 </p>
                                             )}
                                             {activityFeedEntries.map((entry) => (
-                                                <article key={`activity-${entry.id}`} className="relative border-l border-[#2e63ad] pb-4 pl-5 pt-1">
+                                                <article key={`activity-${entry.id}`} className="relative border-l border-gray-200 pb-4 pl-5 pt-1">
                                                     <span
                                                         className={cn(
                                                             "absolute -left-[5px] top-2 h-2.5 w-2.5 rounded-full",
-                                                            entry.level === "error" && "bg-rose-400",
-                                                            entry.level === "warning" && "bg-amber-300",
+                                                            entry.level === "error" && "bg-red-400",
+                                                            entry.level === "warning" && "bg-amber-400",
                                                             entry.level === "success" && "bg-emerald-400",
-                                                            entry.level === "info" && "bg-sky-300",
-                                                            entry.level === "debug" && "bg-violet-300"
+                                                            entry.level === "info" && "bg-indigo-400",
+                                                            entry.level === "debug" && "bg-violet-400"
                                                         )}
                                                     />
-                                                    <div className="rounded-lg border border-[#2b5ca3] bg-[#14315d] px-3 py-3">
+                                                    <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm px-3 py-3">
                                                         <div className="flex items-center justify-between gap-2">
-                                                            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-300">
+                                                            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-500">
                                                                 {activityTitle(entry)}
                                                             </p>
-                                                            <span className="text-[11px] text-slate-300">{formatDateTime(entry.timestamp)}</span>
+                                                            <span className="text-[11px] text-gray-400">{formatDateTime(entry.timestamp)}</span>
                                                         </div>
-                                                        <p className="mt-1 text-sm font-semibold text-slate-100">{entry.title}</p>
-                                                        <p className="mt-1 text-sm text-slate-200">{entry.message}</p>
+                                                        <p className="mt-1 text-sm font-semibold text-gray-900">{entry.title}</p>
+                                                        <p className="mt-1 text-sm text-gray-700">{entry.message}</p>
                                                     </div>
                                                 </article>
                                             ))}
@@ -1632,16 +1634,16 @@ export default function QAWorkbenchPage() {
                             </aside>
                         </div>
 
-                        <section id="order-logs" className="rounded-2xl border border-[#1f3158] bg-[#0c1836] p-0">
-                            <div className="border-b border-[#1f3158] px-5 py-4">
+                        <section id="order-logs" className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-0">
+                            <div className="border-b border-gray-100 px-5 py-4">
                                 <div className="flex flex-wrap items-center justify-between gap-3">
                                     <div>
-                                        <h2 className="text-lg font-semibold tracking-tight text-white">Order Inspection Logs</h2>
-                                        <p className="mt-1 text-xs text-slate-400">
+                                        <h2 className="text-base font-semibold text-gray-900">Order Inspection Logs</h2>
+                                        <p className="mt-1 text-xs text-gray-500">
                                             AWX job output, Stripe webhooks, API audit trail, and backend/system correlation.
                                         </p>
                                     </div>
-                                    <p className="text-xs text-slate-400">Last updated: {formatDateTime(order.updated_at)}</p>
+                                    <p className="text-xs text-gray-400">Last updated: {formatDateTime(order.updated_at)}</p>
                                 </div>
 
                                 <div className="mt-4 flex flex-wrap gap-2">
@@ -1654,15 +1656,15 @@ export default function QAWorkbenchPage() {
                                                 type="button"
                                                 onClick={() => setActiveLogTab(channel)}
                                                 className={cn(
-                                                    "inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition",
+                                                    "inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition",
                                                     active
-                                                        ? "border-[#3b6fc0] bg-[#12305f] text-white"
-                                                        : "border-[#294670] bg-[#102349] text-slate-300 hover:text-white"
+                                                        ? "border-indigo-200 bg-indigo-50 text-indigo-700"
+                                                        : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
                                                 )}
                                             >
                                                 <span className={cn("inline-flex h-2 w-2 rounded-full", tab.dot)} />
                                                 {tab.label}
-                                                <span className="rounded-md border border-[#33517f] bg-[#0d1f42] px-1.5 py-0.5 text-[11px] text-slate-200">
+                                                <span className="rounded-md border border-gray-200 bg-gray-50 px-1.5 py-0.5 text-[11px] text-gray-500">
                                                     {tab.count}
                                                 </span>
                                             </button>
@@ -1672,33 +1674,33 @@ export default function QAWorkbenchPage() {
                             </div>
 
                             <div className="grid gap-4 p-5 xl:grid-cols-[1.55fr_0.7fr]">
-                                <div className="rounded-xl border border-[#24406f] bg-[#050f23] p-4">
+                                <div className="font-mono text-xs bg-gray-50 border border-gray-200 rounded-lg p-4 text-gray-700">
                                     {logsQuery.isLoading && (
-                                        <p className="text-sm text-slate-400">
+                                        <p className="text-sm text-gray-500 font-sans">
                                             <Loader2 size={14} className="mr-2 inline animate-spin" />
                                             Loading inspection logs...
                                         </p>
                                     )}
                                     {logsQuery.isError && (
-                                        <p className="rounded-lg border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-sm text-rose-200">
+                                        <p className="border border-red-200 bg-red-50 text-red-700 rounded-lg px-3 py-2 text-sm font-sans">
                                             Failed to load order log channels.
                                         </p>
                                     )}
                                     {!logsQuery.isLoading && !logsQuery.isError && activeLogEntries.length === 0 && (
-                                        <p className="text-sm text-slate-400">No log entries available for this channel.</p>
+                                        <p className="text-sm text-gray-500 font-sans">No log entries available for this channel.</p>
                                     )}
                                     {!logsQuery.isLoading && !logsQuery.isError && activeLogEntries.length > 0 && (
                                         <div className="max-h-[540px] space-y-3 overflow-y-auto pr-1">
                                             {activeLogTab === "awx" && (
-                                                <article className="rounded-lg border border-[#2a4b83] bg-[#09162f] p-3">
+                                                <article className="rounded-xl border border-gray-200 bg-white p-3 font-sans">
                                                     <div className="flex flex-wrap items-center gap-2">
-                                                        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+                                                        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-400">
                                                             Raw Job Output
                                                         </span>
                                                         <select
                                                             value={selectedAwxJobId}
                                                             onChange={(event) => setSelectedAwxJobId(event.target.value)}
-                                                            className="h-8 rounded-md border border-[#2c4f89] bg-[#0b1f41] px-2 text-xs font-semibold text-slate-100 focus:outline-none"
+                                                            className="h-8 rounded-xl border border-gray-200 bg-gray-50 px-2 text-xs text-gray-900 focus:border-indigo-400 focus:outline-none"
                                                         >
                                                             {awxJobs.map((job) => (
                                                                 <option key={job.id} value={job.id}>
@@ -1711,19 +1713,19 @@ export default function QAWorkbenchPage() {
                                                             onClick={() => {
                                                                 void awxRawLogQuery.refetch();
                                                             }}
-                                                            className="inline-flex h-8 items-center gap-1 rounded-md border border-[#2c4f89] bg-[#113162] px-2 text-xs font-semibold text-[#9ec2ff]"
+                                                            className="border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 rounded-lg px-2 py-1 text-xs font-medium inline-flex h-8 items-center gap-1"
                                                         >
                                                             <RefreshCcw size={12} className={cn(awxRawLogQuery.isFetching && "animate-spin")} />
                                                             Refresh Raw Log
                                                         </button>
                                                     </div>
-                                                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+                                                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-gray-500">
                                                         <span>Job: {selectedAwxJob ? `#${selectedAwxJob.awx_job_id}` : "-"}</span>
                                                         <span>Source: {awxRawLogQuery.data?.source ?? "-"}</span>
                                                         <span>Lines: {awxRawLogQuery.data?.line_count ?? 0}</span>
-                                                        {awxRawLogQuery.data?.truncated && <span className="text-amber-300">Showing tail window</span>}
+                                                        {awxRawLogQuery.data?.truncated && <span className="text-amber-600">Showing tail window</span>}
                                                     </div>
-                                                    <pre className="mt-3 max-h-[360px] overflow-auto rounded-md border border-[#22385f] bg-[#030a18] p-3 font-mono text-[12px] leading-5 text-[#b5cbff]">
+                                                    <pre className="mt-3 max-h-[360px] overflow-auto font-mono text-xs bg-gray-50 border border-gray-200 rounded-lg p-4 text-gray-700">
                                                         {awxRawLogQuery.isLoading
                                                             ? "Loading raw job output..."
                                                             : awxRawLogQuery.isError
@@ -1736,27 +1738,27 @@ export default function QAWorkbenchPage() {
                                                 <article
                                                     key={entry.id}
                                                     className={cn(
-                                                        "rounded-lg border px-3 py-3",
-                                                        entry.level === "error" && "border-rose-500/40 bg-rose-500/10",
-                                                        entry.level === "warning" && "border-amber-500/40 bg-amber-500/10",
-                                                        entry.level === "success" && "border-emerald-500/40 bg-emerald-500/10",
-                                                        entry.level === "info" && "border-cyan-500/30 bg-cyan-500/5",
-                                                        entry.level === "debug" && "border-violet-500/40 bg-violet-500/10"
+                                                        "rounded-lg border px-3 py-3 font-sans",
+                                                        entry.level === "error" && "border-red-200 bg-red-50",
+                                                        entry.level === "warning" && "border-amber-200 bg-amber-50",
+                                                        entry.level === "success" && "border-emerald-200 bg-emerald-50",
+                                                        entry.level === "info" && "border-indigo-100 bg-indigo-50",
+                                                        entry.level === "debug" && "border-violet-200 bg-violet-50"
                                                     )}
                                                 >
                                                     <div className="flex flex-wrap items-center justify-between gap-2">
-                                                        <p className={cn("font-semibold", logLevelClass(entry.level))}>{entry.title}</p>
-                                                        <span className="text-xs text-slate-400">{formatDateTime(entry.timestamp)}</span>
+                                                        <p className={cn("font-semibold text-sm", logLevelClass(entry.level))}>{entry.title}</p>
+                                                        <span className="text-xs text-gray-400">{formatDateTime(entry.timestamp)}</span>
                                                     </div>
-                                                    <p className="mt-1 text-sm text-slate-200">{entry.message}</p>
+                                                    <p className="mt-1 text-sm text-gray-700">{entry.message}</p>
                                                     <div className="mt-2 flex flex-wrap items-center gap-2">
                                                         <StatusBadge status={entry.level} variant={logBadgeVariant(entry.level)} />
-                                                        <span className="rounded-md border border-[#2a4574] bg-[#0c1e3f] px-2 py-0.5 text-[11px] font-medium text-slate-300">
+                                                        <span className="rounded-md border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-medium text-gray-500">
                                                             {entry.source}
                                                         </span>
                                                     </div>
                                                     {renderContext(entry.context) && (
-                                                        <pre className="mt-2 overflow-x-auto rounded-md border border-[#22385f] bg-[#040c1d] p-3 text-[12px] text-[#97baf7]">
+                                                        <pre className="mt-2 font-mono text-xs bg-gray-50 border border-gray-200 rounded-lg p-3 text-gray-700 overflow-x-auto">
                                                             {renderContext(entry.context)}
                                                         </pre>
                                                     )}
@@ -1767,29 +1769,29 @@ export default function QAWorkbenchPage() {
                                 </div>
 
                                 <aside className="space-y-4">
-                                    <section className="rounded-xl border border-[#24406f] bg-[#102349] p-4">
-                                        <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Stream Summary</h3>
+                                    <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
+                                        <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-gray-400">Stream Summary</h3>
                                         <div className="mt-3 space-y-2">
                                             {(["awx", "stripe", "api", "system"] as InspectionLogChannel[]).map((channel) => (
-                                                <div key={channel} className="flex items-center justify-between rounded-md border border-[#28466f] bg-[#0d1f42] px-3 py-2">
+                                                <div key={channel} className="flex items-center justify-between rounded-lg border border-gray-100 bg-gray-50 px-3 py-2">
                                                     <span className={cn("text-sm font-semibold", logTabMeta[channel].accent)}>{logTabMeta[channel].label}</span>
-                                                    <span className="text-sm text-slate-200">{logTabMeta[channel].count}</span>
+                                                    <span className="text-sm text-gray-700">{logTabMeta[channel].count}</span>
                                                 </div>
                                             ))}
                                         </div>
                                     </section>
 
-                                    <section className="rounded-xl border border-[#24406f] bg-[#102349] p-4">
-                                        <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">Backend Notes</h3>
-                                        <p className="mt-2 text-xs text-slate-300">
+                                    <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm p-4">
+                                        <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-gray-400">Backend Notes</h3>
+                                        <p className="mt-2 text-xs text-gray-600">
                                             API audit entries: {auditQuery.data?.count ?? 0}
                                         </p>
-                                        <p className="mt-1 text-xs text-slate-300">
+                                        <p className="mt-1 text-xs text-gray-600">
                                             AWX jobs tracked: {awxJobs.length}
                                         </p>
                                         <div className="mt-3 space-y-1">
                                             {(orderLogs?.unavailable_sources ?? []).map((source) => (
-                                                <p key={source} className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-200">
+                                                <p key={source} className="border border-amber-200 bg-amber-50 text-amber-700 rounded-lg px-2 py-1 text-[11px]">
                                                     Unavailable: {source}
                                                 </p>
                                             ))}

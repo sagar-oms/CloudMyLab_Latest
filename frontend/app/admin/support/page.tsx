@@ -134,15 +134,15 @@ function statusVariant(status: SupportTicket["status"]): "primary" | "success" |
 
 function priorityClass(priority: SupportTicket["priority"]): string {
     if (priority === "URGENT") {
-        return "text-rose-300";
+        return "text-red-600";
     }
     if (priority === "HIGH") {
-        return "text-amber-300";
+        return "text-amber-600";
     }
     if (priority === "MEDIUM") {
-        return "text-sky-300";
+        return "text-sky-600";
     }
-    return "text-slate-300";
+    return "text-gray-400";
 }
 
 function errorMessageFrom(error: unknown): string {
@@ -356,7 +356,7 @@ export default function AdminSupportInboxPage() {
     if (!authReady) {
         return (
             <DashboardLayout role="L1_SUPPORT">
-                <div className="mx-auto max-w-7xl rounded-2xl border border-[#2a3f6a] bg-[#0c1735] p-6 text-slate-300">
+                <div className="mx-auto max-w-7xl rounded-xl border border-gray-200 bg-white px-6 py-8 text-center text-sm text-gray-500">
                     Initializing support inbox...
                 </div>
             </DashboardLayout>
@@ -366,7 +366,7 @@ export default function AdminSupportInboxPage() {
     if (!hasToken) {
         return (
             <DashboardLayout role="L1_SUPPORT">
-                <div className="mx-auto max-w-7xl rounded-2xl border border-[#2a3f6a] bg-[#0c1735] p-6 text-slate-300">
+                <div className="mx-auto max-w-7xl rounded-xl border border-gray-200 bg-white px-6 py-8 text-center text-sm text-gray-500">
                     Staff login required to access support inbox.
                 </div>
             </DashboardLayout>
@@ -376,7 +376,7 @@ export default function AdminSupportInboxPage() {
     if (!isStaff) {
         return (
             <DashboardLayout role="L1_SUPPORT">
-                <div className="mx-auto max-w-7xl rounded-2xl border border-rose-500/40 bg-rose-950/30 p-6 text-rose-200">
+                <div className="mx-auto max-w-7xl rounded-xl border border-red-200 bg-red-50 px-6 py-8 text-center text-sm text-red-700">
                     This account cannot access support inbox.
                 </div>
             </DashboardLayout>
@@ -386,26 +386,31 @@ export default function AdminSupportInboxPage() {
     return (
         <DashboardLayout role="L1_SUPPORT">
             <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6">
-                <section className="rounded-2xl border border-[#1f3158] bg-[#091734] px-6 py-6">
-                    <h1 className="text-4xl font-bold tracking-tight text-white">Support Ticket Operations</h1>
-                    <p className="mt-1 text-sm text-slate-400">
+                {/* Page header */}
+                <div className="space-y-1">
+                    <h1 className="text-2xl font-semibold text-gray-900">Support Ticket Operations</h1>
+                    <p className="text-sm text-gray-500">
                         Unified customer support inbox for triage, assignment, response, and resolution.
                     </p>
-                    <div className="mt-5 flex flex-wrap items-center gap-3">
-                        <div className="inline-flex items-center gap-2 rounded-lg border border-[#2f4e7f] bg-[#102349] px-3 py-2">
-                            <Search size={14} className="text-slate-400" />
+                </div>
+
+                {/* Toolbar */}
+                <div className="rounded-xl border border-gray-100 bg-white px-5 py-4 shadow-sm">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2">
+                            <Search size={14} className="text-gray-400" />
                             <input
                                 type="text"
                                 value={search}
                                 onChange={(event) => setSearch(event.target.value)}
                                 placeholder="Search customer, subject, or ticket ID..."
-                                className="w-64 bg-transparent text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
+                                className="w-64 bg-transparent text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
                             />
                         </div>
                         <select
                             value={statusFilter}
                             onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
-                            className="h-10 rounded-md border border-[#325180] bg-[#0f2247] px-3 text-sm text-slate-100 focus:outline-none"
+                            className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                         >
                             <option value="ACTIVE">Active (Open/In Progress/Pending)</option>
                             <option value="ALL">All Statuses</option>
@@ -419,45 +424,46 @@ export default function AdminSupportInboxPage() {
                         <select
                             value={assignedFilter}
                             onChange={(event) => setAssignedFilter(event.target.value as "all" | "me" | "unassigned")}
-                            className="h-10 rounded-md border border-[#325180] bg-[#0f2247] px-3 text-sm text-slate-100 focus:outline-none"
+                            className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                         >
                             <option value="all">All Assignments</option>
                             <option value="me">Assigned To Me</option>
                             <option value="unassigned">Unassigned</option>
                         </select>
-                        <span className="rounded-md border border-[#355888] bg-[#132c59] px-3 py-1.5 text-xs font-semibold text-[#9fc4ff]">
+                        <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
                             {filteredTickets.length} tickets
                         </span>
-                        <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
                             <Activity size={12} />
                             Live sync every 4s
                         </span>
                     </div>
-                </section>
+                </div>
 
                 {actionError && (
-                    <p className="rounded-lg border border-rose-500/40 bg-rose-950/30 px-4 py-3 text-sm text-rose-200">
+                    <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                         {actionError}
                     </p>
                 )}
 
                 <div className="grid gap-6 lg:grid-cols-[380px_1fr] xl:grid-cols-[420px_1fr]">
-                    <section className="rounded-2xl border border-[#1f3158] bg-[#0b1733] p-0">
-                        <div className="border-b border-[#1f3158] px-5 py-4">
-                            <h2 className="inline-flex items-center gap-2 text-2xl font-semibold tracking-tight text-white">
-                                <Ticket size={16} className="text-[#68a2ff]" />
+                    {/* Ticket list panel */}
+                    <section className="rounded-2xl border border-gray-100 bg-white shadow-sm p-0">
+                        <div className="border-b border-gray-100 px-5 py-4">
+                            <h2 className="inline-flex items-center gap-2 text-base font-semibold text-gray-900">
+                                <Ticket size={16} className="text-indigo-600" />
                                 Incoming Tickets
                             </h2>
                         </div>
                         <div className="max-h-[calc(100vh-280px)] overflow-y-auto">
                             {ticketsQuery.isLoading && (
-                                <p className="px-5 py-5 text-sm text-slate-400">
+                                <p className="px-5 py-5 text-sm text-gray-500">
                                     <Loader2 size={14} className="mr-2 inline animate-spin" />
                                     Loading support tickets...
                                 </p>
                             )}
                             {!ticketsQuery.isLoading && filteredTickets.length === 0 && (
-                                <p className="px-5 py-5 text-sm text-slate-400">No tickets found for selected filters.</p>
+                                <p className="px-5 py-5 text-sm text-gray-500">No tickets found for selected filters.</p>
                             )}
                             {filteredTickets.map((ticket) => (
                                 <button
@@ -465,30 +471,30 @@ export default function AdminSupportInboxPage() {
                                     type="button"
                                     onClick={() => setSelectedTicketId(ticket.id)}
                                     className={cn(
-                                        "w-full border-b border-[#1f3158] px-5 py-4 text-left transition hover:bg-[#102349]",
-                                        selectedTicketId === ticket.id && "bg-[#0f2248]"
+                                        "w-full border-b border-gray-100 px-5 py-4 text-left transition hover:bg-gray-50",
+                                        selectedTicketId === ticket.id && "bg-indigo-50 border-l-2 border-indigo-500"
                                     )}
                                 >
                                     <div className="flex items-start justify-between gap-3">
                                         <div>
-                                            <p className="text-sm text-slate-400">{ticketRef(ticket.id)} • {ticket.customer_name}</p>
-                                            <p className="mt-1 font-semibold text-slate-100">{ticket.subject}</p>
-                                            <p className="mt-1 text-xs text-slate-400">{ticket.latest_message_preview || "No messages yet"}</p>
+                                            <p className="text-sm text-gray-500">{ticketRef(ticket.id)} • {ticket.customer_name}</p>
+                                            <p className="mt-1 font-semibold text-gray-900">{ticket.subject}</p>
+                                            <p className="mt-1 text-xs text-gray-500">{ticket.latest_message_preview || "No messages yet"}</p>
                                         </div>
                                         <div className="text-right">
                                             <StatusBadge status={ticket.status} variant={statusVariant(ticket.status)} />
                                             <p className={cn("mt-1 text-xs font-semibold", priorityClass(ticket.priority))}>{ticket.priority}</p>
                                             {ticket.first_response_sla && (
                                                 <p className="mt-1 text-xs">
-                                                    <SLATimer 
-                                                        slaDeadline={new Date(ticket.first_response_sla)} 
-                                                        slaStatus={ticket.sla_status} 
+                                                    <SLATimer
+                                                        slaDeadline={new Date(ticket.first_response_sla)}
+                                                        slaStatus={ticket.sla_status}
                                                     />
                                                 </p>
                                             )}
                                         </div>
                                     </div>
-                                    <div className="mt-2 flex items-center justify-between text-xs text-slate-400">
+                                    <div className="mt-2 flex items-center justify-between text-xs text-gray-400">
                                         <span>Assigned: {ticket.assigned_to_name || "unassigned"}</span>
                                         <span>{formatDateTime(ticket.updated_at)}</span>
                                     </div>
@@ -497,25 +503,26 @@ export default function AdminSupportInboxPage() {
                         </div>
                     </section>
 
-                    <section className="rounded-2xl border border-[#1f3158] bg-[#0b1733] p-0">
-                        <div className="border-b border-[#1f3158] px-5 py-4">
-                            <h2 className="inline-flex items-center gap-2 text-2xl font-semibold tracking-tight text-white">
-                                <MessageSquare size={16} className="text-[#68a2ff]" />
+                    {/* Conversation panel */}
+                    <section className="rounded-2xl border border-gray-100 bg-white shadow-sm p-0">
+                        <div className="border-b border-gray-100 px-5 py-4">
+                            <h2 className="inline-flex items-center gap-2 text-base font-semibold text-gray-900">
+                                <MessageSquare size={16} className="text-indigo-600" />
                                 Ticket Conversation
                             </h2>
                             {detailQuery.data && (
-                                <p className="mt-1 text-sm text-slate-400">
+                                <p className="mt-1 text-sm text-gray-500">
                                     {detailQuery.data.subject} • {detailQuery.data.customer_name}
                                 </p>
                             )}
                         </div>
 
-                        <div className="border-b border-[#1f3158] px-5 py-4">
+                        <div className="border-b border-gray-100 px-5 py-4">
                             <div className="grid gap-3 md:grid-cols-2">
                                 <select
                                     value={updateStatus}
                                     onChange={(event) => setUpdateStatus(event.target.value as EngineerStatusAction)}
-                                    className="h-10 rounded-md border border-[#325180] bg-[#0f2247] px-3 text-sm text-slate-100 focus:outline-none"
+                                    className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                 >
                                     <option value="PENDING_CUSTOMER">Customer Pending</option>
                                     <option value="SUPPORT_PENDING">Support Pending</option>
@@ -524,7 +531,7 @@ export default function AdminSupportInboxPage() {
                                 <select
                                     value={updatePriority}
                                     onChange={(event) => setUpdatePriority(event.target.value as SupportTicket["priority"])}
-                                    className="h-10 rounded-md border border-[#325180] bg-[#0f2247] px-3 text-sm text-slate-100 focus:outline-none"
+                                    className="h-10 rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                 >
                                     <option value="LOW">Low</option>
                                     <option value="MEDIUM">Medium</option>
@@ -538,7 +545,7 @@ export default function AdminSupportInboxPage() {
                                     value={updateCategory}
                                     onChange={(event) => setUpdateCategory(event.target.value)}
                                     placeholder="Category"
-                                    className="h-10 w-full rounded-md border border-[#325180] bg-[#0f2247] px-3 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
+                                    className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                 />
                                 <button
                                     type="button"
@@ -546,7 +553,7 @@ export default function AdminSupportInboxPage() {
                                         void applyUpdates();
                                     }}
                                     disabled={!selectedTicketId}
-                                    className="inline-flex items-center gap-2 rounded-md bg-[#2a7fff] px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-3 py-2 text-sm font-medium text-white disabled:opacity-60 transition"
                                 >
                                     <Wrench size={14} />
                                     Update
@@ -558,19 +565,19 @@ export default function AdminSupportInboxPage() {
                                         value={problemDescription}
                                         onChange={(event) => setProblemDescription(event.target.value)}
                                         placeholder="Problem description (required for closure)"
-                                        className="min-h-[70px] w-full rounded-md border border-[#325180] bg-[#0f2247] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
+                                        className="min-h-[70px] w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                     />
                                     <textarea
                                         value={troubleshootingDone}
                                         onChange={(event) => setTroubleshootingDone(event.target.value)}
                                         placeholder="Troubleshooting done (required for closure)"
-                                        className="min-h-[70px] w-full rounded-md border border-[#325180] bg-[#0f2247] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
+                                        className="min-h-[70px] w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                     />
                                     <textarea
                                         value={resolutionSummary}
                                         onChange={(event) => setResolutionSummary(event.target.value)}
                                         placeholder="Resolution summary (required for closure)"
-                                        className="min-h-[70px] w-full rounded-md border border-[#325180] bg-[#0f2247] px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
+                                        className="min-h-[70px] w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                     />
                                 </div>
                             )}
@@ -578,13 +585,13 @@ export default function AdminSupportInboxPage() {
 
                         <div className="max-h-[calc(100vh-420px)] min-h-[300px] space-y-3 overflow-y-auto px-5 py-4">
                             {detailQuery.isLoading && (
-                                <p className="text-sm text-slate-400">
+                                <p className="text-sm text-gray-500">
                                     <Loader2 size={14} className="mr-2 inline animate-spin" />
                                     Loading conversation...
                                 </p>
                             )}
                             {!detailQuery.isLoading && !detailQuery.data && (
-                                <p className="text-sm text-slate-400">Select a ticket to inspect thread.</p>
+                                <p className="text-sm text-gray-500">Select a ticket to inspect thread.</p>
                             )}
                             {detailQuery.data?.messages.map((message) => {
                                 const isCustomer = message.sender_role === "CUSTOMER";
@@ -593,20 +600,20 @@ export default function AdminSupportInboxPage() {
                                     <div key={message.id} className={cn("flex", isCustomer ? "justify-start" : "justify-end")}>
                                         <div
                                             className={cn(
-                                                "max-w-[82%] rounded-lg border px-3 py-2",
+                                                "max-w-[82%]",
                                                 isInternal
-                                                    ? "bg-yellow-50 border-l-4 border-yellow-400 text-slate-800"
+                                                    ? "bg-amber-50 border-l-4 border-amber-400 text-amber-900 rounded-lg px-3 py-2"
                                                     : isCustomer
-                                                        ? "border-[#32517d] bg-[#0f2348] text-slate-200"
-                                                        : "border-[#2c5fac] bg-[#123468] text-[#d7e7ff]"
+                                                        ? "bg-gray-100 border border-gray-200 text-gray-800 rounded-lg px-3 py-2"
+                                                        : "bg-indigo-50 border border-indigo-200 text-indigo-900 rounded-lg px-3 py-2"
                                             )}
                                         >
-                                            <p className="text-xs font-semibold text-slate-300">
+                                            <p className="text-xs font-semibold text-gray-500">
                                                 {message.sender_name} • {message.sender_role.replace("_", " ")}
-                                                {isInternal && <span className="ml-2 text-yellow-600 font-bold">INTERNAL</span>}
+                                                {isInternal && <span className="ml-2 text-amber-600 font-bold">INTERNAL</span>}
                                             </p>
                                             <p className="mt-1 text-sm">{message.body}</p>
-                                            <p className="mt-1 text-[11px] text-slate-400">{formatDateTime(message.created_at)}</p>
+                                            <p className="mt-1 text-[11px] text-gray-400">{formatDateTime(message.created_at)}</p>
                                         </div>
                                     </div>
                                 );
@@ -614,13 +621,13 @@ export default function AdminSupportInboxPage() {
                             <div ref={messagesEndRef} />
                         </div>
 
-                        <div className="border-t border-[#1f3158] px-5 py-4">
+                        <div className="border-t border-gray-100 px-5 py-4">
                             <div className="mb-2 flex items-center gap-2">
-                                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">After Reply</p>
+                                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-500">After Reply</p>
                                 <select
                                     value={replyStatus}
                                     onChange={(event) => setReplyStatus(event.target.value as EngineerStatusAction)}
-                                    className="h-8 rounded-md border border-[#325180] bg-[#0f2247] px-2 text-xs text-slate-100 focus:outline-none"
+                                    className="h-8 rounded-xl border border-gray-200 bg-gray-50 px-2 text-xs text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                 >
                                     <option value="PENDING_CUSTOMER">Customer Pending</option>
                                     <option value="SUPPORT_PENDING">Support Pending</option>
@@ -633,9 +640,9 @@ export default function AdminSupportInboxPage() {
                                         type="checkbox"
                                         checked={isInternalNote}
                                         onChange={(e) => setIsInternalNote(e.target.checked)}
-                                        className="h-4 w-4 rounded border-[#325180] bg-[#0f2247] text-yellow-500 focus:ring-yellow-500"
+                                        className="h-4 w-4 rounded border-gray-300 text-amber-500 focus:ring-amber-500"
                                     />
-                                    <span className="text-sm text-yellow-600 font-medium">Internal Note (not visible to customer)</span>
+                                    <span className="text-sm text-amber-600 font-medium">Internal Note (not visible to customer)</span>
                                 </label>
                             </div>
                             <div className="mb-2">
@@ -644,7 +651,7 @@ export default function AdminSupportInboxPage() {
                                         const template = cannedResponsesQuery.data?.find(t => String(t.id) === e.target.value);
                                         if (template) setReplyMessage(template.body);
                                     }}
-                                    className="h-8 rounded-md border border-[#325180] bg-[#0f2247] px-2 text-xs text-slate-100 focus:outline-none"
+                                    className="h-8 rounded-xl border border-gray-200 bg-gray-50 px-2 text-xs text-gray-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition"
                                 >
                                     <option value="">Select template...</option>
                                     {cannedResponsesQuery.data?.map(t => (
@@ -652,14 +659,14 @@ export default function AdminSupportInboxPage() {
                                     ))}
                                 </select>
                             </div>
-                            <div className="mb-2 rounded-lg border border-[#31507d] bg-[#102349] px-3 py-2">
+                            <div className="mb-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2">
                                 <textarea
                                     rows={4}
                                     value={replyMessage}
                                     onChange={(event) => setReplyMessage(event.target.value)}
                                     placeholder={detailQuery.data?.status === "CLOSED" ? "Reopen ticket first to reply..." : "Reply to customer..."}
                                     disabled={detailQuery.data?.status === "CLOSED" || detailQuery.data?.status === "RESOLVED"}
-                                    className="w-full resize-none bg-transparent text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none"
+                                    className="w-full resize-none bg-transparent text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
                                 />
                             </div>
                             <div className="flex items-center justify-between">
@@ -669,26 +676,26 @@ export default function AdminSupportInboxPage() {
                                     onClick={() => {
                                         void sendReply();
                                     }}
-                                    className="inline-flex items-center gap-1 rounded-md bg-[#2a7fff] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                                    className="inline-flex items-center gap-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 transition"
                                 >
                                     <Send size={13} />
                                     Send Reply
                                 </button>
                             </div>
                             {detailQuery.data?.status === "PENDING_CUSTOMER" && (
-                                <p className="mt-2 inline-flex items-center gap-1 text-xs text-emerald-300">
+                                <p className="mt-2 inline-flex items-center gap-1 text-xs text-emerald-700">
                                     <CheckCircle2 size={12} />
                                     Waiting on customer response.
                                 </p>
                             )}
                             {(detailQuery.data?.status === "CLOSED" || detailQuery.data?.status === "RESOLVED") && (
-                                <p className="mt-2 inline-flex items-center gap-1 text-xs text-amber-200">
+                                <p className="mt-2 inline-flex items-center gap-1 text-xs text-amber-600">
                                     <CheckCircle2 size={12} />
                                     Ticket is closed. Change status to Support Pending and click Update to reopen.
                                 </p>
                             )}
                             {detailQuery.data?.assigned_to_name && (
-                                <p className="mt-1 inline-flex items-center gap-1 text-xs text-slate-400">
+                                <p className="mt-1 inline-flex items-center gap-1 text-xs text-gray-400">
                                     <UserRound size={12} />
                                     Assigned to {detailQuery.data.assigned_to_name}
                                 </p>
